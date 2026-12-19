@@ -11,8 +11,11 @@ The Supabase project and database schema are already set up for this app:
 - Region: Mumbai (`ap-south-1`)
 - Dashboard: <https://supabase.com/dashboard/project/veegzbrwdnrozsahckga>
 - Local credentials are in `.env.local` (ignored by Git).
-- Vercel project: `robotics-workshop-registration`; its Supabase environment
-  variables are configured for Production, Preview, and Development.
+- Vercel project: `robotics-signup`, linked to
+  [`codex11-svg/robotics-signup`](https://github.com/codex11-svg/robotics-signup);
+  its Supabase environment variables are configured for Production, Preview, and
+  Development.
+- Live site: <https://robotics-signup-codex11-svgs-projects.vercel.app>
 - Local Vercel project linking is in `.vercel/project.json` (ignored by Git).
 
 ---
@@ -51,11 +54,10 @@ npm run build        # verify the production build
 ```
 
 The Vercel project is configured for **Vite** (`npm run build`, output directory
-`dist`) with public access enabled. This workspace has no Git remote, so automatic
-Git deployments are not linked yet. To deploy directly from this workspace, authenticate
-the Vercel CLI with `npx vercel login`, then run `npx vercel --prod`; the local project
-link is already set. Alternatively, connect the project to the repository in Vercel
-to deploy automatically on pushes. The included `vercel.json` handles SPA routing.
+`dist`) with public access enabled and is linked to the GitHub `main` branch.
+Pushing to `main` triggers a production deployment. The local project link is also
+set in `.vercel/project.json` for Vercel CLI use. The included `vercel.json` handles
+SPA routing.
 
 ---
 
