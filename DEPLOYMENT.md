@@ -65,7 +65,7 @@ SPA routing.
 
 | Feature | Behavior |
 |---|---|
-| Public registration | Anyone can register — `INSERT` is allowed, reads are locked down by RLS |
+| Public registration | `register_team()` saves the team and initial members atomically without exposing public `SELECT` access |
 | Duplicate prevention | `check_duplicate()` RPC checks email / phone / team name server-side |
 | Team pass | Stored on-device; **"Find my pass"** retrieves it on any device by Registration ID |
 | Secure team invites | Signed links (SHA-256 integrity + 6-char code, 72h expiry, revocable) — leader confirms every join |

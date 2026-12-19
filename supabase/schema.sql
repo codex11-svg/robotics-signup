@@ -109,6 +109,72 @@ create policy "admins can read admins"
 -- Public API functions (SECURITY DEFINER — safe for anon callers)
 -- ---------------------------------------------------------------------
 
+-- Create a team and its initial members atomically. Returning only success
+-- avoids granting public SELECT access just to retrieve the internal team UUID.
+create or replace function public.register_team(
+  p_registration_id text,
+  p_team_name text,
+  p_leader_name text,
+  p_leader_email text,
+  p_leader_phone text,
+  p_leader_college text,
+  p_leader_dept text,
+  p_members jsonb
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = pg_catalog, public, pg_temp
+as $$
+declare
+  v_team_id uuid;
+  v_size integer;
+begin
+  if p_members is null or pg_catalog.jsonb_typeof(p_members) <> 'array' then
+    raise exception using errcode = '22023', message = 'Members must be provided as a JSON array.';
+  end if;
+
+  v_size := pg_catalog.jsonb_array_length(p_members) + 1;
+  if v_size > 4 then
+    raise exception using errcode = '22023', message = 'A team can have at most 4 members.';
+  end if;
+
+  insert into public.teams (
+    registration_id,
+    team_name,
+    size,
+    total_fee,
+    leader_name,
+    leader_email,
+    leader_phone,
+    leader_college,
+    leader_dept
+  ) values (
+    p_registration_id,
+    p_team_name,
+    v_size,
+    v_size * 150,
+    p_leader_name,
+    p_leader_email,
+    p_leader_phone,
+    p_leader_college,
+    p_leader_dept
+  )
+  returning id into v_team_id;
+
+  if v_size > 1 then
+    insert into public.members (team_id, name, email, phone)
+    select v_team_id, m.name, m.email, m.phone
+    from pg_catalog.jsonb_to_recordset(p_members) as m(name text, email text, phone text);
+  end if;
+
+  return true;
+end;
+$$;
+
+revoke all on function public.register_team(text, text, text, text, text, text, text, jsonb) from public;
+grant execute on function public.register_team(text, text, text, text, text, text, text, jsonb) to anon, authenticated;
+
 -- Look up a team by its Registration ID (the ID acts as the credential)
 create or replace function public.get_team_by_registration_id(p_registration_id text)
 returns json

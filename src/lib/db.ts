@@ -111,36 +111,18 @@ export async function createTeam(
   const id = genId();
 
   if (isSupabaseConfigured && supabase) {
-    const { data: team, error } = await supabase
-      .from("teams")
-      .insert({
-        registration_id: id,
-        team_name: data.teamName,
-        size,
-        total_fee: total,
-        leader_name: data.leader.name,
-        leader_email: data.leader.email,
-        leader_phone: data.leader.phone,
-        leader_college: data.leader.college,
-        leader_dept: data.leader.dept,
-      })
-      .select("id")
-      .single();
-    if (error || !team) {
+    const { data: saved, error } = await supabase.rpc("register_team", {
+      p_registration_id: id,
+      p_team_name: data.teamName,
+      p_leader_name: data.leader.name,
+      p_leader_email: data.leader.email,
+      p_leader_phone: data.leader.phone,
+      p_leader_college: data.leader.college,
+      p_leader_dept: data.leader.dept,
+      p_members: data.members,
+    });
+    if (error || saved !== true) {
       return { ok: false, error: error?.message ?? "Could not save registration." };
-    }
-    if (data.members.length > 0) {
-      const { error: mErr } = await supabase.from("members").insert(
-        data.members.map((m) => ({
-          team_id: team.id,
-          name: m.name,
-          email: m.email,
-          phone: m.phone,
-        }))
-      );
-      if (mErr) {
-        return { ok: false, error: mErr.message };
-      }
     }
     return { ok: true, id };
   }
