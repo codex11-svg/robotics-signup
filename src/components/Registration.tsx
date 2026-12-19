@@ -1,0 +1,1428 @@
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  AlertCircle,
+  BookOpen,
+  Building2,
+  CalendarDays,
+  Check,
+  Copy,
+  Download,
+  Link2,
+  Lock,
+  Mail,
+  MessageCircle,
+  Phone,
+  Printer,
+  RefreshCw,
+  ShieldCheck,
+  Ticket,
+  User,
+  UserPlus,
+  Users,
+} from "lucide-react";
+import { DAY_DATES, MAX_TEAM_SIZE, PRICE_PER_HEAD, fmtDate } from "../data/workshop";
+import {
+  applyReceiptToPass,
+  buildInvite,
+  inviteLink,
+  isExpired,
+  parseReceiptText,
+  payloadFromInviteState,
+  timeLeft,
+  type ReceiptPayload,
+  type RegistryEntry,
+} from "../lib/teamJoin";
+import {
+  addMemberToTeam,
+  checkDuplicate,
+  createTeam,
+  fetchTeam,
+  type Person,
+  type TeamPass,
+} from "../lib/db";
+import { isSupabaseConfigured } from "../lib/supabase";
+import {
+  downloadText,
+  notifyPassChanged,
+  useJoinedTeam,
+  useLocalStorage,
+} from "../hooks";
+import { cn } from "../utils/cn";
+import Reveal from "./Reveal";
+import SectionHeading from "./SectionHeading";
+
+const EMPTY: Person = { name: "", email: "", phone: "" };
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const digits = (v: string) => v.replace(/\D/g, "");
+const norm = (v: string) => v.trim().toLowerCase();
+const formatPhone = (d: string) => d.replace(/(\d{5})(\d{1,5})/, "$1 $2");
+
+/* ------------------------------------------------------------------ */
+/*  Field wrapper (with valid-state check)                             */
+/* ------------------------------------------------------------------ */
+
+function Field({
+  label,
+  icon: Icon,
+  error,
+  valid,
+  children,
+}: {
+  label: string;
+  icon: React.ElementType;
+  error?: string;
+  valid?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <label className="block">
+      <span className="mb-2 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-slate-500">
+        <Icon className="h-3.5 w-3.5 text-accent" />
+        {label}
+        {valid && !error && (
+          <Check className="ml-auto h-3.5 w-3.5 text-accent" strokeWidth={3} />
+        )}
+      </span>
+      {children}
+      {error && <span className="mt-1.5 block text-xs font-medium text-red-300">{error}</span>}
+    </label>
+  );
+}
+
+const inputCls = (err?: string) =>
+  cn(
+    "w-full rounded-xl border bg-white/[0.02] px-4 py-3.5 text-[15px] text-white placeholder:text-slate-600 transition focus:outline-none focus:ring-2",
+    err
+      ? "border-red-400/70 focus:border-red-400 focus:ring-red-400/20"
+      : "border-white/10 focus:border-accent/60 focus:ring-accent/15"
+  );
+
+/* ------------------------------------------------------------------ */
+/*  Deterministic pseudo-QR for the pass                               */
+/* ------------------------------------------------------------------ */
+
+function PseudoQR({ seed }: { seed: string }) {
+  const N = 21;
+  const hash = (x: number, y: number) => {
+    let h = 0;
+    const s = `${seed}:${x}:${y}`;
+    for (let i = 0; i < s.length; i++) h = (Math.imul(h, 31) + s.charCodeAt(i)) | 0;
+    return Math.abs(h) % 2 === 0;
+  };
+  const inFinder = (x: number, y: number) =>
+    (x < 7 && y < 7) || (x >= N - 7 && y < 7) || (x < 7 && y >= N - 7);
+  const finderOn = (x: number, y: number) => {
+    const lx = x < 7 ? x : x - (N - 7);
+    const ly = y < 7 ? y : y - (N - 7);
+    return (
+      lx === 0 || lx === 6 || ly === 0 || ly === 6 || (lx >= 2 && lx <= 4 && ly >= 2 && ly <= 4)
+    );
+  };
+  const rects: ReactNode[] = [];
+  for (let y = 0; y < N; y++)
+    for (let x = 0; x < N; x++) {
+      const on = inFinder(x, y) ? finderOn(x, y) : hash(x, y);
+      if (on) rects.push(<rect key={`${x}-${y}`} x={x} y={y} width={1} height={1} />);
+    }
+  return (
+    <svg viewBox={`0 0 ${N} ${N}`} className="h-full w-full" fill="#090D16" aria-hidden="true">
+      {rects}
+    </svg>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/*  Lightweight confetti (respects reduced motion)                     */
+/* ------------------------------------------------------------------ */
+
+function fireConfetti() {
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const canvas = document.createElement("canvas");
+  canvas.style.cssText = "position:fixed;inset:0;pointer-events:none;z-index:80";
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+  document.body.appendChild(canvas);
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  const colors = ["#00E5FF", "#FFB300", "#FFFFFF", "#FFCA28"];
+  const parts = Array.from({ length: 130 }, () => ({
+    x: window.innerWidth / 2 + (Math.random() - 0.5) * 320,
+    y: window.innerHeight * 0.35,
+    vx: (Math.random() - 0.5) * 15,
+    vy: -(Math.random() * 12 + 6),
+    size: Math.random() * 7 + 3,
+    color: colors[Math.floor(Math.random() * colors.length)],
+    rot: Math.random() * Math.PI,
+    vr: (Math.random() - 0.5) * 0.3,
+  }));
+  let frames = 0;
+  const tick = () => {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    parts.forEach((p) => {
+      p.x += p.vx;
+      p.y += p.vy;
+      p.vy += 0.25;
+      p.vx *= 0.99;
+      p.rot += p.vr;
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rot);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+      ctx.restore();
+    });
+    if (++frames < 110) requestAnimationFrame(tick);
+    else canvas.remove();
+  };
+  tick();
+}
+
+/* ------------------------------------------------------------------ */
+/*  Tiny toast                                                         */
+/* ------------------------------------------------------------------ */
+
+function Toast({ message }: { message: string | null }) {
+  return (
+    <div
+      className={cn(
+        "pointer-events-none fixed bottom-24 left-1/2 z-[60] -translate-x-1/2 transition-all duration-300 md:bottom-8",
+        message ? "translate-y-0 opacity-100" : "translate-y-4 opacity-0"
+      )}
+    >
+      <div className="flex items-center gap-2 rounded-full border border-accent/40 bg-obsidian/95 px-4 py-2.5 text-sm font-semibold text-white shadow-[0_10px_30px_rgba(0,0,0,0.5)] backdrop-blur">
+        <Check className="h-4 w-4 text-accent" />
+        {message}
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/*  Main component                                                     */
+/* ------------------------------------------------------------------ */
+
+export default function Registration() {
+  const [pass, setPass] = useLocalStorage<TeamPass | null>("eyw-team-pass", null);
+  const [registry, setRegistry] = useLocalStorage<RegistryEntry[]>("eyw-registrations", []);
+  const joined = useJoinedTeam();
+
+  const [teamName, setTeamName] = useState("");
+  const [size, setSize] = useState(4);
+  const [leader, setLeader] = useState<Person & { college: string; dept: string }>({
+    ...EMPTY,
+    college: "",
+    dept: "",
+  });
+  const [members, setMembers] = useState<Person[]>([EMPTY, EMPTY, EMPTY]);
+  const [agree, setAgree] = useState(false);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [submitting, setSubmitting] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [duplicateId, setDuplicateId] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+
+  /* invite + receipt state */
+  const [invBusy, setInvBusy] = useState(false);
+  const [linkCopied, setLinkCopied] = useState(false);
+  const [receiptText, setReceiptText] = useState("");
+  const [pendingReceipt, setPendingReceipt] = useState<ReceiptPayload | null>(null);
+  const [receiptError, setReceiptError] = useState<string | null>(null);
+  const [receiptCopied, setReceiptCopied] = useState(false);
+
+  /* find-my-pass state */
+  const [findId, setFindId] = useState("");
+  const [finding, setFinding] = useState(false);
+  const [findError, setFindError] = useState<string | null>(null);
+
+  const total = Math.min(size * PRICE_PER_HEAD, MAX_TEAM_SIZE * PRICE_PER_HEAD);
+  const visibleMembers = useMemo(() => members.slice(0, size - 1), [members, size]);
+
+  const showToast = (msg: string) => {
+    setToast(msg);
+    window.setTimeout(() => setToast(null), 2600);
+  };
+
+  /* refresh the pass from the server so changes made elsewhere appear */
+  useEffect(() => {
+    if (pass && isSupabaseConfigured) {
+      fetchTeam(pass.id).then((fresh) => {
+        if (fresh) setPass(fresh);
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  /* find a pass by Registration ID (works on any device) */
+  const findPass = async () => {
+    const id = findId.trim().toUpperCase();
+    if (!id) return;
+    setFinding(true);
+    setFindError(null);
+    const found = await fetchTeam(id);
+    setFinding(false);
+    if (found) {
+      setPass(found);
+      notifyPassChanged();
+      showToast("Pass loaded — welcome back!");
+    } else {
+      setFindError("No team found with that Registration ID. Check the ID and try again.");
+    }
+  };
+
+  /* ------------------------- field validation ------------------------- */
+
+  const fieldError = (kind: string, value: string): string => {
+    switch (kind) {
+      case "teamName":
+        return value.trim().length < 3 ? "Give your team a name (min 3 characters)." : "";
+      case "name":
+        return value.trim().length < 3 ? "Full name is required (min 3 characters)." : "";
+      case "email":
+        return EMAIL_RE.test(value.trim()) ? "" : "Enter a valid email address.";
+      case "phone":
+        return /^\d{10}$/.test(digits(value)) ? "" : "Enter a 10-digit phone number.";
+      case "college":
+        return value.trim().length < 2 ? "College / institution is required." : "";
+      case "dept":
+        return value.trim().length < 2 ? "Department / year is required." : "";
+      default:
+        return "";
+    }
+  };
+
+  const blurValidate = (key: string, kind: string, value: string) => {
+    setErrors((e) => ({ ...e, [key]: fieldError(kind, value) }));
+  };
+
+  const isValid = (kind: string, value: string) =>
+    value.trim().length > 0 && fieldError(kind, value) === "";
+
+  /* form progress */
+  const requiredTotal = 1 + 5 + (size - 1) * 3 + 1;
+  const requiredDone =
+    (teamName.trim().length >= 3 ? 1 : 0) +
+    (leader.name.trim().length >= 3 ? 1 : 0) +
+    (EMAIL_RE.test(leader.email.trim()) ? 1 : 0) +
+    (digits(leader.phone).length === 10 ? 1 : 0) +
+    (leader.college.trim().length >= 2 ? 1 : 0) +
+    (leader.dept.trim().length >= 2 ? 1 : 0) +
+    visibleMembers.reduce(
+      (acc, m) =>
+        acc +
+        (m.name.trim().length >= 3 ? 1 : 0) +
+        (EMAIL_RE.test(m.email.trim()) ? 1 : 0) +
+        (digits(m.phone).length === 10 ? 1 : 0),
+      0
+    ) +
+    (agree ? 1 : 0);
+  const formPct = Math.round((requiredDone / requiredTotal) * 100);
+
+  /* ---------------------------- form logic ---------------------------- */
+
+  const setLeaderField = (k: keyof typeof leader, v: string) => {
+    setLeader((p) => ({ ...p, [k]: k === "phone" ? digits(v).slice(0, 10) : v }));
+    setErrors((e) => ({ ...e, [`leader_${k}`]: "" }));
+    setDuplicateId(null);
+  };
+  const setMemberField = (i: number, k: keyof Person, v: string) => {
+    setMembers((prev) =>
+      prev.map((m, idx) => (idx === i ? { ...m, [k]: k === "phone" ? digits(v).slice(0, 10) : v } : m))
+    );
+    setErrors((e) => ({ ...e, [`member_${i}_${k}`]: "" }));
+  };
+
+  const validate = (): boolean => {
+    const e: Record<string, string> = {};
+    if (teamName.trim().length < 3) e.teamName = "Give your team a name (min 3 characters).";
+    if (leader.name.trim().length < 3) e.leader_name = "Leader's full name is required.";
+    if (!EMAIL_RE.test(leader.email.trim())) e.leader_email = "Enter a valid email address.";
+    if (!/^\d{10}$/.test(digits(leader.phone))) e.leader_phone = "Enter a 10-digit phone number.";
+    if (leader.college.trim().length < 2) e.leader_college = "College / institution is required.";
+    if (leader.dept.trim().length < 2) e.leader_dept = "Department / year is required.";
+    visibleMembers.forEach((m, i) => {
+      if (m.name.trim().length < 3) e[`member_${i}_name`] = "Member name is required.";
+      if (!EMAIL_RE.test(m.email.trim())) e[`member_${i}_email`] = "Enter a valid email address.";
+      if (!/^\d{10}$/.test(digits(m.phone))) e[`member_${i}_phone`] = "Enter a 10-digit phone number.";
+    });
+
+    /* ---- duplicate entries within the team ---- */
+    const allPeople = [
+      { email: leader.email, phone: leader.phone },
+      ...visibleMembers.map((m) => ({ email: m.email, phone: m.phone })),
+    ];
+    const seenEmails = new Set<string>();
+    const seenPhones = new Set<string>();
+    allPeople.forEach((p, idx) => {
+      const em = norm(p.email);
+      const ph = digits(p.phone);
+      const key = idx === 0 ? "leader" : `member_${idx - 1}`;
+      if (em && seenEmails.has(em))
+        e[`${key}_email`] = "This email is already used by another team member.";
+      if (ph && seenPhones.has(ph))
+        e[`${key}_phone`] = "This phone number is already used by another team member.";
+      if (em) seenEmails.add(em);
+      if (ph) seenPhones.add(ph);
+    });
+
+    /* ---- members must not already have their own registration ---- */
+    visibleMembers.forEach((m, i) => {
+      const em = norm(m.email);
+      const ph = digits(m.phone);
+      const dup = registry.find(
+        (r) => (em && r.email === em) || (ph && r.phone === ph)
+      );
+      if (dup && !e[`member_${i}_email`])
+        e[`member_${i}_email`] = `This person already has a registration (${dup.id}). One person can only be on one team.`;
+    });
+
+    if (!agree) e.agree = "Please confirm the checkbox to continue.";
+    setErrors(e);
+
+    if (Object.keys(e).length > 0) {
+      const firstKey = Object.keys(e)[0];
+      window.setTimeout(() => {
+        const el = document.querySelector<HTMLElement>(`[data-field="${firstKey}"]`);
+        if (el) {
+          el.scrollIntoView({ behavior: "smooth", block: "center" });
+          el.focus({ preventScroll: true });
+        }
+      }, 50);
+      return false;
+    }
+    return true;
+  };
+
+  const submit = async (ev: React.FormEvent) => {
+    ev.preventDefault();
+    if (!validate()) return;
+
+    /* ---- duplicate registration guard (server + local) ---- */
+    const dup = await checkDuplicate(leader.email, leader.phone, teamName);
+    if (dup.duplicate && dup.registrationId) {
+      setDuplicateId(dup.registrationId);
+      window.setTimeout(() => {
+        document.getElementById("duplicate-banner")?.scrollIntoView({
+          behavior: "smooth",
+          block: "center",
+        });
+      }, 50);
+      return;
+    }
+    for (const m of visibleMembers) {
+      const mdup = await checkDuplicate(m.email, m.phone, "");
+      if (mdup.duplicate && mdup.registrationId) {
+        setDuplicateId(mdup.registrationId);
+        window.setTimeout(() => {
+          document.getElementById("duplicate-banner")?.scrollIntoView({
+            behavior: "smooth",
+            block: "center",
+          });
+        }, 50);
+        return;
+      }
+    }
+
+    setSubmitting(true);
+    const cleanLeader = {
+      ...leader,
+      name: leader.name.trim(),
+      email: leader.email.trim(),
+      phone: digits(leader.phone),
+    };
+    const cleanMembers = visibleMembers.map((m) => ({
+      ...m,
+      name: m.name.trim(),
+      email: m.email.trim(),
+      phone: digits(m.phone),
+    }));
+    const res = await createTeam({
+      teamName: teamName.trim(),
+      leader: cleanLeader,
+      members: cleanMembers,
+    });
+    if (!res.ok || !res.id) {
+      setSubmitting(false);
+      showToast(res.error ?? "Something went wrong. Please try again.");
+      return;
+    }
+
+    const newPass: TeamPass = {
+      id: res.id,
+      teamName: teamName.trim(),
+      size,
+      leader: cleanLeader,
+      members: cleanMembers,
+      total,
+      createdAt: new Date().toISOString(),
+    };
+    setPass(newPass);
+    notifyPassChanged();
+    setSubmitting(false);
+    fireConfetti();
+    showToast("Team spot locked in — pass saved on this device");
+  };
+
+  /* --------------------------- pass actions --------------------------- */
+
+  const copyId = async () => {
+    if (!pass) return;
+    try {
+      await navigator.clipboard.writeText(pass.id);
+    } catch {
+      /* clipboard unavailable */
+    }
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 2000);
+    showToast("Registration ID copied");
+  };
+
+  const downloadPass = () => {
+    if (!pass) return;
+    const lines = [
+      "==================================================",
+      "  SOET, AIKTC — 3-DAY ROBOTICS & ELECTRONICS WORKSHOP",
+      "  Organized by SOET, AIKTC in collaboration with e-Yantra, IIT Bombay",
+      "  TEAM EVENT PASS",
+      "==================================================",
+      "",
+      `Team Name       : ${pass.teamName}`,
+      `Registration ID : ${pass.id}`,
+      `Team Size       : ${pass.size} member(s)`,
+      `Total Fee       : ₹${pass.total}`,
+      `Kickoff         : ${fmtDate(DAY_DATES[0])}, 9:00 AM`,
+      "",
+      "TEAM LEADER",
+      `  ${pass.leader.name}  •  ${pass.leader.email}  •  ${pass.leader.phone}`,
+      `  ${pass.leader.college}  •  ${pass.leader.dept}`,
+      "",
+      "TEAM MEMBERS",
+      ...pass.members.map((m, i) => `  ${i + 2}. ${m.name}  •  ${m.email}  •  ${m.phone}`),
+      "",
+      "Bring: laptop + charger, college ID card, and this Registration ID.",
+      "Zero prerequisites. Refreshments included all 3 days. See you at the lab!",
+      "==================================================",
+    ].join("\n");
+    downloadText(`team-pass-${pass.id}.txt`, lines);
+    showToast("Pass downloaded");
+  };
+
+  /* --------------------------- invite actions -------------------------- */
+
+  const generateInvite = async () => {
+    if (!pass) return;
+    setInvBusy(true);
+    const inv = await buildInvite(pass.id, pass.teamName, pass.size);
+    setPass({
+      ...pass,
+      invite: {
+        code: inv.code,
+        exp: inv.exp,
+        ph: inv.ph,
+        sz: inv.sz,
+        createdAt: new Date().toISOString(),
+      },
+    });
+    notifyPassChanged();
+    setInvBusy(false);
+    showToast("Invite link generated — share it with your friend");
+  };
+
+  const ensureInviteLink = async (): Promise<string | null> => {
+    if (!pass || pass.size >= MAX_TEAM_SIZE) return null;
+    if (pass.invite && !isExpired(pass.invite.exp)) {
+      const p = payloadFromInviteState(pass);
+      return p ? inviteLink(p) : null;
+    }
+    const inv = await buildInvite(pass.id, pass.teamName, pass.size);
+    setPass({
+      ...pass,
+      invite: {
+        code: inv.code,
+        exp: inv.exp,
+        ph: inv.ph,
+        sz: inv.sz,
+        createdAt: new Date().toISOString(),
+      },
+    });
+    notifyPassChanged();
+    return inviteLink(inv);
+  };
+
+  const shareInviteWhatsApp = async () => {
+    if (!pass) return;
+    const link = await ensureInviteLink();
+    if (!link) return;
+    const seatsLeft = MAX_TEAM_SIZE - pass.size;
+    const msg = [
+      `Hey! Join my team for the 3-Day Robotics & Electronics Workshop by SOET, AIKTC in collaboration with e-Yantra, IIT Bombay.`,
+      ``,
+      `Team: ${pass.teamName}`,
+      `We have ${seatsLeft} seat${seatsLeft > 1 ? "s" : ""} open — claim yours here:`,
+      link,
+      ``,
+      `₹150/head • We build an RC car and keep it!`,
+    ].join("\n");
+    window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank", "noopener");
+  };
+
+  const copyInviteLink = async () => {
+    const link = await ensureInviteLink();
+    if (!link) return;
+    try {
+      await navigator.clipboard.writeText(link);
+    } catch {
+      /* clipboard unavailable */
+    }
+    setLinkCopied(true);
+    window.setTimeout(() => setLinkCopied(false), 2000);
+    showToast("Invite link copied");
+  };
+
+  /* -------------------------- receipt actions -------------------------- */
+
+  const reviewReceipt = () => {
+    const r = parseReceiptText(receiptText);
+    if (!r) {
+      setReceiptError(
+        "That doesn't look like a valid join receipt. Ask your friend to send the full receipt link."
+      );
+      setPendingReceipt(null);
+      return;
+    }
+    setPendingReceipt(r);
+    setReceiptError(null);
+  };
+
+  const confirmReceipt = async () => {
+    if (!pass || !pendingReceipt) return;
+    const res = applyReceiptToPass(pass, pendingReceipt, registry);
+    if (!res.ok) {
+      setReceiptError(res.error);
+      return;
+    }
+    /* persist to the database (Supabase or local) */
+    const saved = await addMemberToTeam(pass.id, {
+      name: pendingReceipt.m.name,
+      email: pendingReceipt.m.email,
+      phone: pendingReceipt.m.phone,
+    });
+    if (!saved.ok) {
+      setReceiptError(saved.error ?? "Could not save the new member.");
+      return;
+    }
+    setPass(res.pass);
+    setRegistry((prev) => [...prev, res.entry]);
+    notifyPassChanged();
+    showToast(`${pendingReceipt.m.name} added to your team`);
+    setPendingReceipt(null);
+    setReceiptText("");
+  };
+
+  /* ============================ JOINED VIEW ============================ */
+  if (joined) {
+    const sendReceipt = () => {
+      const msg = [
+        `Hi! I just claimed a seat on team "${joined.teamName}" for the 3-Day Robotics & Electronics Workshop (SOET, AIKTC with e-Yantra, IIT Bombay).`,
+        ``,
+        `Please confirm my seat by opening this join receipt on your device:`,
+        joined.receiptLink,
+        ``,
+        `My Registration ID: ${joined.tid}`,
+      ].join("\n");
+      window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank", "noopener");
+    };
+    const copyReceipt = async () => {
+      try {
+        await navigator.clipboard.writeText(joined.receiptLink);
+      } catch {
+        /* clipboard unavailable */
+      }
+      setReceiptCopied(true);
+      window.setTimeout(() => setReceiptCopied(false), 2000);
+      showToast("Receipt link copied");
+    };
+
+    return (
+      <section id="register" className="relative scroll-mt-24 py-20 sm:py-28">
+        <div className="mx-auto max-w-6xl px-5 sm:px-8">
+          <SectionHeading
+            eyebrow="You're On A Team"
+            title={`Team ${joined.teamName}`}
+            sub="Your seat request is saved on this device. Your team leader confirms it from their device — then you're fully in."
+          />
+
+          <Reveal delay={120}>
+            <div className="mx-auto mt-14 max-w-2xl animate-pop">
+              <div className="overflow-hidden rounded-[1.75rem] border border-white/12">
+                <div className="flex items-center justify-between gap-3 border-b border-dashed border-white/15 px-6 py-5 sm:px-8">
+                  <div className="flex items-center gap-3">
+                    <Ticket className="h-5 w-5 text-accent" />
+                    <div>
+                      <p className="font-display text-base font-bold text-white sm:text-lg">
+                        TEAM MEMBER PASS
+                      </p>
+                      <p className="micro-label mt-0.5 text-slate-500">
+                        SOET, AIKTC • with e-Yantra, IIT Bombay
+                      </p>
+                    </div>
+                  </div>
+                  <span className="hidden rounded-full border border-brand/40 px-3 py-1.5 text-[11px] font-extrabold uppercase tracking-wider text-brand sm:block">
+                    Pending Confirmation
+                  </span>
+                </div>
+
+                <div className="grid gap-8 px-6 py-7 sm:grid-cols-[1fr_auto] sm:px-8">
+                  <div>
+                    <p className="micro-label text-slate-500">Team Name</p>
+                    <p className="mt-1.5 font-display text-2xl font-bold text-white sm:text-3xl">
+                      {joined.teamName}
+                    </p>
+
+                    <p className="micro-label mt-6 text-slate-500">Registration ID</p>
+                    <code className="mt-2 inline-block rounded-lg border border-white/12 bg-white/[0.03] px-4 py-2.5 font-mono text-lg font-bold tracking-wider text-accent">
+                      {joined.tid}
+                    </code>
+
+                    <div className="mt-7 space-y-2.5">
+                      <p className="flex items-center gap-2 text-sm text-slate-300">
+                        <User className="h-4 w-4 text-accent" />
+                        <span className="font-semibold text-white">{joined.member.name}</span>
+                        <span className="rounded bg-accent/10 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-accent">
+                          Member
+                        </span>
+                      </p>
+                      <p className="text-sm text-slate-400">
+                        {joined.member.college} • {joined.member.dept}
+                      </p>
+                    </div>
+
+                    <p className="mt-7 flex items-center gap-1.5 text-sm text-slate-300">
+                      <CalendarDays className="h-4 w-4 text-accent" />
+                      {fmtDate(DAY_DATES[0])} • 9:00 AM
+                    </p>
+                  </div>
+
+                  <div className="flex flex-col items-center gap-2">
+                    <div className="h-32 w-32 rounded-xl bg-white p-2.5 sm:h-36 sm:w-36">
+                      <PseudoQR seed={joined.tid} />
+                    </div>
+                    <p className="micro-label text-slate-500">Show at check-in</p>
+                  </div>
+                </div>
+
+                <div className="flex flex-col gap-2.5 border-t border-white/10 px-6 py-5 sm:flex-row sm:px-8">
+                  <button
+                    onClick={sendReceipt}
+                    className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-[#25D366] px-4 py-3 text-sm font-extrabold text-[#062b16] transition hover:brightness-110"
+                  >
+                    <MessageCircle className="h-4.5 w-4.5" />
+                    Send Receipt to Team Leader
+                  </button>
+                  <button
+                    onClick={copyReceipt}
+                    className="inline-flex items-center justify-center gap-2 rounded-full border border-white/15 px-4 py-3 text-sm font-bold text-white transition hover:border-accent/50 hover:text-accent"
+                  >
+                    {receiptCopied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+                    {receiptCopied ? "Copied!" : "Copy Receipt"}
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <p className="mt-6 text-center text-xs text-slate-500">
+              Your team leader confirms your seat from their device. Show this Registration ID
+              at check-in on Day 1.
+            </p>
+          </Reveal>
+          <Toast message={toast} />
+        </div>
+      </section>
+    );
+  }
+
+  /* ============================= PASS VIEW ============================= */
+  if (pass) {
+    const inviteActive = !!pass.invite && !isExpired(pass.invite.exp);
+    const currentLink = pass.invite ? payloadFromInviteState(pass) : null;
+    const inviteUrl = currentLink ? inviteLink(currentLink) : null;
+    const teamFull = pass.size >= MAX_TEAM_SIZE;
+
+    return (
+      <section id="register" className="relative scroll-mt-24 py-20 sm:py-28">
+        <div className="mx-auto max-w-6xl px-5 sm:px-8">
+          <SectionHeading
+            eyebrow="You're In"
+            title="Your team spot is locked in"
+            sub="This pass is saved on this device — come back anytime to view, copy or share it. Screenshot it too, just in case."
+          />
+
+          <Reveal delay={120}>
+            <div className="mx-auto mt-14 max-w-2xl animate-pop space-y-6">
+              {/* ------------------------- pass card ------------------------- */}
+              <div id="team-pass" className="overflow-hidden rounded-[1.75rem] border border-white/12">
+                <div className="flex items-center justify-between gap-3 border-b border-dashed border-white/15 px-6 py-5 sm:px-8">
+                  <div className="flex items-center gap-3">
+                    <Ticket className="h-5 w-5 text-accent" />
+                    <div>
+                      <p className="font-display text-base font-bold text-white sm:text-lg">
+                        TEAM EVENT PASS
+                      </p>
+                      <p className="micro-label mt-0.5 text-slate-500">
+                        SOET, AIKTC • with e-Yantra, IIT Bombay
+                      </p>
+                    </div>
+                  </div>
+                  <span className="hidden rounded-full border border-brand/40 px-3 py-1.5 text-[11px] font-extrabold uppercase tracking-wider text-brand sm:block">
+                    Confirmed
+                  </span>
+                </div>
+
+                <div className="grid gap-8 px-6 py-7 sm:grid-cols-[1fr_auto] sm:px-8">
+                  <div>
+                    <p className="micro-label text-slate-500">Team Name</p>
+                    <p className="mt-1.5 font-display text-2xl font-bold text-white sm:text-3xl">
+                      {pass.teamName}
+                    </p>
+
+                    <p className="micro-label mt-6 text-slate-500">Registration ID</p>
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                      <code className="rounded-lg border border-white/12 bg-white/[0.03] px-4 py-2.5 font-mono text-lg font-bold tracking-wider text-accent">
+                        {pass.id}
+                      </code>
+                      <button
+                        onClick={copyId}
+                        className={cn(
+                          "inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2.5 text-sm font-bold transition",
+                          copied
+                            ? "bg-accent text-obsidian"
+                            : "border border-white/15 text-white hover:border-accent/50 hover:text-accent"
+                        )}
+                      >
+                        {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+                        {copied ? "Copied!" : "Copy"}
+                      </button>
+                    </div>
+
+                    <div className="mt-7 space-y-2.5">
+                      <p className="flex items-center gap-2 text-sm text-slate-300">
+                        <User className="h-4 w-4 text-accent" />
+                        <span className="font-semibold text-white">{pass.leader.name}</span>
+                        <span className="rounded bg-accent/10 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-accent">
+                          Leader
+                        </span>
+                      </p>
+                      {pass.members.map((m, i) => (
+                        <p key={i} className="flex items-center gap-2 text-sm text-slate-400">
+                          <User className="h-4 w-4 text-slate-600" />
+                          {m.name}
+                          <span className="text-slate-600">• Member {i + 2}</span>
+                        </p>
+                      ))}
+                    </div>
+
+                    <div className="mt-7 flex flex-wrap gap-x-6 gap-y-2 text-sm">
+                      <span className="inline-flex items-center gap-1.5 text-slate-300">
+                        <CalendarDays className="h-4 w-4 text-accent" />
+                        {fmtDate(DAY_DATES[0])} • 9:00 AM
+                      </span>
+                      <span className="inline-flex items-center gap-1.5 text-slate-300">
+                        <Users className="h-4 w-4 text-accent" />
+                        {pass.size} member{pass.size > 1 ? "s" : ""}
+                      </span>
+                      <span className="inline-flex items-center gap-1.5 font-bold text-brand">
+                        Total: ₹{pass.total}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col items-center gap-2">
+                    <div className="h-32 w-32 rounded-xl bg-white p-2.5 sm:h-36 sm:w-36">
+                      <PseudoQR seed={pass.id} />
+                    </div>
+                    <p className="micro-label text-slate-500">Show at check-in</p>
+                  </div>
+                </div>
+
+                {/* perforation */}
+                <div className="relative mx-6 border-t border-dashed border-white/15 sm:mx-8">
+                  <span className="absolute -left-[34px] -top-[9px] h-[18px] w-[18px] rounded-full bg-obsidian sm:-left-[42px]" />
+                  <span className="absolute -right-[34px] -top-[9px] h-[18px] w-[18px] rounded-full bg-obsidian sm:-right-[42px]" />
+                </div>
+
+                {/* barcode */}
+                <div className="px-6 pb-6 pt-5 sm:px-8">
+                  <div className="barcode h-10 w-full opacity-70" />
+                  <p className="mt-2 text-center font-mono text-[11px] tracking-[0.35em] text-slate-500">
+                    {pass.id}
+                  </p>
+                </div>
+
+                <div className="flex flex-col gap-2.5 border-t border-white/10 px-6 py-5 sm:flex-row sm:px-8">
+                  {!teamFull && (
+                    <button
+                      onClick={shareInviteWhatsApp}
+                      className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-[#25D366] px-4 py-3 text-sm font-extrabold text-[#062b16] transition hover:brightness-110"
+                    >
+                      <MessageCircle className="h-4.5 w-4.5" />
+                      Share Invite on WhatsApp
+                    </button>
+                  )}
+                  <button
+                    onClick={downloadPass}
+                    className="inline-flex items-center justify-center gap-2 rounded-full border border-white/15 px-4 py-3 text-sm font-bold text-white transition hover:border-accent/50 hover:text-accent"
+                  >
+                    <Download className="h-4 w-4" />
+                    Download
+                  </button>
+                  <button
+                    onClick={() => window.print()}
+                    className="inline-flex items-center justify-center gap-2 rounded-full border border-white/15 px-4 py-3 text-sm font-bold text-white transition hover:border-accent/50 hover:text-accent"
+                  >
+                    <Printer className="h-4 w-4" />
+                    Print
+                  </button>
+                </div>
+              </div>
+
+              {/* ------------------------- invite card ------------------------ */}
+              <div className="rounded-[1.75rem] border border-white/12 p-6 sm:p-8">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="flex items-center gap-2 font-display text-lg font-bold text-white">
+                    <Link2 className="h-5 w-5 text-accent" />
+                    Team Invites
+                  </h3>
+                  <span className="text-xs font-bold text-slate-400">
+                    {pass.size} of {MAX_TEAM_SIZE} seats taken
+                  </span>
+                </div>
+                <p className="mt-2 text-sm leading-relaxed text-slate-400">
+                  Share a secure invite link with a friend. They claim a seat with their own
+                  details and send you a join receipt — you confirm it here. Links expire in
+                  72 hours and can be revoked anytime.
+                </p>
+                <p className="mt-3 flex items-start gap-2 text-xs leading-relaxed text-slate-300">
+                  <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent" />
+                  You are in full control of your team — no one can join without your
+                  approval, and solo registrations are never auto-assigned to a team.
+                </p>
+
+                {teamFull ? (
+                  <p className="mt-5 rounded-2xl border border-white/10 bg-white/[0.02] p-4 text-sm text-slate-300">
+                    Team full — all {MAX_TEAM_SIZE} seats are taken. Invite links are disabled.
+                  </p>
+                ) : inviteActive && inviteUrl && pass.invite ? (
+                  <>
+                    <div className="mt-5 flex items-center gap-2">
+                      <code className="min-w-0 flex-1 truncate rounded-xl border border-white/12 bg-white/[0.03] px-3.5 py-3 font-mono text-xs text-accent">
+                        {inviteUrl}
+                      </code>
+                      <button
+                        onClick={copyInviteLink}
+                        className={cn(
+                          "inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-3 text-sm font-bold transition",
+                          linkCopied
+                            ? "bg-accent text-obsidian"
+                            : "border border-white/15 text-white hover:border-accent/50 hover:text-accent"
+                        )}
+                      >
+                        {linkCopied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+                        {linkCopied ? "Copied" : "Copy"}
+                      </button>
+                    </div>
+                    <div className="mt-3.5 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-slate-400">
+                      <span>
+                        Code{" "}
+                        <span className="font-mono font-bold tracking-[0.2em] text-accent">
+                          {pass.invite.code}
+                        </span>
+                      </span>
+                      <span>Expires in {timeLeft(pass.invite.exp)}</span>
+                      <button
+                        onClick={generateInvite}
+                        disabled={invBusy}
+                        className="inline-flex items-center gap-1.5 font-bold text-slate-300 transition hover:text-brand disabled:opacity-60"
+                      >
+                        <RefreshCw className="h-3.5 w-3.5" />
+                        Revoke &amp; regenerate
+                      </button>
+                    </div>
+                    <p className="mt-4 flex items-start gap-2 text-xs leading-relaxed text-slate-500">
+                      <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent" />
+                      Your Registration ID and personal details stay private — the link only
+                      carries the team name and a one-time invite code.
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    {pass.invite && isExpired(pass.invite.exp) && (
+                      <p className="mt-5 text-sm text-brand">
+                        Your previous invite link expired. Generate a fresh one below.
+                      </p>
+                    )}
+                    <button
+                      onClick={generateInvite}
+                      disabled={invBusy}
+                      className="mt-5 flex w-full items-center justify-center gap-2 rounded-full bg-brand px-4 py-3.5 text-sm font-extrabold text-obsidian transition hover:bg-brand-soft disabled:cursor-wait disabled:opacity-70"
+                    >
+                      <Link2 className="h-4 w-4" />
+                      {invBusy ? "Generating…" : "Generate Invite Link"}
+                    </button>
+                  </>
+                )}
+              </div>
+
+              {/* ------------------------ accept card ------------------------- */}
+              {!teamFull && (
+                <div className="rounded-[1.75rem] border border-white/12 p-6 sm:p-8">
+                  <h3 className="flex items-center gap-2 font-display text-lg font-bold text-white">
+                    <UserPlus className="h-5 w-5 text-accent" />
+                    Add a Teammate
+                  </h3>
+                  <p className="mt-2 text-sm leading-relaxed text-slate-400">
+                    After your friend claims a seat, they send you a join receipt. Paste it
+                    here to review and confirm.
+                  </p>
+
+                  <div className="mt-5 flex flex-col gap-2 sm:flex-row">
+                    <input
+                      value={receiptText}
+                      onChange={(e) => {
+                        setReceiptText(e.target.value);
+                        setReceiptError(null);
+                      }}
+                      placeholder="Paste the join receipt link your friend sent"
+                      className="min-w-0 flex-1 rounded-xl border border-white/10 bg-white/[0.02] px-4 py-3.5 text-[15px] text-white placeholder:text-slate-600 transition focus:border-accent/60 focus:outline-none focus:ring-2 focus:ring-accent/15"
+                    />
+                    <button
+                      onClick={reviewReceipt}
+                      className="shrink-0 rounded-xl border border-white/15 px-5 py-3.5 text-sm font-bold text-white transition hover:border-accent/50 hover:text-accent"
+                    >
+                      Review
+                    </button>
+                  </div>
+
+                  {receiptError && (
+                    <p className="mt-3 flex items-start gap-2 text-sm text-red-300">
+                      <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                      {receiptError}
+                    </p>
+                  )}
+
+                  {pendingReceipt && (
+                    <div className="mt-5 animate-slide-in rounded-2xl border border-accent/30 bg-accent/[0.04] p-5">
+                      <p className="micro-label text-accent">Join request — review</p>
+                      <dl className="mt-3 space-y-2 text-sm">
+                        <div className="flex justify-between gap-4">
+                          <dt className="text-slate-500">Name</dt>
+                          <dd className="font-semibold text-white">{pendingReceipt.m.name}</dd>
+                        </div>
+                        <div className="flex justify-between gap-4">
+                          <dt className="text-slate-500">Email</dt>
+                          <dd className="break-all text-right text-slate-200">
+                            {pendingReceipt.m.email}
+                          </dd>
+                        </div>
+                        <div className="flex justify-between gap-4">
+                          <dt className="text-slate-500">Phone</dt>
+                          <dd className="font-mono text-slate-200">{pendingReceipt.m.phone}</dd>
+                        </div>
+                        <div className="flex justify-between gap-4">
+                          <dt className="text-slate-500">College</dt>
+                          <dd className="text-right text-slate-200">{pendingReceipt.m.college}</dd>
+                        </div>
+                        <div className="flex justify-between gap-4">
+                          <dt className="text-slate-500">Dept / Year</dt>
+                          <dd className="text-slate-200">{pendingReceipt.m.dept}</dd>
+                        </div>
+                      </dl>
+                      <div className="mt-5 flex gap-2.5">
+                        <button
+                          onClick={confirmReceipt}
+                          className="flex flex-1 items-center justify-center gap-2 rounded-full bg-brand px-4 py-3 text-sm font-extrabold text-obsidian transition hover:bg-brand-soft"
+                        >
+                          <Check className="h-4 w-4" strokeWidth={3} />
+                          Add to Team
+                        </button>
+                        <button
+                          onClick={() => setPendingReceipt(null)}
+                          className="rounded-full border border-white/15 px-5 py-3 text-sm font-bold text-white transition hover:border-white/30"
+                        >
+                          Decline
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <p className="mt-6 text-center text-xs text-slate-500">
+              One registration per team — to avoid duplicate kits, re-registration is disabled
+              on this device. Need changes? Contact the organizing team.
+            </p>
+          </Reveal>
+          <Toast message={toast} />
+        </div>
+      </section>
+    );
+  }
+
+  /* ============================= FORM VIEW ============================= */
+  return (
+    <section id="register" className="relative scroll-mt-24 py-20 sm:py-28">
+      <div className="mx-auto max-w-6xl px-5 sm:px-8">
+        <SectionHeading
+          eyebrow="Registration"
+          title="Ready to build?"
+          sub="Form your team of up to 4 and secure your spot today. One registration per team — your details are checked instantly to prevent duplicates."
+        />
+
+        <Reveal delay={120}>
+          {/* find my pass */}
+          <div className="mx-auto mt-12 max-w-2xl rounded-2xl border border-white/10 bg-white/[0.02] p-5">
+            <p className="text-sm font-bold text-white">Already registered?</p>
+            <p className="mt-1 text-xs text-slate-400">
+              Enter your Registration ID to view your team pass on this device.
+            </p>
+            <div className="mt-3 flex gap-2">
+              <input
+                value={findId}
+                onChange={(e) => setFindId(e.target.value.toUpperCase())}
+                onKeyDown={(e) => e.key === "Enter" && findPass()}
+                placeholder="EYW-2026-XXXXXX"
+                className="min-w-0 flex-1 rounded-xl border border-white/10 bg-white/[0.02] px-4 py-3 font-mono text-sm uppercase tracking-wider text-white placeholder:text-slate-600 transition focus:border-accent/60 focus:outline-none focus:ring-2 focus:ring-accent/15"
+              />
+              <button
+                onClick={findPass}
+                disabled={finding}
+                className="shrink-0 rounded-xl border border-white/15 px-5 py-3 text-sm font-bold text-white transition hover:border-accent/50 hover:text-accent disabled:opacity-60"
+              >
+                {finding ? "Finding…" : "Find Pass"}
+              </button>
+            </div>
+            {findError && <p className="mt-2 text-xs text-red-300">{findError}</p>}
+          </div>
+
+          {/* how it works — 3 steps */}
+          <div className="mx-auto mt-12 grid max-w-2xl grid-cols-3 gap-3">
+            {[
+              { n: "1", t: "Fill the form", d: "Takes 2 minutes" },
+              { n: "2", t: "Get your pass", d: "Instant Registration ID" },
+              { n: "3", t: "Build & take home", d: "RC car + certificate" },
+            ].map((s) => (
+              <div
+                key={s.n}
+                className="rounded-2xl border border-white/10 bg-white/[0.02] p-4 text-center"
+              >
+                <span className="mx-auto flex h-8 w-8 items-center justify-center rounded-full bg-accent/10 font-display text-sm font-bold text-accent ring-1 ring-accent/30">
+                  {s.n}
+                </span>
+                <p className="mt-2.5 text-sm font-bold text-white">{s.t}</p>
+                <p className="mt-0.5 text-xs text-slate-500">{s.d}</p>
+              </div>
+            ))}
+          </div>
+
+          <form onSubmit={submit} noValidate className="mx-auto mt-10 max-w-2xl">
+            {/* form progress */}
+            <div className="mb-8">
+              <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-[0.18em]">
+                <span className="text-slate-500">Registration form</span>
+                <span className={cn(formPct === 100 ? "text-brand" : "text-accent")}>
+                  {formPct}% complete
+                </span>
+              </div>
+              <div className="mt-2.5 h-1 w-full overflow-hidden rounded-full bg-white/10">
+                <div
+                  className={cn(
+                    "h-full rounded-full transition-all duration-500 ease-out",
+                    formPct === 100 ? "bg-brand" : "bg-accent"
+                  )}
+                  style={{ width: `${formPct}%` }}
+                />
+              </div>
+            </div>
+
+            {duplicateId && (
+              <div
+                id="duplicate-banner"
+                className="mb-8 flex animate-slide-in items-start gap-3 rounded-2xl border border-brand/40 bg-brand/10 p-4.5"
+              >
+                <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-brand" />
+                <div className="text-sm leading-relaxed text-slate-200">
+                  <p className="font-bold text-white">This team is already registered.</p>
+                  <p className="mt-1">
+                    Your Registration ID is{" "}
+                    <code className="font-mono font-bold text-brand">{duplicateId}</code>. No
+                    need to register again — just bring this ID on Day 1. If you believe this
+                    is a mistake, contact the organizing team.
+                  </p>
+                </div>
+              </div>
+            )}
+
+            <Field
+              label="Team Name"
+              icon={Users}
+              error={errors.teamName}
+              valid={isValid("teamName", teamName)}
+            >
+              <input
+                data-field="teamName"
+                value={teamName}
+                onChange={(e) => {
+                  setTeamName(e.target.value);
+                  setErrors((er) => ({ ...er, teamName: "" }));
+                  setDuplicateId(null);
+                }}
+                onBlur={() => blurValidate("teamName", "teamName", teamName)}
+                placeholder="e.g. Circuit Breakers"
+                aria-invalid={!!errors.teamName}
+                className={inputCls(errors.teamName)}
+              />
+            </Field>
+
+            <div className="mt-8">
+              <span className="mb-2 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-slate-500">
+                <Users className="h-3.5 w-3.5 text-accent" />
+                Team Size
+              </span>
+              <div className="grid grid-cols-4 gap-2">
+                {[1, 2, 3, 4].map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    onClick={() => setSize(n)}
+                    aria-pressed={size === n}
+                    className={cn(
+                      "rounded-xl border py-3.5 font-display text-lg font-bold transition-all duration-300",
+                      size === n
+                        ? "border-brand bg-brand text-obsidian"
+                        : "border-white/10 text-slate-300 hover:border-white/25 hover:text-white"
+                    )}
+                  >
+                    {n}
+                    <span className="block text-[10px] font-extrabold uppercase tracking-wider opacity-70">
+                      {n === 1 ? "Solo" : "Members"}
+                    </span>
+                  </button>
+                ))}
+              </div>
+              <p className="mt-2.5 text-xs text-slate-500">
+                Registering solo? No problem — share your secure invite link after registering
+                and your friends can join your team.
+              </p>
+              <div className="mt-3 flex items-center justify-between border-t border-white/10 pt-3.5 text-sm">
+                <span className="text-slate-400">
+                  ₹{PRICE_PER_HEAD} × {size} member{size > 1 ? "s" : ""}
+                </span>
+                <span className="font-display text-lg font-bold text-white">
+                  Total: <span className="text-brand">₹{total}</span>
+                </span>
+              </div>
+            </div>
+
+            <div className="mt-10 border-t border-white/10 pt-8">
+              <h3 className="flex items-center gap-2 font-display text-lg font-bold text-white">
+                <ShieldCheck className="h-5 w-5 text-accent" />
+                Team Leader Details
+              </h3>
+              <div className="mt-6 grid gap-6 sm:grid-cols-2">
+                <Field
+                  label="Full Name"
+                  icon={User}
+                  error={errors.leader_name}
+                  valid={isValid("name", leader.name)}
+                >
+                  <input
+                    data-field="leader_name"
+                    value={leader.name}
+                    onChange={(e) => setLeaderField("name", e.target.value)}
+                    onBlur={() => blurValidate("leader_name", "name", leader.name)}
+                    placeholder="Your full name"
+                    autoComplete="name"
+                    aria-invalid={!!errors.leader_name}
+                    className={inputCls(errors.leader_name)}
+                  />
+                </Field>
+                <Field
+                  label="Email"
+                  icon={Mail}
+                  error={errors.leader_email}
+                  valid={isValid("email", leader.email)}
+                >
+                  <input
+                    data-field="leader_email"
+                    type="email"
+                    value={leader.email}
+                    onChange={(e) => setLeaderField("email", e.target.value)}
+                    onBlur={() => blurValidate("leader_email", "email", leader.email)}
+                    placeholder="you@college.edu"
+                    autoComplete="email"
+                    aria-invalid={!!errors.leader_email}
+                    className={inputCls(errors.leader_email)}
+                  />
+                </Field>
+                <Field
+                  label="Phone Number"
+                  icon={Phone}
+                  error={errors.leader_phone}
+                  valid={isValid("phone", leader.phone)}
+                >
+                  <input
+                    data-field="leader_phone"
+                    type="tel"
+                    inputMode="numeric"
+                    value={formatPhone(leader.phone)}
+                    onChange={(e) => setLeaderField("phone", e.target.value)}
+                    onBlur={() => blurValidate("leader_phone", "phone", leader.phone)}
+                    placeholder="98765 43210"
+                    autoComplete="tel"
+                    aria-invalid={!!errors.leader_phone}
+                    className={inputCls(errors.leader_phone)}
+                  />
+                </Field>
+                <Field
+                  label="College / Institution"
+                  icon={Building2}
+                  error={errors.leader_college}
+                  valid={isValid("college", leader.college)}
+                >
+                  <input
+                    data-field="leader_college"
+                    value={leader.college}
+                    onChange={(e) => setLeaderField("college", e.target.value)}
+                    onBlur={() => blurValidate("leader_college", "college", leader.college)}
+                    placeholder="Your college name"
+                    autoComplete="organization"
+                    aria-invalid={!!errors.leader_college}
+                    className={inputCls(errors.leader_college)}
+                  />
+                </Field>
+                <div className="sm:col-span-2">
+                  <Field
+                    label="Department / Year"
+                    icon={BookOpen}
+                    error={errors.leader_dept}
+                    valid={isValid("dept", leader.dept)}
+                  >
+                    <input
+                      data-field="leader_dept"
+                      value={leader.dept}
+                      onChange={(e) => setLeaderField("dept", e.target.value)}
+                      onBlur={() => blurValidate("leader_dept", "dept", leader.dept)}
+                      placeholder="e.g. ECE, 2nd Year"
+                      aria-invalid={!!errors.leader_dept}
+                      className={inputCls(errors.leader_dept)}
+                    />
+                  </Field>
+                </div>
+              </div>
+            </div>
+
+            {visibleMembers.map((m, i) => (
+              <div key={i} className="mt-10 animate-slide-in border-t border-white/10 pt-8">
+                <h3 className="flex items-center gap-2 font-display text-lg font-bold text-white">
+                  <User className="h-5 w-5 text-brand" />
+                  Team Member {i + 2}
+                </h3>
+                <div className="mt-6 grid gap-6 sm:grid-cols-3">
+                  <Field
+                    label="Full Name"
+                    icon={User}
+                    error={errors[`member_${i}_name`]}
+                    valid={isValid("name", m.name)}
+                  >
+                    <input
+                      data-field={`member_${i}_name`}
+                      value={m.name}
+                      onChange={(e) => setMemberField(i, "name", e.target.value)}
+                      onBlur={() => blurValidate(`member_${i}_name`, "name", m.name)}
+                      placeholder="Member name"
+                      autoComplete="name"
+                      aria-invalid={!!errors[`member_${i}_name`]}
+                      className={inputCls(errors[`member_${i}_name`])}
+                    />
+                  </Field>
+                  <Field
+                    label="Email"
+                    icon={Mail}
+                    error={errors[`member_${i}_email`]}
+                    valid={isValid("email", m.email)}
+                  >
+                    <input
+                      data-field={`member_${i}_email`}
+                      type="email"
+                      value={m.email}
+                      onChange={(e) => setMemberField(i, "email", e.target.value)}
+                      onBlur={() => blurValidate(`member_${i}_email`, "email", m.email)}
+                      placeholder="member@college.edu"
+                      autoComplete="email"
+                      aria-invalid={!!errors[`member_${i}_email`]}
+                      className={inputCls(errors[`member_${i}_email`])}
+                    />
+                  </Field>
+                  <Field
+                    label="Phone Number"
+                    icon={Phone}
+                    error={errors[`member_${i}_phone`]}
+                    valid={isValid("phone", m.phone)}
+                  >
+                    <input
+                      data-field={`member_${i}_phone`}
+                      type="tel"
+                      inputMode="numeric"
+                      value={formatPhone(m.phone)}
+                      onChange={(e) => setMemberField(i, "phone", e.target.value)}
+                      onBlur={() => blurValidate(`member_${i}_phone`, "phone", m.phone)}
+                      placeholder="98765 43210"
+                      autoComplete="tel"
+                      aria-invalid={!!errors[`member_${i}_phone`]}
+                      className={inputCls(errors[`member_${i}_phone`])}
+                    />
+                  </Field>
+                </div>
+              </div>
+            ))}
+
+            <div className="mt-10">
+              <label className="flex cursor-pointer items-start gap-3 border-t border-white/10 pt-6">
+                <input
+                  data-field="agree"
+                  type="checkbox"
+                  checked={agree}
+                  onChange={(e) => {
+                    setAgree(e.target.checked);
+                    setErrors((er) => ({ ...er, agree: "" }));
+                  }}
+                  className="mt-0.5 h-5 w-5 shrink-0 cursor-pointer accent-[#00E5FF]"
+                />
+                <span className="text-sm leading-relaxed text-slate-300">
+                  We understand zero prerequisites are required and refreshments/kits are
+                  included.
+                </span>
+              </label>
+              {errors.agree && (
+                <span className="mt-1.5 block text-xs font-medium text-red-300">{errors.agree}</span>
+              )}
+            </div>
+
+            <button
+              type="submit"
+              disabled={submitting}
+              className="btn-shine mt-8 flex w-full items-center justify-center gap-2 rounded-full bg-brand px-6 py-4.5 text-[15px] font-extrabold text-obsidian transition hover:-translate-y-0.5 hover:bg-brand-soft disabled:cursor-wait disabled:opacity-70"
+            >
+              <Lock className="h-5 w-5" />
+              {submitting ? "Locking in your spot…" : `Lock In Team Spot — ₹${total}`}
+            </button>
+            <p className="mt-4 text-center text-xs text-slate-500">
+              No payment gateway needed now — pay at the venue. Your Registration ID is
+              generated instantly.
+            </p>
+          </form>
+        </Reveal>
+        <Toast message={toast} />
+      </div>
+    </section>
+  );
+}

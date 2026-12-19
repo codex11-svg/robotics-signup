@@ -1,0 +1,249 @@
+-- =====================================================================
+--  3-Day Robotics & Electronics Workshop — Supabase schema
+--  Organized by SOET, AIKTC in collaboration with e-Yantra, IIT Bombay
+--
+--  HOW TO USE:
+--  1. Create a project at https://supabase.com
+--  2. Open SQL Editor → New query → paste this whole file → Run
+--  3. Create the admin user (see instructions at the bottom)
+--  4. Copy the Project URL + anon key into your Vercel env vars
+-- =====================================================================
+
+-- ---------------------------------------------------------------------
+-- Tables
+-- ---------------------------------------------------------------------
+
+create table public.teams (
+  id              uuid primary key default gen_random_uuid(),
+  registration_id text unique not null,
+  team_name       text not null,
+  size            int  not null default 1 check (size between 1 and 4),
+  total_fee       int  not null default 0,
+  leader_name     text not null,
+  leader_email    text not null,
+  leader_phone    text not null,
+  leader_college  text not null,
+  leader_dept     text not null,
+  created_at      timestamptz default now()
+);
+
+create table public.members (
+  id         uuid primary key default gen_random_uuid(),
+  team_id    uuid not null references public.teams(id) on delete cascade,
+  name       text not null,
+  email      text not null,
+  phone      text not null,
+  created_at timestamptz default now()
+);
+
+create table public.admins (
+  user_id    uuid primary key references auth.users(id) on delete cascade,
+  email      text,
+  created_at timestamptz default now()
+);
+
+-- ---------------------------------------------------------------------
+-- Helper: is the current user an admin?
+-- ---------------------------------------------------------------------
+
+create or replace function public.am_i_admin()
+returns boolean
+language sql
+security definer
+stable
+as $$
+  select exists (select 1 from public.admins where user_id = auth.uid());
+$$;
+
+-- ---------------------------------------------------------------------
+-- Row Level Security
+-- ---------------------------------------------------------------------
+
+alter table public.teams   enable row level security;
+alter table public.members enable row level security;
+alter table public.admins  enable row level security;
+
+-- Teams: anyone can register (INSERT); only admins can read/update/delete
+create policy "public can register teams"
+  on public.teams for insert to anon, authenticated
+  with check (true);
+
+create policy "admins can read all teams"
+  on public.teams for select to authenticated
+  using (public.am_i_admin());
+
+create policy "admins can update teams"
+  on public.teams for update to authenticated
+  using (public.am_i_admin())
+  with check (public.am_i_admin());
+
+create policy "admins can delete teams"
+  on public.teams for delete to authenticated
+  using (public.am_i_admin());
+
+-- Members: anyone can be added (INSERT, gated by the signed receipt in the
+-- app); only admins can read/update/delete
+create policy "public can add members"
+  on public.members for insert to anon, authenticated
+  with check (true);
+
+create policy "admins can read all members"
+  on public.members for select to authenticated
+  using (public.am_i_admin());
+
+create policy "admins can update members"
+  on public.members for update to authenticated
+  using (public.am_i_admin())
+  with check (public.am_i_admin());
+
+create policy "admins can delete members"
+  on public.members for delete to authenticated
+  using (public.am_i_admin());
+
+-- Admins table: only admins can read it (writes happen via SQL/dashboard)
+create policy "admins can read admins"
+  on public.admins for select to authenticated
+  using (public.am_i_admin());
+
+-- ---------------------------------------------------------------------
+-- Public API functions (SECURITY DEFINER — safe for anon callers)
+-- ---------------------------------------------------------------------
+
+-- Look up a team by its Registration ID (the ID acts as the credential)
+create or replace function public.get_team_by_registration_id(p_registration_id text)
+returns json
+language plpgsql
+security definer
+stable
+as $$
+declare
+  v_team public.teams%rowtype;
+  v_members json;
+begin
+  select * into v_team from public.teams where registration_id = p_registration_id;
+  if not found then
+    return null;
+  end if;
+
+  select coalesce(
+    json_agg(json_build_object('name', name, 'email', email, 'phone', phone)
+             order by created_at),
+    '[]'::json
+  ) into v_members
+  from public.members where team_id = v_team.id;
+
+  return json_build_object(
+    'id',        v_team.registration_id,
+    'teamName',  v_team.team_name,
+    'size',      v_team.size,
+    'total',     v_team.total_fee,
+    'leader',    json_build_object(
+                    'name',    v_team.leader_name,
+                    'email',   v_team.leader_email,
+                    'phone',   v_team.leader_phone,
+                    'college', v_team.leader_college,
+                    'dept',    v_team.leader_dept
+                  ),
+    'members',   v_members,
+    'createdAt', v_team.created_at
+  );
+end;
+$$;
+
+-- Check whether an email / phone / team name is already registered
+create or replace function public.check_duplicate(
+  p_email text, p_phone text, p_team_name text
+)
+returns json
+language plpgsql
+security definer
+stable
+as $$
+declare
+  v_id text;
+begin
+  select registration_id into v_id from public.teams
+  where lower(leader_email) = lower(p_email)
+     or leader_phone = p_phone
+     or lower(team_name) = lower(p_team_name)
+  limit 1;
+  if found then
+    return json_build_object('duplicate', true, 'registration_id', v_id);
+  end if;
+
+  select t.registration_id into v_id
+  from public.teams t
+  join public.members m on m.team_id = t.id
+  where lower(m.email) = lower(p_email)
+     or m.phone = p_phone
+  limit 1;
+  if found then
+    return json_build_object('duplicate', true, 'registration_id', v_id);
+  end if;
+
+  return json_build_object('duplicate', false);
+end;
+$$;
+
+-- Add a member to a team by Registration ID (enforces size + duplicates)
+create or replace function public.add_member_by_registration_id(
+  p_registration_id text, p_name text, p_email text, p_phone text
+)
+returns json
+language plpgsql
+security definer
+as $$
+declare
+  v_team public.teams%rowtype;
+  v_size int;
+begin
+  select * into v_team from public.teams where registration_id = p_registration_id;
+  if not found then
+    return json_build_object('ok', false, 'error', 'Team not found.');
+  end if;
+
+  select count(*) into v_size from public.members where team_id = v_team.id;
+  if v_size + 1 >= 4 then
+    return json_build_object('ok', false, 'error', 'Team is full (4 members).');
+  end if;
+
+  if exists (
+    select 1 from public.members
+    where team_id = v_team.id
+      and (lower(email) = lower(p_email) or phone = p_phone)
+  ) then
+    return json_build_object('ok', false, 'error', 'This person is already on your team.');
+  end if;
+
+  if exists (
+    select 1 from public.members
+    where lower(email) = lower(p_email) or phone = p_phone
+  ) then
+    return json_build_object('ok', false, 'error', 'This person already has a registration.');
+  end if;
+
+  insert into public.members (team_id, name, email, phone)
+  values (v_team.id, p_name, p_email, p_phone);
+
+  update public.teams
+  set size = v_size + 2, total_fee = (v_size + 2) * 150
+  where id = v_team.id;
+
+  return json_build_object('ok', true);
+end;
+$$;
+
+-- =====================================================================
+--  CREATE THE ADMIN USER (run these steps after the schema above)
+-- =====================================================================
+--  1. Supabase Dashboard → Authentication → Users → "Add user"
+--     Enter the organizer's email + a strong password → Create user.
+--  2. Copy the new user's ID (UUID) from the users list.
+--  3. Run this in the SQL Editor (replace the placeholders):
+--
+--     insert into public.admins (user_id, email)
+--     values ('<USER_UUID>', '<admin@email.com>');
+--
+--  4. IMPORTANT: Dashboard → Authentication → Providers → Email →
+--     turn OFF "Allow new users to sign up" so only admins can log in.
+-- =====================================================================

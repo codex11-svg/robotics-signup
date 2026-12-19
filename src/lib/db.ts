@@ -1,0 +1,346 @@
+/* ------------------------------------------------------------------ */
+/*  Data layer — Supabase when configured, localStorage otherwise.     */
+/*                                                                     */
+/*  Every function works in both modes so the site is fully functional */
+/*  before Supabase is set up, and becomes multi-device once it is.    */
+/* ------------------------------------------------------------------ */
+
+import { isSupabaseConfigured, supabase } from "./supabase";
+import type { RegistryEntry } from "./teamJoin";
+import { PRICE_PER_HEAD } from "../data/workshop";
+
+/* ------------------------------ types ------------------------------- */
+
+export interface Person {
+  name: string;
+  email: string;
+  phone: string;
+}
+
+export interface TeamPass {
+  id: string;
+  teamName: string;
+  size: number;
+  leader: Person & { college: string; dept: string };
+  members: Person[];
+  total: number;
+  createdAt: string;
+  invite?: {
+    code: string;
+    exp: number;
+    ph: string;
+    sz: number;
+    createdAt: string;
+  };
+}
+
+export interface NewTeamData {
+  teamName: string;
+  leader: Person & { college: string; dept: string };
+  members: Person[];
+}
+
+const digits = (v: string) => v.replace(/\D/g, "");
+const norm = (v: string) => v.trim().toLowerCase();
+
+function genId() {
+  const chars = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+  const rand = Array.from({ length: 6 }, () =>
+    chars[Math.floor(Math.random() * chars.length)]
+  ).join("");
+  return `EYW-${new Date().getFullYear()}-${rand}`;
+}
+
+/* ------------------------- localStorage helpers ---------------------- */
+
+function readJSON<T>(key: string, fallback: T): T {
+  try {
+    const raw = window.localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function writeJSON(key: string, value: unknown) {
+  try {
+    window.localStorage.setItem(key, JSON.stringify(value));
+    window.dispatchEvent(new Event("eyw-sync"));
+  } catch {
+    /* ignore */
+  }
+}
+
+const readRegistry = () => readJSON<RegistryEntry[]>("eyw-registrations", []);
+const readPass = () => readJSON<TeamPass | null>("eyw-team-pass", null);
+const readAdminTeams = () => readJSON<TeamPass[]>("eyw-admin-teams", []);
+
+/* --------------------------- duplicate check ------------------------- */
+
+export async function checkDuplicate(
+  email: string,
+  phone: string,
+  teamName: string
+): Promise<{ duplicate: boolean; registrationId?: string }> {
+  if (isSupabaseConfigured && supabase) {
+    const { data, error } = await supabase.rpc("check_duplicate", {
+      p_email: email,
+      p_phone: phone,
+      p_team_name: teamName,
+    });
+    if (!error && data) {
+      return { duplicate: !!data.duplicate, registrationId: data.registration_id };
+    }
+  }
+  const em = norm(email);
+  const ph = digits(phone);
+  const tn = norm(teamName);
+  const hit = readRegistry().find(
+    (r) => r.email === em || r.phone === ph || (tn && r.teamName === tn)
+  );
+  return { duplicate: !!hit, registrationId: hit?.id };
+}
+
+/* ----------------------------- create team --------------------------- */
+
+export async function createTeam(
+  data: NewTeamData
+): Promise<{ ok: boolean; id?: string; error?: string }> {
+  const size = 1 + data.members.length;
+  const total = size * PRICE_PER_HEAD;
+  const id = genId();
+
+  if (isSupabaseConfigured && supabase) {
+    const { data: team, error } = await supabase
+      .from("teams")
+      .insert({
+        registration_id: id,
+        team_name: data.teamName,
+        size,
+        total_fee: total,
+        leader_name: data.leader.name,
+        leader_email: data.leader.email,
+        leader_phone: data.leader.phone,
+        leader_college: data.leader.college,
+        leader_dept: data.leader.dept,
+      })
+      .select("id")
+      .single();
+    if (error || !team) {
+      return { ok: false, error: error?.message ?? "Could not save registration." };
+    }
+    if (data.members.length > 0) {
+      const { error: mErr } = await supabase.from("members").insert(
+        data.members.map((m) => ({
+          team_id: team.id,
+          name: m.name,
+          email: m.email,
+          phone: m.phone,
+        }))
+      );
+      if (mErr) {
+        return { ok: false, error: mErr.message };
+      }
+    }
+    return { ok: true, id };
+  }
+
+  /* local mode */
+  const record: TeamPass = {
+    id,
+    teamName: data.teamName,
+    size,
+    total,
+    leader: data.leader,
+    members: data.members,
+    createdAt: new Date().toISOString(),
+  };
+  writeJSON("eyw-admin-teams", [...readAdminTeams(), record]);
+  const entries: RegistryEntry[] = [
+    { id, email: norm(data.leader.email), phone: digits(data.leader.phone), teamName: norm(data.teamName) },
+    ...data.members.map((m) => ({
+      id,
+      email: norm(m.email),
+      phone: digits(m.phone),
+      teamName: norm(data.teamName),
+    })),
+  ];
+  writeJSON("eyw-registrations", [...readRegistry(), ...entries]);
+  return { ok: true, id };
+}
+
+/* --------------------------- fetch team ------------------------------ */
+
+export async function fetchTeam(registrationId: string): Promise<TeamPass | null> {
+  if (isSupabaseConfigured && supabase) {
+    const { data, error } = await supabase.rpc("get_team_by_registration_id", {
+      p_registration_id: registrationId.trim(),
+    });
+    if (error || !data) return null;
+    return {
+      id: data.id,
+      teamName: data.teamName,
+      size: data.size,
+      total: data.total,
+      leader: data.leader,
+      members: (data.members ?? []).map((m: Person) => ({
+        name: m.name,
+        email: m.email,
+        phone: m.phone,
+      })),
+      createdAt: data.createdAt,
+    };
+  }
+  const pass = readPass();
+  return pass && pass.id === registrationId.trim() ? pass : null;
+}
+
+/* ----------------------------- add member ---------------------------- */
+
+export async function addMemberToTeam(
+  registrationId: string,
+  member: Person
+): Promise<{ ok: boolean; error?: string }> {
+  if (isSupabaseConfigured && supabase) {
+    const { data, error } = await supabase.rpc("add_member_by_registration_id", {
+      p_registration_id: registrationId,
+      p_name: member.name,
+      p_email: member.email,
+      p_phone: member.phone,
+    });
+    if (error) return { ok: false, error: error.message };
+    if (data && data.ok === false) return { ok: false, error: data.error ?? "Could not add member." };
+    return { ok: true };
+  }
+
+  /* local mode: update the device pass + admin teams + registry */
+  const pass = readPass();
+  if (pass && pass.id === registrationId) {
+    const updated: TeamPass = {
+      ...pass,
+      size: pass.size + 1,
+      members: [...pass.members, member],
+    };
+    writeJSON("eyw-team-pass", updated);
+  }
+  const adminTeams = readAdminTeams();
+  const idx = adminTeams.findIndex((t) => t.id === registrationId);
+  if (idx >= 0) {
+    const t = adminTeams[idx];
+    adminTeams[idx] = { ...t, size: t.size + 1, members: [...t.members, member] };
+    writeJSON("eyw-admin-teams", adminTeams);
+  }
+  writeJSON("eyw-registrations", [
+    ...readRegistry(),
+    { id: registrationId, email: norm(member.email), phone: digits(member.phone), teamName: "" },
+  ]);
+  return { ok: true };
+}
+
+/* ------------------------------ list teams --------------------------- */
+/* Admin: every team visible on this device (Supabase) or stored locally. */
+
+export async function listTeams(): Promise<TeamPass[]> {
+  if (isSupabaseConfigured && supabase) {
+    const { data: teams, error } = await supabase
+      .from("teams")
+      .select("*")
+      .order("created_at", { ascending: true });
+    if (error || !teams) return [];
+    const { data: members } = await supabase
+      .from("members")
+      .select("*")
+      .order("created_at", { ascending: true });
+    const byTeam = new Map<string, Person[]>();
+    (members ?? []).forEach((m) => {
+      const list = byTeam.get(m.team_id) ?? [];
+      list.push({ name: m.name, email: m.email, phone: m.phone });
+      byTeam.set(m.team_id, list);
+    });
+    return teams.map((t) => ({
+      id: t.registration_id,
+      teamName: t.team_name,
+      size: t.size,
+      total: t.total_fee,
+      leader: {
+        name: t.leader_name,
+        email: t.leader_email,
+        phone: t.leader_phone,
+        college: t.leader_college,
+        dept: t.leader_dept,
+      },
+      members: byTeam.get(t.id) ?? [],
+      createdAt: t.created_at,
+    }));
+  }
+
+  const map = new Map<string, TeamPass>();
+  readAdminTeams().forEach((t) => map.set(t.id, t));
+  const pass = readPass();
+  if (pass) map.set(pass.id, pass);
+  return Array.from(map.values());
+}
+
+/* ---------------------------- delete team ---------------------------- */
+
+export async function deleteTeam(registrationId: string): Promise<void> {
+  if (isSupabaseConfigured && supabase) {
+    await supabase.from("teams").delete().eq("registration_id", registrationId);
+  }
+  writeJSON("eyw-admin-teams", readAdminTeams().filter((t) => t.id !== registrationId));
+  writeJSON("eyw-registrations", readRegistry().filter((r) => r.id !== registrationId));
+  const pass = readPass();
+  if (pass && pass.id === registrationId) writeJSON("eyw-team-pass", null);
+}
+
+/* --------------------------- remove member --------------------------- */
+
+export async function removeMember(registrationId: string, email: string): Promise<void> {
+  if (isSupabaseConfigured && supabase) {
+    const { data: team } = await supabase
+      .from("teams")
+      .select("id, size")
+      .eq("registration_id", registrationId)
+      .single();
+    if (team) {
+      await supabase.from("members").delete().eq("team_id", team.id).eq("email", email);
+      const newSize = Math.max(1, team.size - 1);
+      await supabase
+        .from("teams")
+        .update({ size: newSize, total_fee: newSize * PRICE_PER_HEAD })
+        .eq("id", team.id);
+    }
+  }
+  const pass = readPass();
+  if (pass && pass.id === registrationId) {
+    const updated: TeamPass = {
+      ...pass,
+      size: Math.max(1, pass.size - 1),
+      members: pass.members.filter((m) => norm(m.email) !== norm(email)),
+    };
+    writeJSON("eyw-team-pass", updated);
+  }
+  const adminTeams = readAdminTeams();
+  const idx = adminTeams.findIndex((t) => t.id === registrationId);
+  if (idx >= 0) {
+    const t = adminTeams[idx];
+    adminTeams[idx] = {
+      ...t,
+      size: Math.max(1, t.size - 1),
+      members: t.members.filter((m) => norm(m.email) !== norm(email)),
+    };
+    writeJSON("eyw-admin-teams", adminTeams);
+  }
+  writeJSON("eyw-registrations", readRegistry().filter((r) => r.email !== norm(email)));
+}
+
+/* ------------------------------ clear all ---------------------------- */
+
+export async function clearAllData(): Promise<void> {
+  if (isSupabaseConfigured && supabase) {
+    await supabase.from("teams").delete().neq("registration_id", "");
+  }
+  writeJSON("eyw-admin-teams", []);
+  writeJSON("eyw-registrations", []);
+  writeJSON("eyw-team-pass", null);
+}
