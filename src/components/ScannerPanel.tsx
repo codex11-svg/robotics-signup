@@ -1,10 +1,13 @@
-import { useEffect, useState } from "react";
-import { AlertCircle, Barcode, Check, Download, LogOut, User, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { AlertCircle, Barcode, Check, Download, LogOut, User, X, Video, Phone, RotateCcw } from "lucide-react";
+import { Html5Qrcode } from "html5-qrcode";
 import { listTeams, markAttendance, type TeamPass } from "../lib/db";
 import { useAuth } from "../lib/auth";
 import { isSupabaseConfigured } from "../lib/supabase";
 import { downloadText } from "../hooks";
 import { cn } from "../utils/cn";
+
+type QrScanner = any;
 
 export default function ScannerPanel({ onClose }: { onClose: () => void }) {
   const { user, signOut, isScanner } = useAuth();
@@ -15,13 +18,84 @@ export default function ScannerPanel({ onClose }: { onClose: () => void }) {
   const [scanError, setScanError] = useState<string | null>(null);
   const [lastScanned, setLastScanned] = useState<{ id: string; teamName: string } | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [useCamera, setUseCamera] = useState(false);
+  const [cameraReady, setCameraReady] = useState(false);
+  const [cameraError, setCameraError] = useState<string | null>(null);
+  const qrScannerRef = useRef<QrScanner | null>(null);
 
   useEffect(() => {
     document.body.style.overflow = "hidden";
     return () => {
       document.body.style.overflow = "";
+      stopCamera();
     };
   }, []);
+
+  const stopCamera = () => {
+    if (qrScannerRef.current) {
+      qrScannerRef.current
+        .stop()
+        .then(() => {
+          setCameraReady(false);
+          qrScannerRef.current = null;
+        })
+        .catch(() => {
+          setCameraReady(false);
+          qrScannerRef.current = null;
+        });
+    }
+  };
+
+  const startCamera = async () => {
+    setCameraError(null);
+    try {
+      const scanner = new Html5Qrcode("reader");
+      qrScannerRef.current = scanner;
+      await Html5Qrcode.getCameras();
+      await scanner.start(
+        { facingMode: "environment" },
+        {
+          fps: 10,
+          qrbox: { width: 250, height: 250 },
+        },
+        (decodedText: string) => {
+          const id = decodedText.trim().toUpperCase();
+          if (!id) return;
+          qrScannerRef.current?.stop().then(() => {
+            setCameraReady(false);
+            qrScannerRef.current = null;
+          });
+          processScannedId(id);
+        },
+        () => {
+          /* ignore continuous decode errors */
+        }
+      );
+      setCameraReady(true);
+      setUseCamera(true);
+    } catch (err: any) {
+      setCameraError(err?.message ?? "Camera not available. Use manual entry instead.");
+      setCameraReady(false);
+      qrScannerRef.current = null;
+    }
+  };
+
+  const processScannedId = async (id: string) => {
+    setScanId(id);
+    setScanError(null);
+    setScanning(true);
+    const result = await markAttendance(id);
+    setScanning(false);
+    if (!result.ok) {
+      setScanError(result.error ?? "Could not mark attendance.");
+      return;
+    }
+    const team = teams.find((t) => t.id === id);
+    setLastScanned(team ? { id, teamName: team.teamName } : { id, teamName: id });
+    setScanId("");
+    showToast("Attendance marked via QR scan");
+    await refresh();
+  };
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -84,6 +158,8 @@ export default function ScannerPanel({ onClose }: { onClose: () => void }) {
     return null;
   }
 
+  const cameraSupported = typeof Html5Qrcode !== "undefined";
+
   return (
     <div className="fixed inset-0 z-[70] flex items-end justify-center sm:items-center sm:p-4">
       <div className="absolute inset-0 bg-obsidian/85 backdrop-blur-sm" onClick={onClose} />
@@ -109,58 +185,138 @@ export default function ScannerPanel({ onClose }: { onClose: () => void }) {
             : "Local demo mode — attendance stored on this device only."}
         </p>
 
-        {/* ------------------------- scan ------------------------- */}
+        {/* ------------------------- scan mode toggle ------------------------- */}
         <div className="mt-8 border-t border-white/10 pt-7">
           <h3 className="flex items-center gap-2 font-display text-base font-bold text-white">
             <User className="h-4.5 w-4.5 text-accent" />
-            Scan Pass / Enter Registration ID
+            Scan Pass
           </h3>
-          <p className="mt-1 text-xs text-slate-400">
-            Type or paste the Registration ID from the participant&apos;s pass (the QR
-            encodes this ID) and mark attendance.
-          </p>
           <div className="mt-4 flex gap-2">
-            <input
-              value={scanId}
-              onChange={(e) => setScanId(e.target.value.toUpperCase())}
-              onKeyDown={(e) => e.key === "Enter" && handleScan()}
-              placeholder="EYW-2026-XXXXXX"
-              className="min-w-0 flex-1 rounded-xl border border-white/10 bg-white/[0.02] px-4 py-3 font-mono text-sm uppercase tracking-wider text-white placeholder:text-slate-600 transition focus:border-accent/60 focus:outline-none focus:ring-2 focus:ring-accent/15"
-            />
             <button
-              onClick={handleScan}
-              disabled={scanning}
-              className="shrink-0 rounded-xl border border-white/15 px-5 py-3 text-sm font-bold text-white transition hover:border-accent/50 hover:text-accent disabled:opacity-60"
-            >
-              {scanning ? "Marking…" : (
-                <>
-                  <Barcode className="h-4 w-4" />
-                  Mark Attendance
-                </>
+              onClick={() => {
+                setUseCamera(false);
+                setCameraError(null);
+                stopCamera();
+              }}
+              className={cn(
+                "flex-1 rounded-xl border px-4 py-3 text-sm font-bold transition",
+                useCamera
+                  ? "border-white/10 text-slate-400 hover:border-white/25"
+                  : "border-accent/50 bg-accent/10 text-accent"
               )}
+            >
+              <Phone className="h-4 w-4 mr-2" />
+              Manual Entry
             </button>
+            {cameraSupported && (
+              <button
+                onClick={startCamera}
+                disabled={!!(cameraReady || cameraError)}
+                className={cn(
+                  "flex-1 rounded-xl border px-4 py-3 text-sm font-bold transition",
+                  useCamera
+                    ? "border-accent/50 bg-accent/10 text-accent"
+                    : "border-white/10 text-slate-400 hover:border-white/25"
+                )}
+              >
+                {useCamera ? (
+                  <>
+                    <Video className="h-4 w-4 mr-2" />
+                    Stop Camera
+                  </>
+                ) : (
+                  <>
+                    <Barcode className="h-4 w-4 mr-2" />
+                    Scan QR Code
+                  </>
+                )}
+              </button>
+            )}
           </div>
-          {scanError && (
+          {cameraError && (
             <p className="mt-2 flex items-start gap-2 text-sm text-red-300">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-              {scanError}
+              {cameraError}
             </p>
-          )}
-          {lastScanned && (
-            <div className="mt-4 flex items-start gap-3 rounded-xl border border-brand/40 bg-brand/10 p-4">
-              <Check className="mt-0.5 h-5 w-5 shrink-0 text-brand" />
-              <div className="text-sm leading-relaxed text-slate-200">
-                <p className="font-bold text-white">Attendance marked</p>
-                <p className="mt-1">
-                  {lastScanned.teamName} <span className="font-mono text-brand">{lastScanned.id}</span>
-                </p>
-              </div>
-            </div>
           )}
         </div>
 
+        {/* ------------------------- camera view ------------------------- */}
+        {useCamera && cameraSupported && (
+          <>
+            <div className="mt-6 flex items-center justify-center">
+              <div
+                id="reader"
+                className="w-full max-w-[400px] aspect-square rounded-2xl border border-white/20 bg-white/[0.02] overflow-hidden shadow-[0_0_30px_rgba(0,0,0,0.4)]"
+              />
+              {!cameraReady && !cameraError && (
+                <div className="absolute inset-0 flex flex-col items-center justify-center bg-obsidian/90 rounded-2xl">
+                  <RotateCcw className="h-8 w-8 animate-spin text-slate-400 mb-3" />
+                  <p className="text-sm text-slate-400">Starting camera…</p>
+                </div>
+              )}
+            </div>
+            <p className="mt-3 text-xs text-center text-slate-400">
+              Point the camera at the QR code on the participant&apos;s pass. Attendance is
+              marked automatically once the code is scanned.
+            </p>
+          </>
+        )}
+
+        {/* ------------------------- manual entry ------------------------- */}
+        {!useCamera && (
+          <div className="mt-6 border-t border-white/10 pt-6">
+            <h3 className="flex items-center gap-2 font-display text-base font-bold text-white">
+              <Phone className="h-4.5 w-4.5 text-accent" />
+              Enter Registration ID
+            </h3>
+            <p className="mt-1 text-xs text-slate-400">
+              Type or paste the Registration ID from the participant&apos;s pass and mark
+              attendance.
+            </p>
+            <div className="mt-4 flex gap-2">
+              <input
+                value={scanId}
+                onChange={(e) => setScanId(e.target.value.toUpperCase())}
+                onKeyDown={(e) => e.key === "Enter" && handleScan()}
+                placeholder="EYW-2026-XXXXXX"
+                className="min-w-0 flex-1 rounded-xl border border-white/10 bg-white/[0.02] px-4 py-3 font-mono text-sm uppercase tracking-wider text-white placeholder:text-slate-600 transition focus:border-accent/60 focus:outline-none focus:ring-2 focus:ring-accent/15"
+              />
+              <button
+                onClick={handleScan}
+                disabled={scanning}
+                className="shrink-0 rounded-xl border border-white/15 px-5 py-3 text-sm font-bold text-white transition hover:border-accent/50 hover:text-accent disabled:opacity-60"
+              >
+                {scanning ? "Marking…" : (
+                  <>
+                    <Barcode className="h-4 w-4" />
+                    Mark Attendance
+                  </>
+                )}
+              </button>
+            </div>
+            {scanError && (
+              <p className="mt-2 flex items-start gap-2 text-sm text-red-300">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                {scanError}
+              </p>
+            )}
+            {lastScanned && (
+              <div className="mt-4 flex items-start gap-3 rounded-xl border border-brand/40 bg-brand/10 p-4">
+                <Check className="mt-0.5 h-5 w-5 shrink-0 text-brand" />
+                <div className="text-sm leading-relaxed text-slate-200">
+                  <p className="font-bold text-white">Attendance marked</p>
+                  <p className="mt-1">
+                    {lastScanned.teamName} <span className="font-mono text-brand">{lastScanned.id}</span>
+                  </p>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
         {/* ------------------------- attended list ------------------------- */}
-        <div className="mt-10 border-t border-white/10 pt-7">
+        <div className={cn("mt-10 border-t border-white/10 pt-7", useCamera ? "pt-4" : "")}>
           <div className="flex items-center justify-between mb-2">
             <h3 className="flex items-center gap-2 font-display text-base font-bold text-white">
               <Check className="h-4.5 w-4.5 text-accent" />
@@ -229,6 +385,7 @@ export default function ScannerPanel({ onClose }: { onClose: () => void }) {
           {isSupabaseConfigured && (
             <button
               onClick={async () => {
+                stopCamera();
                 await signOut();
                 onClose();
               }}
