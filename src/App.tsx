@@ -8,9 +8,9 @@ import Schedule from "./components/Schedule";
 import Highlights from "./components/Highlights";
 import PrepHub from "./components/PrepHub";
 import Pricing from "./components/Pricing";
+import EyantraLab from "./components/EyantraLab";
 import Registration from "./components/Registration";
 import FAQ from "./components/FAQ";
-import Testimonials from "./components/Testimonials";
 import FinalCTA from "./components/FinalCTA";
 import Organizer from "./components/Organizer";
 import Footer from "./components/Footer";
@@ -111,7 +111,7 @@ function Site() {
         <Organizer />
         <PrepHub />
         <Pricing />
-        <Testimonials />
+        <EyantraLab />
         <Registration />
         <FAQ />
         <FinalCTA />

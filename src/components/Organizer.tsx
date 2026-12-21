@@ -35,7 +35,7 @@ export default function Organizer() {
             <>
               Organized by{" "}
               <span className="serif-accent bg-gradient-to-r from-accent to-brand bg-clip-text text-transparent">
-                Elite Club
+                Elite Club (SoET)
               </span>
             </>
           }
