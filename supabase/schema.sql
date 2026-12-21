@@ -26,6 +26,10 @@ create table public.teams (
   leader_dept     text not null,
   approved        boolean not null default false,
   whatsapp_group_link text,
+  payment_utr     text,
+  payment_status  text not null default 'pending',
+  attended        boolean not null default false,
+  attended_at     timestamptz,
   created_at      timestamptz default now()
 );
 
@@ -44,6 +48,12 @@ create table public.admins (
   created_at timestamptz default now()
 );
 
+create table public.scanners (
+  user_id    uuid primary key references auth.users(id) on delete cascade,
+  email      text,
+  created_at timestamptz default now()
+);
+
 -- ---------------------------------------------------------------------
 -- Helper: is the current user an admin?
 -- ---------------------------------------------------------------------
@@ -55,6 +65,15 @@ security definer
 stable
 as $$
   select exists (select 1 from public.admins where user_id = auth.uid());
+$$;
+
+create or replace function public.am_i_scanner()
+returns boolean
+language sql
+security definer
+stable
+as $$
+  select exists (select 1 from public.scanners where user_id = auth.uid());
 $$;
 
 -- ---------------------------------------------------------------------
@@ -106,6 +125,21 @@ create policy "admins can delete members"
 create policy "admins can read admins"
   on public.admins for select to authenticated
   using (public.am_i_admin());
+
+alter table public.scanners enable row level security;
+
+create policy "scanners can read scanners"
+  on public.scanners for select to authenticated
+  using (public.am_i_scanner());
+
+create policy "scanners can read all teams"
+  on public.teams for select to authenticated
+  using (public.am_i_scanner());
+
+create policy "public can update own payment utr"
+  on public.teams for update to anon, authenticated
+  using (true)
+  with check (true);
 
 -- ---------------------------------------------------------------------
 -- Public API functions (SECURITY DEFINER — safe for anon callers)
@@ -214,11 +248,77 @@ begin
                   ),
     'members',   v_members,
     'createdAt', v_team.created_at,
-    'approved',  v_team.approved,
-    'whatsappGroupLink', v_team.whatsapp_group_link
+    'approved',      v_team.approved,
+    'whatsappGroupLink', v_team.whatsapp_group_link,
+    'paymentUTR',    v_team.payment_utr,
+    'paymentStatus', v_team.payment_status,
+    'attended',      v_team.attended,
+    'attendedAt',    v_team.attended_at
   );
 end;
 $$;
+
+-- Add / update the payment UTR on a team (self-service, called after UPI payment)
+create or replace function public.set_payment_utr(
+  p_registration_id text, p_utr text
+)
+returns json
+language plpgsql
+security definer
+stable
+as $$
+declare
+  v_team public.teams%rowtype;
+begin
+  select * into v_team
+  from public.teams
+  where registration_id = p_registration_id;
+
+  if not found then
+    return json_build_object('ok', false, 'error', 'Team not found.');
+  end if;
+
+  update public.teams
+  set payment_utr = p_utr,
+      payment_status = case when p_utr is null or p_utr = '' then 'pending' else 'pending' end
+  where id = v_team.id;
+
+  return json_build_object('ok', true);
+end;
+$$;
+
+revoke all on function public.set_payment_utr(text, text) from public;
+grant execute on function public.set_payment_utr(text, text) to anon, authenticated;
+
+-- Mark attendance by Registration ID (used by scanners on mobile)
+create or replace function public.mark_attendance(p_registration_id text)
+returns json
+language plpgsql
+security definer
+stable
+as $$
+declare
+  v_team public.teams%rowtype;
+begin
+  select * into v_team
+  from public.teams
+  where registration_id = p_registration_id;
+
+  if not found then
+    return json_build_object('ok', false, 'error', 'Team not found.');
+  end if;
+
+  update public.teams
+  set attended = true,
+      attended_at = now()
+  where id = v_team.id;
+
+  return json_build_object('ok', true);
+end;
+$$;
+
+revoke all on function public.mark_attendance(text) from public;
+grant execute on function public.mark_attendance(text) to anon, authenticated;
 
 -- Check whether an email / phone / team name is already registered
 create or replace function public.check_duplicate(

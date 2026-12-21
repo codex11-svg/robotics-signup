@@ -176,7 +176,7 @@ export const FAQS: { q: string; a: string }[] = [
   },
   {
     q: "Can I register alone without a team of 4?",
-    a: "No. Each team must have exactly 4 members. The fee is ₹150 per head, so every team pays ₹600.",
+    a: "Yes. You can register solo and pay the full team fee of ₹600 (which covers all 4 seats), then add up to 3 teammates later through your Team Pass. The fee works out to ₹150 per head once the team is complete.",
   },
   {
     q: "Can I choose who is on my team?",

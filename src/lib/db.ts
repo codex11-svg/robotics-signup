@@ -7,7 +7,7 @@
 
 import { isSupabaseConfigured, supabase } from "./supabase";
 import type { RegistryEntry } from "./teamJoin";
-import { PRICE_PER_HEAD } from "../data/workshop";
+import { PRICE_PER_HEAD, MAX_TEAM_SIZE } from "../data/workshop";
 
 /* ------------------------------ types ------------------------------- */
 
@@ -27,6 +27,10 @@ export interface TeamPass {
   createdAt: string;
   approved: boolean;
   whatsappGroupLink: string | null;
+  paymentUTR: string | null;
+  paymentStatus: "pending" | "paid" | "verified";
+  attended: boolean;
+  attendedAt: string | null;
   invite?: {
     code: string;
     exp: number;
@@ -40,6 +44,7 @@ export interface NewTeamData {
   teamName: string;
   leader: Person & { college: string; dept: string };
   members: Person[];
+  paymentUTR?: string | null;
 }
 
 const digits = (v: string) => v.replace(/\D/g, "");
@@ -108,12 +113,18 @@ export async function checkDuplicate(
 export async function createTeam(
   data: NewTeamData
 ): Promise<{ ok: boolean; id?: string; error?: string }> {
-  const size = 1 + data.members.length;
-  const total = size * PRICE_PER_HEAD;
+  const memberCount = data.members.length;
+  const size = 1 + memberCount;
+  if (size > MAX_TEAM_SIZE) {
+    return { ok: false, error: "A team can have at most 4 members." };
+  }
+  /* Full team fee of ₹600 covers up to 4 seats; a solo registrant pays ₹600
+   * and adds teammates later (₹150 per head settled within the team). */
+  const total = MAX_TEAM_SIZE * PRICE_PER_HEAD;
   const id = genId();
 
   if (isSupabaseConfigured && supabase) {
-    const { data: saved, error } = await supabase.rpc("register_team", {
+    const { error } = await supabase.rpc("register_team", {
       p_registration_id: id,
       p_team_name: data.teamName,
       p_leader_name: data.leader.name,
@@ -123,8 +134,15 @@ export async function createTeam(
       p_leader_dept: data.leader.dept,
       p_members: data.members,
     });
-    if (error || saved !== true) {
-      return { ok: false, error: error?.message ?? "Could not save registration." };
+    if (error) {
+      return { ok: false, error: error.message ?? "Could not save registration." };
+    }
+    /* store the payment UTR if the payer pasted one */
+    if (data.paymentUTR) {
+      await supabase
+        .from("teams")
+        .update({ payment_utr: data.paymentUTR, payment_status: "pending" })
+        .eq("registration_id", id);
     }
     return { ok: true, id };
   }
@@ -140,6 +158,10 @@ export async function createTeam(
     createdAt: new Date().toISOString(),
     approved: false,
     whatsappGroupLink: null,
+    paymentUTR: data.paymentUTR ?? null,
+    paymentStatus: "pending",
+    attended: false,
+    attendedAt: null,
   };
   writeJSON("eyw-admin-teams", [...readAdminTeams(), record]);
   const entries: RegistryEntry[] = [
@@ -178,6 +200,15 @@ export async function fetchTeam(registrationId: string): Promise<TeamPass | null
       approved: data.approved === true,
       whatsappGroupLink:
         typeof data.whatsappGroupLink === "string" ? data.whatsappGroupLink : null,
+      paymentUTR:
+        typeof data.paymentUTR === "string" ? data.paymentUTR : null,
+      paymentStatus:
+        data.paymentStatus === "paid" || data.paymentStatus === "verified"
+          ? data.paymentStatus
+          : "pending",
+      attended: data.attended === true,
+      attendedAt:
+        typeof data.attendedAt === "string" ? data.attendedAt : null,
     };
   }
   const pass = readPass();
@@ -186,6 +217,10 @@ export async function fetchTeam(registrationId: string): Promise<TeamPass | null
         ...pass,
         approved: pass.approved === true,
         whatsappGroupLink: pass.whatsappGroupLink ?? null,
+        paymentUTR: pass.paymentUTR ?? null,
+        paymentStatus: pass.paymentStatus ?? "pending",
+        attended: pass.attended === true,
+        attendedAt: pass.attendedAt ?? null,
       }
     : null;
 }
@@ -269,6 +304,15 @@ export async function listTeams(): Promise<TeamPass[]> {
       approved: t.approved === true,
       whatsappGroupLink:
         typeof t.whatsapp_group_link === "string" ? t.whatsapp_group_link : null,
+      paymentUTR:
+        typeof t.payment_utr === "string" ? t.payment_utr : null,
+      paymentStatus:
+        t.payment_status === "paid" || t.payment_status === "verified"
+          ? t.payment_status
+          : "pending",
+      attended: t.attended === true,
+      attendedAt:
+        typeof t.attended_at === "string" ? t.attended_at : null,
     }));
   }
 
@@ -278,6 +322,10 @@ export async function listTeams(): Promise<TeamPass[]> {
       ...t,
       approved: t.approved === true,
       whatsappGroupLink: t.whatsappGroupLink ?? null,
+      paymentUTR: t.paymentUTR ?? null,
+      paymentStatus: t.paymentStatus ?? "pending",
+      attended: t.attended === true,
+      attendedAt: t.attendedAt ?? null,
     })
   );
   const pass = readPass();
@@ -298,6 +346,7 @@ export async function updateTeamApproval(
       .update({
         approved,
         whatsapp_group_link: approved ? whatsappGroupLink : null,
+        payment_status: approved ? "verified" : "pending",
       })
       .eq("registration_id", registrationId)
       .select("registration_id")
@@ -312,7 +361,58 @@ export async function updateTeamApproval(
           ...team,
           approved,
           whatsappGroupLink: approved ? whatsappGroupLink : null,
+          paymentStatus: approved ? "verified" : "pending",
         }
+      : team;
+
+  writeJSON("eyw-admin-teams", readAdminTeams().map(update));
+  const pass = readPass();
+  if (pass?.id === registrationId) writeJSON("eyw-team-pass", update(pass));
+  return { ok: true };
+}
+
+/* --------------------------------- set payment UTR -------------------------------- */
+
+export async function setPaymentUTR(
+  registrationId: string,
+  utr: string | null
+): Promise<{ ok: boolean; error?: string }> {
+  if (isSupabaseConfigured && supabase) {
+    const { error } = await supabase
+      .from("teams")
+      .update({ payment_utr: utr ?? null, payment_status: utr ? "pending" : "pending" })
+      .eq("registration_id", registrationId);
+    if (error) return { ok: false, error: error.message };
+  }
+
+  const update = (team: TeamPass): TeamPass =>
+    team.id === registrationId
+      ? { ...team, paymentUTR: utr ?? null, paymentStatus: "pending" }
+      : team;
+
+  writeJSON("eyw-admin-teams", readAdminTeams().map(update));
+  const pass = readPass();
+  if (pass?.id === registrationId) writeJSON("eyw-team-pass", update(pass));
+  return { ok: true };
+}
+
+/* --------------------------------- mark attendance -------------------------------- */
+
+export async function markAttendance(
+  registrationId: string
+): Promise<{ ok: boolean; error?: string }> {
+  if (isSupabaseConfigured && supabase) {
+    const { data, error } = await supabase.rpc("mark_attendance", {
+      p_registration_id: registrationId.trim(),
+    });
+    if (error) return { ok: false, error: error.message };
+    if (data && data.ok === false) return { ok: false, error: data.error ?? "Could not mark attendance." };
+    return { ok: true };
+  }
+
+  const update = (team: TeamPass): TeamPass =>
+    team.id === registrationId
+      ? { ...team, attended: true, attendedAt: new Date().toISOString() }
       : team;
 
   writeJSON("eyw-admin-teams", readAdminTeams().map(update));

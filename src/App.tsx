@@ -20,6 +20,7 @@ import JoinTeam from "./components/JoinTeam";
 import AcceptReceipt from "./components/AcceptReceipt";
 import AdminPanel from "./components/AdminPanel";
 import AdminLogin from "./components/AdminLogin";
+import ScannerPanel from "./components/ScannerPanel";
 import { AuthProvider, useAuth } from "./lib/auth";
 import { isSupabaseConfigured } from "./lib/supabase";
 import {
@@ -70,17 +71,19 @@ export default function App() {
 }
 
 function Site() {
-  const { isAdmin, loading: authLoading } = useAuth();
+  const { isAdmin, isScanner, loading: authLoading } = useAuth();
   const [joinInvite, setJoinInvite] = useState<InvitePayload | null>(null);
   const [receipt, setReceipt] = useState<ReceiptPayload | null>(null);
   const [admin, setAdmin] = useState(false);
+  const [scanner, setScanner] = useState(false);
 
-  /* secure invite / receipt links + admin open as overlays */
+  /* secure invite / receipt links + admin/scanner open as overlays */
   useEffect(() => {
     const check = () => {
       setJoinInvite(parseInviteHash(window.location.hash));
       setReceipt(parseReceiptHash(window.location.hash));
       setAdmin(window.location.hash === "#admin");
+      setScanner(window.location.hash === "#scanner");
     };
     check();
     window.addEventListener("hashchange", check);
@@ -92,6 +95,7 @@ function Site() {
     setJoinInvite(null);
     setReceipt(null);
     setAdmin(false);
+    setScanner(false);
   };
 
   return (
@@ -129,6 +133,22 @@ function Site() {
           </div>
         ) : (
           <AdminPanel onClose={closeOverlays} />
+        ))}
+      {scanner &&
+        (isSupabaseConfigured && !isScanner ? (
+          <AdminLogin
+            onClose={() => {
+              setScanner(false);
+              closeOverlays();
+            }}
+            onSuccess={() => setScanner(true)}
+          />
+        ) : authLoading ? (
+          <div className="fixed inset-0 z-[70] flex items-center justify-center bg-obsidian/85 backdrop-blur-sm">
+            <p className="text-sm text-slate-400">Verifying scanner session…</p>
+          </div>
+        ) : (
+          <ScannerPanel onClose={closeOverlays} />
         ))}
     </div>
   );

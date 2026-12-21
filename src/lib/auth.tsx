@@ -13,6 +13,7 @@ interface AuthState {
   session: Session | null;
   user: User | null;
   isAdmin: boolean;
+  isScanner: boolean;
   loading: boolean;
   signIn: (email: string, password: string) => Promise<{ ok: boolean; error?: string }>;
   signOut: () => Promise<void>;
@@ -22,6 +23,7 @@ const AuthContext = createContext<AuthState>({
   session: null,
   user: null,
   isAdmin: false,
+  isScanner: false,
   loading: false,
   signIn: async () => ({ ok: false, error: "Supabase is not configured." }),
   signOut: async () => {},
@@ -30,11 +32,18 @@ const AuthContext = createContext<AuthState>({
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [isScanner, setIsScanner] = useState(false);
   const [loading, setLoading] = useState(isSupabaseConfigured);
 
   const checkAdmin = useCallback(async () => {
     if (!supabase) return false;
     const { data, error } = await supabase.rpc("am_i_admin");
+    return !error && data === true;
+  }, []);
+
+  const checkScanner = useCallback(async () => {
+    if (!supabase) return false;
+    const { data, error } = await supabase.rpc("am_i_scanner");
     return !error && data === true;
   }, []);
 
@@ -45,15 +54,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     supabase.auth.getSession().then(async ({ data }) => {
       setSession(data.session);
-      setIsAdmin(data.session ? await checkAdmin() : false);
+      const s = data.session;
+      setIsAdmin(s ? await checkAdmin() : false);
+      setIsScanner(s ? await checkScanner() : false);
       setLoading(false);
     });
     const { data: listener } = supabase.auth.onAuthStateChange(async (_event, s) => {
       setSession(s);
-      setIsAdmin(s ? await checkAdmin() : false);
+      const admin = s ? await checkAdmin() : false;
+      const scanner = s ? await checkScanner() : false;
+      setIsAdmin(admin);
+      setIsScanner(scanner);
     });
     return () => listener.subscription.unsubscribe();
-  }, [checkAdmin]);
+  }, [checkAdmin, checkScanner]);
 
   const signIn = useCallback(
     async (email: string, password: string) => {
@@ -63,25 +77,36 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return { ok: false, error: "Invalid email or password." };
       }
       const admin = await checkAdmin();
-      if (!admin) {
+      const scanner = await checkScanner();
+      if (!admin && !scanner) {
         await supabase.auth.signOut();
-        return { ok: false, error: "This account does not have admin access." };
+        return { ok: false, error: "This account does not have organizer or scanner access." };
       }
-      setIsAdmin(true);
+      setIsAdmin(admin);
+      setIsScanner(scanner);
       return { ok: true };
     },
-    [checkAdmin]
+    [checkAdmin, checkScanner]
   );
 
   const signOut = useCallback(async () => {
     if (supabase) await supabase.auth.signOut();
     setSession(null);
     setIsAdmin(false);
+    setIsScanner(false);
   }, []);
 
   return (
     <AuthContext.Provider
-      value={{ session, user: session?.user ?? null, isAdmin, loading, signIn, signOut }}
+      value={{
+        session,
+        user: session?.user ?? null,
+        isAdmin,
+        isScanner,
+        loading,
+        signIn,
+        signOut,
+      }}
     >
       {children}
     </AuthContext.Provider>

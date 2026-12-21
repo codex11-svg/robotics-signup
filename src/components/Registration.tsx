@@ -58,6 +58,13 @@ const digits = (v: string) => v.replace(/\D/g, "");
 const norm = (v: string) => v.trim().toLowerCase();
 const formatPhone = (d: string) => d.replace(/(\d{5})(\d{1,5})/, "$1 $2");
 
+/* UPI payment — replace UPI_ID / UPI_QR_IMAGE with your own before launch */
+const UPI_ID = import.meta.env.VITE_UPI_ID ?? "workshop@aiktc";
+const UPI_NAME = import.meta.env.VITE_UPI_NAME ?? "Engineer Mode Workshop";
+const UPI_AMOUNT = 600;
+const UPI_QR_IMAGE = import.meta.env.VITE_UPI_QR_IMAGE ?? "";
+const upiLink = `upi://pay?pa=${encodeURIComponent(UPI_ID)}&pn=${encodeURIComponent(UPI_NAME)}&am=${UPI_AMOUNT}&cu=INR`;
+
 function WhatsAppUpdates({
   approved,
   link,
@@ -261,7 +268,8 @@ export default function Registration() {
   const joined = useJoinedTeam();
 
   const [teamName, setTeamName] = useState("");
-  const size = MAX_TEAM_SIZE;
+  const [memberCount, setMemberCount] = useState(0);
+  const size = 1 + memberCount;
   const [leader, setLeader] = useState<Person & { college: string; dept: string }>({
     ...EMPTY,
     college: "",
@@ -278,6 +286,7 @@ export default function Registration() {
   const [teamAccessError, setTeamAccessError] = useState<string | null>(null);
   const [duplicateId, setDuplicateId] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [upiUtr, setUpiUtr] = useState("");
 
   /* invite + receipt state */
   const [invBusy, setInvBusy] = useState(false);
@@ -292,7 +301,7 @@ export default function Registration() {
   const [finding, setFinding] = useState(false);
   const [findError, setFindError] = useState<string | null>(null);
 
-  const total = Math.min(size * PRICE_PER_HEAD, MAX_TEAM_SIZE * PRICE_PER_HEAD);
+  const total = MAX_TEAM_SIZE * PRICE_PER_HEAD;
   const visibleMembers = useMemo(() => members.slice(0, size - 1), [members, size]);
 
   const showToast = (msg: string) => {
@@ -523,6 +532,7 @@ export default function Registration() {
       teamName: teamName.trim(),
       leader: cleanLeader,
       members: cleanMembers,
+      paymentUTR: upiUtr.trim() || null,
     });
     if (!res.ok || !res.id) {
       setSubmitting(false);
@@ -540,6 +550,10 @@ export default function Registration() {
       createdAt: new Date().toISOString(),
       approved: false,
       whatsappGroupLink: null,
+      paymentUTR: upiUtr.trim() || null,
+      paymentStatus: "pending",
+      attended: false,
+      attendedAt: null,
     };
     setPass(newPass);
     setTeamAccess({ approved: false, whatsappGroupLink: null });
@@ -1376,16 +1390,30 @@ export default function Registration() {
                 <Users className="h-3.5 w-3.5 text-accent" />
                 Team Size
               </span>
-              <div className="flex items-center justify-between rounded-xl border border-brand/40 bg-brand/10 px-5 py-4">
-                <span className="font-display text-lg font-bold text-white">4 Members</span>
-                <span className="micro-label text-brand">Required team size</span>
+              <div className="flex gap-2">
+                {[0, 1, 2, 3].map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    onClick={() => setMemberCount(n)}
+                    className={cn(
+                      "h-10 w-12 rounded-xl border font-display text-sm font-bold transition",
+                      memberCount === n
+                        ? "border-brand bg-brand text-obsidian"
+                        : "border-white/10 text-slate-300 hover:border-white/25"
+                    )}
+                  >
+                    {1 + n}
+                  </button>
+                ))}
               </div>
               <p className="mt-2.5 text-xs text-slate-500">
-                The workshop is registered per team. All teams pay the same ₹600 fee.
+                Register solo (₹600 covers all 4 seats) and add teammates later, or
+                register the full team now. ₹150 per head.
               </p>
               <div className="mt-3 flex items-center justify-between border-t border-white/10 pt-3.5 text-sm">
                 <span className="text-slate-400">
-                  ₹{PRICE_PER_HEAD} × {size} member{size > 1 ? "s" : ""}
+                  Team fee (up to 4 seats)
                 </span>
                 <span className="font-display text-lg font-bold text-white">
                   Total: <span className="text-brand">₹{total}</span>
@@ -1491,70 +1519,144 @@ export default function Registration() {
               </div>
             </div>
 
-            {visibleMembers.map((m, i) => (
-              <div key={i} className="mt-10 animate-slide-in border-t border-white/10 pt-8">
-                <h3 className="flex items-center gap-2 font-display text-lg font-bold text-white">
-                  <User className="h-5 w-5 text-brand" />
-                  Team Member {i + 2}
-                </h3>
-                <div className="mt-6 grid gap-6 sm:grid-cols-3">
-                  <Field
-                    label="Full Name"
-                    icon={User}
-                    error={errors[`member_${i}_name`]}
-                    valid={isValid("name", m.name)}
-                  >
-                    <input
-                      data-field={`member_${i}_name`}
-                      value={m.name}
-                      onChange={(e) => setMemberField(i, "name", e.target.value)}
-                      onBlur={() => blurValidate(`member_${i}_name`, "name", m.name)}
-                      placeholder="Member name"
-                      autoComplete="name"
-                      aria-invalid={!!errors[`member_${i}_name`]}
-                      className={inputCls(errors[`member_${i}_name`])}
-                    />
-                  </Field>
-                  <Field
-                    label="Email"
-                    icon={Mail}
-                    error={errors[`member_${i}_email`]}
-                    valid={isValid("email", m.email)}
-                  >
-                    <input
-                      data-field={`member_${i}_email`}
-                      type="email"
-                      value={m.email}
-                      onChange={(e) => setMemberField(i, "email", e.target.value)}
-                      onBlur={() => blurValidate(`member_${i}_email`, "email", m.email)}
-                      placeholder="member@college.edu"
-                      autoComplete="email"
-                      aria-invalid={!!errors[`member_${i}_email`]}
-                      className={inputCls(errors[`member_${i}_email`])}
-                    />
-                  </Field>
-                  <Field
-                    label="Phone Number"
-                    icon={Phone}
-                    error={errors[`member_${i}_phone`]}
-                    valid={isValid("phone", m.phone)}
-                  >
-                    <input
-                      data-field={`member_${i}_phone`}
-                      type="tel"
-                      inputMode="numeric"
-                      value={formatPhone(m.phone)}
-                      onChange={(e) => setMemberField(i, "phone", e.target.value)}
-                      onBlur={() => blurValidate(`member_${i}_phone`, "phone", m.phone)}
-                      placeholder="98765 43210"
-                      autoComplete="tel"
-                      aria-invalid={!!errors[`member_${i}_phone`]}
-                      className={inputCls(errors[`member_${i}_phone`])}
-                    />
-                  </Field>
+            {memberCount > 0 && (
+              <>
+                <p className="mb-2 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-slate-500">
+                  <UserPlus className="h-3.5 w-3.5 text-accent" />
+                  Additional Teammates (optional — add now or later via invite)
+                </p>
+                {members.slice(0, memberCount).map((m, i) => (
+                  <div key={i} className="mt-10 animate-slide-in border-t border-white/10 pt-8">
+                    <h3 className="flex items-center gap-2 font-display text-lg font-bold text-white">
+                      <User className="h-5 w-5 text-brand" />
+                      Team Member {i + 2}
+                    </h3>
+                    <div className="mt-6 grid gap-6 sm:grid-cols-3">
+                      <Field
+                        label="Full Name"
+                        icon={User}
+                        error={errors[`member_${i}_name`]}
+                        valid={isValid("name", m.name)}
+                      >
+                        <input
+                          data-field={`member_${i}_name`}
+                          value={m.name}
+                          onChange={(e) => setMemberField(i, "name", e.target.value)}
+                          onBlur={() =>
+                            blurValidate(`member_${i}_name`, "name", m.name)
+                          }
+                          placeholder="Member name"
+                          autoComplete="name"
+                          aria-invalid={!!errors[`member_${i}_name`]}
+                          className={inputCls(errors[`member_${i}_name`])}
+                        />
+                      </Field>
+                      <Field
+                        label="Email"
+                        icon={Mail}
+                        error={errors[`member_${i}_email`]}
+                        valid={isValid("email", m.email)}
+                      >
+                        <input
+                          data-field={`member_${i}_email`}
+                          type="email"
+                          value={m.email}
+                          onChange={(e) => setMemberField(i, "email", e.target.value)}
+                          onBlur={() =>
+                            blurValidate(`member_${i}_email`, "email", m.email)
+                          }
+                          placeholder="member@college.edu"
+                          autoComplete="email"
+                          aria-invalid={!!errors[`member_${i}_email`]}
+                          className={inputCls(errors[`member_${i}_email`])}
+                        />
+                      </Field>
+                      <Field
+                        label="Phone Number"
+                        icon={Phone}
+                        error={errors[`member_${i}_phone`]}
+                        valid={isValid("phone", m.phone)}
+                      >
+                        <input
+                          data-field={`member_${i}_phone`}
+                          type="tel"
+                          inputMode="numeric"
+                          value={formatPhone(m.phone)}
+                          onChange={(e) => setMemberField(i, "phone", e.target.value)}
+                          onBlur={() =>
+                            blurValidate(`member_${i}_phone`, "phone", m.phone)
+                          }
+                          placeholder="98765 43210"
+                          autoComplete="tel"
+                          aria-invalid={!!errors[`member_${i}_phone`]}
+                          className={inputCls(errors[`member_${i}_phone`])}
+                        />
+                      </Field>
+                    </div>
+                  </div>
+                ))}
+              </>
+            )}
+
+            {/* ------------------------- UPI payment ------------------------- */}
+            <div className="mt-10 border-t border-white/10 pt-8">
+              <h3 className="flex items-center gap-2 font-display text-lg font-bold text-white">
+                <Mail className="h-5 w-5 text-accent" />
+                UPI Payment
+              </h3>
+              <p className="mt-2 text-sm text-slate-400">
+                Pay ₹600 by UPI to complete registration. Paste the UTR below so the
+                admin can verify and approve your team.
+              </p>
+              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                <div>
+                  <p className="micro-label text-slate-500">UPI ID</p>
+                  <p className="mt-1 font-mono text-sm text-accent">{UPI_ID}</p>
+                </div>
+                <div>
+                  <p className="micro-label text-slate-500">Amount</p>
+                  <p className="mt-1 font-display text-lg font-bold text-white">
+                    ₹{UPI_AMOUNT}
+                  </p>
                 </div>
               </div>
-            ))}
+              {UPI_QR_IMAGE ? (
+                <div className="mt-4">
+                  <p className="micro-label text-slate-500">Scan to pay</p>
+                  <img
+                    src={UPI_QR_IMAGE}
+                    alt="UPI QR"
+                    className="mt-1 h-32 w-32 rounded-xl border border-white/10 bg-white/[0.02]"
+                  />
+                </div>
+              ) : (
+                <div className="mt-4 rounded-xl border border-white/10 bg-white/[0.02] p-4 text-center">
+                  <p className="micro-label text-slate-500">
+                    UPI QR (set VITE_UPI_QR_IMAGE to replace)
+                  </p>
+                  <p className="mt-1 text-xs text-slate-400 break-all">{upiLink}</p>
+                  <p className="mt-1 text-xs text-slate-500">
+                    Replace this placeholder with your QR image.
+                  </p>
+                </div>
+              )}
+              <Field
+                label="UPI Transaction Reference (UTR)"
+                icon={Lock}
+                error={errors.utr}
+              >
+                <input
+                  data-field="utr"
+                  value={upiUtr}
+                  onChange={(e) => {
+                    setUpiUtr(e.target.value);
+                    setErrors((er) => ({ ...er, utr: "" }));
+                  }}
+                  placeholder="Paste UTR after payment"
+                  className={inputCls(errors.utr)}
+                />
+              </Field>
+            </div>
 
             <div className="mt-10">
               <label className="flex cursor-pointer items-start gap-3 border-t border-white/10 pt-6">
@@ -1587,8 +1689,9 @@ export default function Registration() {
               {submitting ? "Locking in your spot…" : `Lock In Team Spot — ₹${total}`}
             </button>
             <p className="mt-4 text-center text-xs text-slate-500">
-              No payment gateway needed now — pay at the venue. Your Registration ID is
-              generated instantly.
+              No payment gateway needed — pay by UPI above and paste the UTR. Your
+              Registration ID is generated instantly; the admin approves once payment is
+              verified.
             </p>
           </form>
         </Reveal>

@@ -210,6 +210,13 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
       }));
       return;
     }
+    if (!team.paymentUTR) {
+      setApprovalErrors((errors) => ({
+        ...errors,
+        [team.id]: "Collect the UPI payment UTR before approving this team.",
+      }));
+      return;
+    }
 
     setApprovalBusy((busy) => ({ ...busy, [team.id]: true }));
     setApprovalErrors((errors) => ({ ...errors, [team.id]: "" }));
@@ -485,6 +492,34 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
                         </ul>
 
                         <div className="mt-4 border-t border-white/8 pt-4">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <p className="text-sm font-bold text-white">Payment</p>
+                            <span
+                              className={cn(
+                                "rounded-full px-2.5 py-1 text-[11px] font-bold",
+                                t.paymentStatus === "verified"
+                                  ? "bg-brand/10 text-brand"
+                                  : t.paymentUTR
+                                  ? "bg-white/5 text-slate-300"
+                                  : "bg-white/5 text-slate-400"
+                              )}
+                            >
+                              {t.paymentStatus === "verified"
+                                ? "Payment verified"
+                                : t.paymentUTR
+                                ? "UTR received — pending verification"
+                                : "Awaiting payment"}
+                            </span>
+                          </div>
+                          {t.paymentUTR && (
+                            <p className="mt-1 text-xs text-slate-400 truncate max-w-[200px]">
+                              UTR: {t.paymentUTR}
+                            </p>
+                          )}
+                          <p className="mt-2 text-xs text-slate-500">
+                            Verify the UPI payment, then add the WhatsApp updates group
+                            link to approve this team.
+                          </p>
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <p className="text-sm font-bold text-white">Registration approval</p>
                             <span

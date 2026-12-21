@@ -3,7 +3,13 @@ import { AlertCircle, Lock, Mail, ShieldCheck, X } from "lucide-react";
 import { useAuth } from "../lib/auth";
 import { isSupabaseConfigured } from "../lib/supabase";
 
-export default function AdminLogin({ onClose }: { onClose: () => void }) {
+export default function AdminLogin({
+  onClose,
+  onSuccess,
+}: {
+  onClose: () => void;
+  onSuccess?: () => void;
+}) {
   const { signIn, loading } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -17,6 +23,7 @@ export default function AdminLogin({ onClose }: { onClose: () => void }) {
     const res = await signIn(email.trim(), password);
     setBusy(false);
     if (!res.ok) setError(res.error ?? "Login failed.");
+    else onSuccess?.();
   };
 
   return (
