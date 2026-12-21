@@ -287,6 +287,7 @@ export default function Registration() {
   const [duplicateId, setDuplicateId] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [upiUtr, setUpiUtr] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState<"upi" | "cash">("upi");
 
   /* invite + receipt state */
   const [invBusy, setInvBusy] = useState(false);
@@ -467,8 +468,16 @@ export default function Registration() {
       if (dup && !e[`member_${i}_email`])
         e[`member_${i}_email`] = `This person already has a registration (${dup.id}). One person can only be on one team.`;
     });
-
     if (!agree) e.agree = "Please confirm the checkbox to continue.";
+
+    /* ---- payment requirement ---- */
+    if (paymentMethod === "upi" && !upiUtr.trim()) {
+      e.utr = "Please paste your UPI transaction reference (UTR) to continue.";
+    }
+    if (paymentMethod === "cash" && !agree) {
+      e.agree = "Please confirm the checkbox to continue.";
+    }
+
     setErrors(e);
 
     if (Object.keys(e).length > 0) {
@@ -532,7 +541,8 @@ export default function Registration() {
       teamName: teamName.trim(),
       leader: cleanLeader,
       members: cleanMembers,
-      paymentUTR: upiUtr.trim() || null,
+      paymentUTR: paymentMethod === "upi" ? upiUtr.trim() || null : null,
+      paymentMethod,
     });
     if (!res.ok || !res.id) {
       setSubmitting(false);
@@ -550,7 +560,8 @@ export default function Registration() {
       createdAt: new Date().toISOString(),
       approved: false,
       whatsappGroupLink: null,
-      paymentUTR: upiUtr.trim() || null,
+      paymentUTR: paymentMethod === "upi" ? upiUtr.trim() || null : null,
+      paymentMethod,
       paymentStatus: "pending",
       attended: false,
       attendedAt: null,
@@ -561,6 +572,24 @@ export default function Registration() {
     setSubmitting(false);
     fireConfetti();
     setRegistrationComplete(true);
+
+    /* Auto-generate an invite link so the registrant can add teammates later. */
+    try {
+      const inv = await buildInvite(res.id, teamName.trim(), size);
+      setPass((p) => ({
+        ...p!,
+        invite: {
+          code: inv.code,
+          exp: inv.exp,
+          ph: inv.ph,
+          sz: inv.sz,
+          createdAt: new Date().toISOString(),
+        },
+      }));
+      notifyPassChanged();
+    } catch {
+      /* invite generation is non-critical */
+    }
   };
 
   /* --------------------------- pass actions --------------------------- */
@@ -1598,64 +1627,106 @@ export default function Registration() {
               </>
             )}
 
-            {/* ------------------------- UPI payment ------------------------- */}
+            {/* ------------------------- Payment method ------------------------- */}
             <div className="mt-10 border-t border-white/10 pt-8">
               <h3 className="flex items-center gap-2 font-display text-lg font-bold text-white">
                 <Mail className="h-5 w-5 text-accent" />
-                UPI Payment
+                Payment Method
               </h3>
               <p className="mt-2 text-sm text-slate-400">
-                Pay ₹600 by UPI to complete registration. Paste the UTR below so the
-                admin can verify and approve your team.
+                Total fee: ₹{total} (covers up to 4 seats = ₹150 per head). Choose how you
+                want to pay.
               </p>
-              <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                <div>
-                  <p className="micro-label text-slate-500">UPI ID</p>
-                  <p className="mt-1 font-mono text-sm text-accent">{UPI_ID}</p>
-                </div>
-                <div>
-                  <p className="micro-label text-slate-500">Amount</p>
-                  <p className="mt-1 font-display text-lg font-bold text-white">
-                    ₹{UPI_AMOUNT}
-                  </p>
-                </div>
-              </div>
-              {UPI_QR_IMAGE ? (
-                <div className="mt-4">
-                  <p className="micro-label text-slate-500">Scan to pay</p>
-                  <img
-                    src={UPI_QR_IMAGE}
-                    alt="UPI QR"
-                    className="mt-1 h-32 w-32 rounded-xl border border-white/10 bg-white/[0.02]"
+              <div className="mt-4 flex gap-3">
+                <label className="flex items-center gap-2 cursor-pointer rounded-xl border border-white/10 px-3 py-2 text-sm transition hover:border-accent/50">
+                  <input
+                    type="radio"
+                    checked={paymentMethod === "upi"}
+                    onChange={() => {
+                      setPaymentMethod("upi");
+                      setErrors((e) => ({ ...e, utr: "" }));
+                    }}
+                    className="accent-[#00E5FF]"
                   />
-                </div>
-              ) : (
-                <div className="mt-4 rounded-xl border border-white/10 bg-white/[0.02] p-4 text-center">
-                  <p className="micro-label text-slate-500">
-                    UPI QR (set VITE_UPI_QR_IMAGE to replace)
-                  </p>
-                  <p className="mt-1 text-xs text-slate-400 break-all">{upiLink}</p>
-                  <p className="mt-1 text-xs text-slate-500">
-                    Replace this placeholder with your QR image.
+                  <span>UPI (online)</span>
+                </label>
+                <label className="flex items-center gap-2 cursor-pointer rounded-xl border border-white/10 px-3 py-2 text-sm transition hover:border-accent/50">
+                  <input
+                    type="radio"
+                    checked={paymentMethod === "cash"}
+                    onChange={() => {
+                      setPaymentMethod("cash");
+                      setErrors((e) => ({ ...e, utr: "" }));
+                    }}
+                    className="accent-[#00E5FF]"
+                  />
+                  <span>Cash (pay at venue)</span>
+                </label>
+              </div>
+
+              {paymentMethod === "upi" && (
+                <>
+                  <div className="mt-5 grid gap-3 sm:grid-cols-2">
+                    <div>
+                      <p className="micro-label text-slate-500">UPI ID</p>
+                      <p className="mt-1 font-mono text-sm text-accent">{UPI_ID}</p>
+                    </div>
+                    <div>
+                      <p className="micro-label text-slate-500">Amount</p>
+                      <p className="mt-1 font-display text-lg font-bold text-white">
+                        ₹{UPI_AMOUNT}
+                      </p>
+                    </div>
+                  </div>
+                  {UPI_QR_IMAGE ? (
+                    <div className="mt-4">
+                      <p className="micro-label text-slate-500">Scan to pay</p>
+                      <img
+                        src={UPI_QR_IMAGE}
+                        alt="UPI QR"
+                        className="mt-1 h-32 w-32 rounded-xl border border-white/10 bg-white/[0.02]"
+                      />
+                    </div>
+                  ) : (
+                    <div className="mt-4 rounded-xl border border-white/10 bg-white/[0.02] p-4 text-center">
+                      <p className="micro-label text-slate-500">
+                        UPI QR (set VITE_UPI_QR_IMAGE to replace)
+                      </p>
+                      <p className="mt-1 text-xs text-slate-400 break-all">{upiLink}</p>
+                      <p className="mt-1 text-xs text-slate-500">
+                        Replace this placeholder with your QR image.
+                      </p>
+                    </div>
+                  )}
+                  <Field
+                    label="UPI Transaction Reference (UTR)"
+                    icon={Lock}
+                    error={errors.utr}
+                  >
+                    <input
+                      data-field="utr"
+                      value={upiUtr}
+                      onChange={(e) => {
+                        setUpiUtr(e.target.value);
+                        setErrors((er) => ({ ...er, utr: "" }));
+                      }}
+                      placeholder="Paste UTR after payment"
+                      className={inputCls(errors.utr)}
+                    />
+                  </Field>
+                </>
+              )}
+
+              {paymentMethod === "cash" && (
+                <div className="mt-5 rounded-xl border border-brand/40 bg-brand/10 p-4">
+                  <p className="micro-label text-brand">Pay by cash at the venue</p>
+                  <p className="mt-1 text-sm text-slate-300">
+                    No UTR needed. Bring ₹{total} in cash on Day 1. The admin will mark
+                    your payment as verified when you pay at the venue, then approve your
+                    team and share the WhatsApp group link.
                   </p>
                 </div>
               )}
-              <Field
-                label="UPI Transaction Reference (UTR)"
-                icon={Lock}
-                error={errors.utr}
-              >
-                <input
-                  data-field="utr"
-                  value={upiUtr}
-                  onChange={(e) => {
-                    setUpiUtr(e.target.value);
-                    setErrors((er) => ({ ...er, utr: "" }));
-                  }}
-                  placeholder="Paste UTR after payment"
-                  className={inputCls(errors.utr)}
-                />
-              </Field>
             </div>
 
             <div className="mt-10">
@@ -1680,18 +1751,24 @@ export default function Registration() {
               )}
             </div>
 
+            {/* ---- is payment complete? ---- */}
             <button
               type="submit"
-              disabled={submitting}
+              disabled={
+                submitting ||
+                (paymentMethod === "upi" && upiUtr.trim().length === 0)
+              }
               className="btn-shine mt-8 flex w-full items-center justify-center gap-2 rounded-full bg-brand px-6 py-4.5 text-[15px] font-extrabold text-obsidian transition hover:-translate-y-0.5 hover:bg-brand-soft disabled:cursor-wait disabled:opacity-70"
             >
               <Lock className="h-5 w-5" />
               {submitting ? "Locking in your spot…" : `Lock In Team Spot — ₹${total}`}
             </button>
             <p className="mt-4 text-center text-xs text-slate-500">
-              No payment gateway needed — pay by UPI above and paste the UTR. Your
-              Registration ID is generated instantly; the admin approves once payment is
-              verified.
+              {paymentMethod === "upi" && !upiUtr.trim()
+                ? "Paste your UPI UTR above to unlock registration."
+                : paymentMethod === "cash"
+                ? "Pay ₹600 in cash at the venue. Your Registration ID is generated instantly; the admin verifies cash payment and approves your team."
+                : "Pay by UPI above and paste the UTR. Your Registration ID is generated instantly; the admin verifies payment and approves your team."}
             </p>
           </form>
         </Reveal>

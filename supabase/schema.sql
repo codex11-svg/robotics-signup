@@ -27,6 +27,7 @@ create table public.teams (
   approved        boolean not null default false,
   whatsapp_group_link text,
   payment_utr     text,
+  payment_method  text not null default 'upi',
   payment_status  text not null default 'pending',
   attended        boolean not null default false,
   attended_at     timestamptz,

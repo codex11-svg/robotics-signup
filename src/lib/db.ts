@@ -28,6 +28,7 @@ export interface TeamPass {
   approved: boolean;
   whatsappGroupLink: string | null;
   paymentUTR: string | null;
+  paymentMethod: "upi" | "cash" | null;
   paymentStatus: "pending" | "paid" | "verified";
   attended: boolean;
   attendedAt: string | null;
@@ -45,6 +46,7 @@ export interface NewTeamData {
   leader: Person & { college: string; dept: string };
   members: Person[];
   paymentUTR?: string | null;
+  paymentMethod?: "upi" | "cash" | null;
 }
 
 const digits = (v: string) => v.replace(/\D/g, "");
@@ -137,11 +139,19 @@ export async function createTeam(
     if (error) {
       return { ok: false, error: error.message ?? "Could not save registration." };
     }
-    /* store the payment UTR if the payer pasted one */
     if (data.paymentUTR) {
       await supabase
         .from("teams")
-        .update({ payment_utr: data.paymentUTR, payment_status: "pending" })
+        .update({
+          payment_utr: data.paymentUTR,
+          payment_method: data.paymentMethod ?? "upi",
+          payment_status: "pending",
+        })
+        .eq("registration_id", id);
+    } else if (data.paymentMethod) {
+      await supabase
+        .from("teams")
+        .update({ payment_method: data.paymentMethod, payment_status: "pending" })
         .eq("registration_id", id);
     }
     return { ok: true, id };
@@ -159,6 +169,7 @@ export async function createTeam(
     approved: false,
     whatsappGroupLink: null,
     paymentUTR: data.paymentUTR ?? null,
+    paymentMethod: data.paymentMethod ?? "upi",
     paymentStatus: "pending",
     attended: false,
     attendedAt: null,
@@ -202,6 +213,8 @@ export async function fetchTeam(registrationId: string): Promise<TeamPass | null
         typeof data.whatsappGroupLink === "string" ? data.whatsappGroupLink : null,
       paymentUTR:
         typeof data.paymentUTR === "string" ? data.paymentUTR : null,
+      paymentMethod:
+        data.paymentMethod === "cash" ? "cash" : "upi",
       paymentStatus:
         data.paymentStatus === "paid" || data.paymentStatus === "verified"
           ? data.paymentStatus
@@ -218,6 +231,7 @@ export async function fetchTeam(registrationId: string): Promise<TeamPass | null
         approved: pass.approved === true,
         whatsappGroupLink: pass.whatsappGroupLink ?? null,
         paymentUTR: pass.paymentUTR ?? null,
+        paymentMethod: pass.paymentMethod ?? "upi",
         paymentStatus: pass.paymentStatus ?? "pending",
         attended: pass.attended === true,
         attendedAt: pass.attendedAt ?? null,
@@ -306,6 +320,8 @@ export async function listTeams(): Promise<TeamPass[]> {
         typeof t.whatsapp_group_link === "string" ? t.whatsapp_group_link : null,
       paymentUTR:
         typeof t.payment_utr === "string" ? t.payment_utr : null,
+      paymentMethod:
+        t.payment_method === "cash" ? "cash" : "upi",
       paymentStatus:
         t.payment_status === "paid" || t.payment_status === "verified"
           ? t.payment_status
@@ -323,6 +339,7 @@ export async function listTeams(): Promise<TeamPass[]> {
       approved: t.approved === true,
       whatsappGroupLink: t.whatsappGroupLink ?? null,
       paymentUTR: t.paymentUTR ?? null,
+      paymentMethod: t.paymentMethod ?? "upi",
       paymentStatus: t.paymentStatus ?? "pending",
       attended: t.attended === true,
       attendedAt: t.attendedAt ?? null,
@@ -375,19 +392,29 @@ export async function updateTeamApproval(
 
 export async function setPaymentUTR(
   registrationId: string,
-  utr: string | null
+  utr: string | null,
+  method: "upi" | "cash" | null = null
 ): Promise<{ ok: boolean; error?: string }> {
   if (isSupabaseConfigured && supabase) {
     const { error } = await supabase
       .from("teams")
-      .update({ payment_utr: utr ?? null, payment_status: utr ? "pending" : "pending" })
+      .update({
+        payment_utr: utr ?? null,
+        payment_method: method ?? "upi",
+        payment_status: utr ? "pending" : "pending",
+      })
       .eq("registration_id", registrationId);
     if (error) return { ok: false, error: error.message };
   }
 
   const update = (team: TeamPass): TeamPass =>
     team.id === registrationId
-      ? { ...team, paymentUTR: utr ?? null, paymentStatus: "pending" }
+      ? {
+          ...team,
+          paymentUTR: utr ?? null,
+          paymentMethod: method ?? team.paymentMethod,
+          paymentStatus: "pending",
+        }
       : team;
 
   writeJSON("eyw-admin-teams", readAdminTeams().map(update));

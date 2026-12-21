@@ -210,7 +210,11 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
       }));
       return;
     }
-    if (!team.paymentUTR) {
+    /* require UTR for UPI payments; cash teams pay at venue and are verified manually */
+    if (
+      team.paymentMethod === "upi" &&
+      !team.paymentUTR
+    ) {
       setApprovalErrors((errors) => ({
         ...errors,
         [team.id]: "Collect the UPI payment UTR before approving this team.",

@@ -8,6 +8,7 @@
 
 alter table public.teams
   add column if not exists payment_utr text,
+  add column if not exists payment_method text not null default 'upi',
   add column if not exists payment_status text not null default 'pending',
   add column if not exists attended boolean not null default false,
   add column if not exists attended_at timestamptz;
