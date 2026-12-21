@@ -11,7 +11,7 @@ const EXPLORE = [
   { label: "Admin", href: "#admin" },
 ];
 
-const ORGANIZER = [{ label: "Elite Club • ECS.AIKTC", href: "#overview" }];
+const ORGANIZER = [{ label: "Elite Club • Electronics & Computer Science Engineering", href: "#overview" }];
 
 const SOCIALS = [
   { icon: AtSign, label: "Instagram", href: "#register" },
@@ -37,13 +37,12 @@ export default function Footer() {
                   Elite <span className="text-accent">Club</span>
                 </span>
                 <span className="block text-[9px] font-semibold uppercase tracking-[0.24em] text-slate-500">
-                  ECS.AIKTC
+                  Electronics &amp; Computer Science Engineering
                 </span>
               </span>
             </a>
             <p className="mt-4 max-w-xs text-sm leading-relaxed text-slate-500">
-              Engineer Mode is Elite Club • ECS.AIKTC&apos;s hands-on mechatronics community
-              for learning, building and creating real hardware.
+              Engineer Mode 2.0 is Elite Club • Electronics & Computer Science Engineering &apos;s hands-on mechatronics community for learning, building and creating real hardware.
             </p>
             <p className="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500">
               <Zap className="h-3.5 w-3.5 text-brand" />
@@ -108,7 +107,7 @@ export default function Footer() {
 
         {/* bottom row */}
         <div className="mt-14 flex flex-col items-center justify-between gap-3 border-t border-white/8 pt-6 text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-600 sm:flex-row">
-          <p>© {year} Engineer Mode • Elite Club • ECS.AIKTC</p>
+          <p>© {year} Engineer Mode 2.0 • Elite Club • Electronics &amp; Computer Science Engineering</p>
           <p>Learn to build - Build to create</p>
         </div>
       </div>

@@ -137,7 +137,7 @@ export const SCHEDULE: DayPlan[] = [
         items: [
           { title: "Mystery Box", desc: "Skill-based competition built around what you learned" },
           { title: "Trophies", desc: "Podium finishes for the top engineering teams" },
-          { title: "Certificates", desc: "Engineer Mode certificate for every participant" },
+          { title: "Certificates", desc: "Engineer Mode 2.0 certificate for every participant" },
         ],
       },
     ],
@@ -192,7 +192,7 @@ export const FAQS: { q: string; a: string }[] = [
   },
   {
     q: "Are certificates officially recognized?",
-    a: "Every participant receives an Engineer Mode workshop certificate.",
+    a: "Every participant receives an Engineer Mode 2.0 workshop certificate.",
   },
   {
     q: "Is food / refreshments covered?",
@@ -222,7 +222,7 @@ export function buildICS(): string {
       `DTEND:${icsDate(end)}`,
       `SUMMARY:Robotics & Electronics Workshop — Day ${i + 1}: ${SCHEDULE[i].title}`,
       `DESCRIPTION:${SCHEDULE[i].tagline}. Bring your laptop, charger and Registration ID.`,
-      "LOCATION:ECS.AIKTC Campus",
+      "LOCATION:Anjuman Islam Kalsekar Technical Campus",
       "END:VEVENT",
     ].join("\r\n");
   }).join("\r\n");
@@ -230,7 +230,7 @@ export function buildICS(): string {
   return [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
-    "PRODID:-//Engineer Mode Elite Club//Workshop//EN",
+    "PRODID:-//Engineer Mode 2.0 Elite Club//Workshop//EN",
     "CALSCALE:GREGORIAN",
     events,
     "END:VCALENDAR",

@@ -63,9 +63,9 @@ export default function Navbar() {
             <span className="block text-[13px] font-bold tracking-[0.18em] text-white">
               Elite <span className="text-accent">Club</span>
             </span>
-            <span className="block text-[9px] font-semibold uppercase tracking-[0.24em] text-slate-500">
-              ECS.AIKTC
-            </span>
+                <span className="block text-[9px] font-semibold uppercase tracking-[0.24em] text-slate-500">
+                  Electronics &amp; Computer Science Engineering
+                </span>
           </span>
         </a>
 

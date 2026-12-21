@@ -14,7 +14,7 @@ const HIGHLIGHTS = [
   {
     icon: BadgeCheck,
     title: "Workshop Certificate",
-    desc: "Certificate recognition for completing the Engineer Mode build workshop.",
+    desc: "Certificate recognition for completing the Engineer Mode 2.0 build workshop.",
     accent: "text-accent",
   },
   {
@@ -64,7 +64,7 @@ export default function Highlights() {
         <SectionHeading
           eyebrow="Value Stacking"
           title="What's in your kit"
-          sub="Your fixed ₹600 team fee covers the Engineer Mode experience for 4 members."
+          sub="Your fixed ₹600 team fee covers the Engineer Mode 2.0 experience for 4 members."
         />
 
         <Reveal delay={120}>

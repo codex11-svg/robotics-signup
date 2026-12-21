@@ -5,7 +5,7 @@ import SectionHeading from "./SectionHeading";
 
 const INCLUDED = [
   "Full kit + take-home DIY RC car",
-  "Engineer Mode workshop certificate",
+  "Engineer Mode 2.0 workshop certificate",
   "Workshop snacks",
   "Mystery Box competition entry",
 ];

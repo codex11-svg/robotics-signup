@@ -60,7 +60,7 @@ const formatPhone = (d: string) => d.replace(/(\d{5})(\d{1,5})/, "$1 $2");
 
 /* UPI payment — replace UPI_ID / UPI_QR_IMAGE with your own before launch */
 const UPI_ID = import.meta.env.VITE_UPI_ID ?? "workshop@aiktc";
-const UPI_NAME = import.meta.env.VITE_UPI_NAME ?? "Engineer Mode Workshop";
+const UPI_NAME = import.meta.env.VITE_UPI_NAME ?? "Engineer Mode 2.0 Workshop";
 const UPI_AMOUNT = 600;
 const UPI_QR_IMAGE = import.meta.env.VITE_UPI_QR_IMAGE ?? "";
 const upiLink = `upi://pay?pa=${encodeURIComponent(UPI_ID)}&pn=${encodeURIComponent(UPI_NAME)}&am=${UPI_AMOUNT}&cu=INR`;
@@ -638,7 +638,7 @@ export default function Registration() {
     if (!pass) return;
     const lines = [
       "==================================================",
-      "  ENGINEER MODE — ELITE CLUB • ECS.AIKTC",
+      "  ENGINEER MODE 2.0 — ELITE CLUB • ELECTRONICS & COMPUTER SCIENCE ENGINEERING • ANJUMAN ISLAM KALSEKAR TECHNICAL CAMPUS",
       "  Learn to build - Build to create",
       "  TEAM EVENT PASS",
       "==================================================",
@@ -712,7 +712,7 @@ export default function Registration() {
     if (!link) return;
     const seatsLeft = MAX_TEAM_SIZE - pass.size;
     const msg = [
-      `Hey! Join my team for Engineer Mode by Elite Club • ECS.AIKTC.`,
+      `Hey! Join my team for Engineer Mode 2.0 by Elite Club • Electronics & Computer Science Engineering • Anjuman Islam Kalsekar Technical Campus.`,
       ``,
       `Team: ${pass.teamName}`,
       `We have ${seatsLeft} seat${seatsLeft > 1 ? "s" : ""} open — claim yours here:`,
@@ -806,7 +806,7 @@ export default function Registration() {
   if (joined) {
     const sendReceipt = () => {
       const msg = [
-        `Hi! I just claimed a seat on team "${joined.teamName}" for Engineer Mode by Elite Club • ECS.AIKTC.`,
+        `Hi! I just claimed a seat on team "${joined.teamName}" for Engineer Mode 2.0 by Elite Club • Electronics & Computer Science Engineering • Anjuman Islam Kalsekar Technical Campus.`,
         ``,
         `Please confirm my seat by opening this join receipt on your device:`,
         joined.receiptLink,
@@ -853,7 +853,7 @@ export default function Registration() {
                         TEAM MEMBER PASS
                       </p>
                       <p className="micro-label mt-0.5 text-slate-500">
-                        Elite Club • ECS.AIKTC
+                        Elite Club • Electronics & Computer Science Engineering
                       </p>
                     </div>
                   </div>
@@ -967,7 +967,7 @@ export default function Registration() {
                         TEAM EVENT PASS
                       </p>
                       <p className="micro-label mt-0.5 text-slate-500">
-                        Elite Club • ECS.AIKTC
+                        Elite Club • Electronics & Computer Science Engineering
                       </p>
                     </div>
                   </div>

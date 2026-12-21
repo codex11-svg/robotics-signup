@@ -18,11 +18,11 @@ const PILLARS = [
     title: "Build-First Learning",
     desc: "The workshop emphasizes practical lab skills, rapid prototyping and real team challenges.",
   },
-  {
-    icon: Handshake,
-    title: "Elite Club • (SoET)AIKTC",
-    desc: "Organized by Elite Club at (SoET)AIKTC for students who want to learn, build and create.",
-  },
+    {
+      icon: Handshake,
+      title: "Elite Club • Electronics & Computer Science Engineering",
+      desc: "Organized by Elite Club at the Electronics & Computer Science Engineering Department, Anjuman Islam Kalsekar Technical Campus, for students who want to learn, build and create.",
+    },
 ];
 
 export default function Organizer() {
@@ -39,7 +39,7 @@ export default function Organizer() {
               </span>
             </>
           }
-          sub="Elite Club • ECS.AIKTC is a mechatronics and robotics community focused on learning through real hardware, CAD, embedded systems and competitive builds."
+          sub="Elite Club • Electronics & Computer Science Engineering • Anjuman Islam Kalsekar Technical Campus is a mechatronics and robotics community focused on learning through real hardware, CAD, embedded systems and competitive builds."
         />
 
         <div className="mt-14 grid gap-x-12 gap-y-10 md:grid-cols-3">

@@ -144,7 +144,7 @@ export default function JoinTeam({
   const sendReceipt = () => {
     if (!receiptLink) return;
     const msg = [
-      `Hi! I just claimed a seat on team "${invite.tn}" for Engineer Mode by Elite Club • ECS.AIKTC.`,
+      `Hi! I just claimed a seat on team "${invite.tn}" for Engineer Mode 2.0 by Elite Club • Electronics & Computer Science Engineering • Anjuman Islam Kalsekar Technical Campus.`,
       ``,
       `Please confirm my seat by opening this join receipt on your device:`,
       receiptLink,
@@ -210,7 +210,7 @@ export default function JoinTeam({
             </span>
           </div>
           <p className="mt-3 text-xs leading-relaxed text-slate-500">
-            Elite Club • ECS.AIKTC. Your details go only to the team leader — your seat is
+            Elite Club • Electronics & Computer Science Engineering • Anjuman Islam Kalsekar Technical Campus. Your details go only to the team leader — your seat is
             confirmed once they accept your receipt.
           </p>
         </div>

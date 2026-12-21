@@ -55,7 +55,7 @@ export default function Hero() {
           <Reveal>
             <p className="flex items-center gap-4 text-[11px] font-bold uppercase tracking-[0.3em] text-slate-500">
               <span className="hidden h-px w-10 bg-white/15 sm:block" />
-              Organized by Elite Club • ECS.AIKTC
+              Organized by Elite Club • Electronics & Computer Science Engineering • Anjuman Islam Kalsekar Technical Campus
               <span className="hidden h-px w-10 bg-white/15 sm:block" />
             </p>
           </Reveal>
@@ -64,7 +64,7 @@ export default function Hero() {
           <Reveal delay={60}>
             <span className="mt-6 inline-flex items-center gap-2 rounded-full border border-brand/30 bg-brand/10 px-4 py-2 text-[11px] font-bold uppercase tracking-[0.2em] text-brand">
               <Zap className="h-3.5 w-3.5 fill-brand" />
-              Limited Batch • Engineer Mode Certificate Included
+              Limited Batch • Engineer Mode 2.0 Certificate Included
             </span>
           </Reveal>
 
@@ -72,7 +72,7 @@ export default function Hero() {
           <Reveal delay={120}>
             <h1 className="balance mt-8 max-w-4xl font-display text-[2.75rem] font-bold leading-[1.05] tracking-tight text-white sm:text-6xl lg:text-7xl">
               <span className="serif-accent bg-gradient-to-r from-accent to-brand bg-clip-text text-transparent">
-                Engineer Mode
+                Engineer Mode 2.0
               </span>
             </h1>
           </Reveal>
@@ -96,7 +96,7 @@ export default function Hero() {
               </span>
               <span className="inline-flex items-center gap-2">
                 <MapPin className="h-4 w-4 text-accent" />
-                ECS.AIKTC Campus
+                Anjuman Islam Kalsekar Technical Campus
               </span>
             </div>
           </Reveal>
@@ -255,9 +255,20 @@ export default function Hero() {
 
           {/* organizer line */}
           <Reveal delay={720}>
-            <p className="mt-8 text-sm text-slate-400">
-              Elite Club • ECS.AIKTC mechatronics community
-            </p>
+            <div className="mt-8 flex flex-col items-center gap-2 text-sm text-slate-400">
+              <p>
+                Elite Club • Electronics & Computer Science Engineering • Anjuman
+                Islam Kalsekar Technical Campus
+              </p>
+              <a
+                href="https://soet.aiktc.ac.in/school-of-engineering/electronics-and-computer-science/"
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 text-accent hover:text-brand/80 transition"
+              >
+                More Info →
+              </a>
+            </div>
           </Reveal>
         </div>
       </div>
