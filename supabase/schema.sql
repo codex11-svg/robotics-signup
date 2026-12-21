@@ -190,7 +190,7 @@ begin
     p_registration_id,
     p_team_name,
     v_size,
-    v_size * 150,
+    600,
     p_leader_name,
     p_leader_email,
     p_leader_phone,
@@ -261,7 +261,7 @@ $$;
 
 -- Add / update the payment UTR on a team (self-service, called after UPI payment)
 create or replace function public.set_payment_utr(
-  p_registration_id text, p_utr text
+  p_registration_id text, p_utr text, p_method text default 'upi'
 )
 returns json
 language plpgsql
@@ -281,15 +281,16 @@ begin
 
   update public.teams
   set payment_utr = p_utr,
-      payment_status = case when p_utr is null or p_utr = '' then 'pending' else 'pending' end
+      payment_method = coalesce(p_method, 'upi'),
+      payment_status = 'pending'
   where id = v_team.id;
 
   return json_build_object('ok', true);
 end;
 $$;
 
-revoke all on function public.set_payment_utr(text, text) from public;
-grant execute on function public.set_payment_utr(text, text) to anon, authenticated;
+revoke all on function public.set_payment_utr(text, text, text) from public;
+grant execute on function public.set_payment_utr(text, text, text) to anon, authenticated;
 
 -- Mark attendance by Registration ID (used by scanners on mobile)
 create or replace function public.mark_attendance(p_registration_id text)
@@ -397,7 +398,7 @@ begin
   values (v_team.id, p_name, p_email, p_phone);
 
   update public.teams
-  set size = v_size + 2, total_fee = (v_size + 2) * 150
+  set size = v_size + 2, total_fee = 600
   where id = v_team.id;
 
   return json_build_object('ok', true);

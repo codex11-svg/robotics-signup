@@ -51,9 +51,18 @@ export default function ScannerPanel({ onClose }: { onClose: () => void }) {
     try {
       const scanner = new Html5Qrcode("reader");
       qrScannerRef.current = scanner;
-      await Html5Qrcode.getCameras();
+
+      /* Enumerate cameras and prefer environment (rear) camera on mobile */
+      const cameras = await Html5Qrcode.getCameras();
+      const envCamera = cameras.find((c: any) =>
+        /facing=environment|back|rear/i.test(c.label || c.id || "")
+      );
+      const cameraConfig: any = envCamera
+        ? { deviceId: envCamera.id }
+        : { facingMode: "environment" };
+
       await scanner.start(
-        { facingMode: "environment" },
+        cameraConfig,
         {
           fps: 10,
           qrbox: { width: 250, height: 250 },
@@ -74,9 +83,34 @@ export default function ScannerPanel({ onClose }: { onClose: () => void }) {
       setCameraReady(true);
       setUseCamera(true);
     } catch (err: any) {
-      setCameraError(err?.message ?? "Camera not available. Use manual entry instead.");
-      setCameraReady(false);
-      qrScannerRef.current = null;
+      /* Fall back to user-facing camera if environment camera fails */
+      try {
+        const scanner = new Html5Qrcode("reader");
+        qrScannerRef.current = scanner;
+        await scanner.start(
+          { facingMode: "user" },
+          { fps: 10, qrbox: { width: 250, height: 250 } },
+          (decodedText: string) => {
+            const id = decodedText.trim().toUpperCase();
+            if (!id) return;
+            qrScannerRef.current?.stop().then(() => {
+              setCameraReady(false);
+              qrScannerRef.current = null;
+            });
+            processScannedId(id);
+          },
+          () => {}
+        );
+        setCameraReady(true);
+        setUseCamera(true);
+      } catch (err2: any) {
+        setCameraError(
+          err2?.message ??
+            "Camera access denied or unavailable. Use manual entry instead."
+        );
+        setCameraReady(false);
+        qrScannerRef.current = null;
+      }
     }
   };
 
