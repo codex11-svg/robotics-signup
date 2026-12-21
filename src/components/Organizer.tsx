@@ -20,8 +20,8 @@ const PILLARS = [
   },
   {
     icon: Handshake,
-    title: "Elite Club • ECS.AIKTC",
-    desc: "Organized by Elite Club at ECS.AIKTC for students who want to learn, build and create.",
+    title: "Elite Club • (SoET)AIKTC",
+    desc: "Organized by Elite Club at (SoET)AIKTC for students who want to learn, build and create.",
   },
 ];
 

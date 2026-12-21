@@ -753,13 +753,39 @@ export default function Registration() {
 
   const confirmReceipt = async () => {
     if (!pass || !pendingReceipt) return;
-    const res = applyReceiptToPass(pass, pendingReceipt, registry);
+
+    /* ensure an active invite exists before verifying the receipt.
+     * If the page was reloaded (Supabase mode) the invite is not stored in
+     * the database, so we regenerate it here. */
+    let passWithInvite = pass;
+    if (!pass.invite) {
+      try {
+        const inv = await buildInvite(pass.id, pass.teamName, pass.size);
+        passWithInvite = {
+          ...pass,
+          invite: {
+            code: inv.code,
+            exp: inv.exp,
+            ph: inv.ph,
+            sz: inv.sz,
+            createdAt: new Date().toISOString(),
+          },
+        };
+        setPass(passWithInvite);
+        notifyPassChanged();
+      } catch {
+        setReceiptError("Could not generate invite link. Please try again.");
+        return;
+      }
+    }
+
+    const res = applyReceiptToPass(passWithInvite, pendingReceipt, registry);
     if (!res.ok) {
       setReceiptError(res.error);
       return;
     }
     /* persist to the database (Supabase or local) */
-    const saved = await addMemberToTeam(pass.id, {
+    const saved = await addMemberToTeam(passWithInvite.id, {
       name: pendingReceipt.m.name,
       email: pendingReceipt.m.email,
       phone: pendingReceipt.m.phone,

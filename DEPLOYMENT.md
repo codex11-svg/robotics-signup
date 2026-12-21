@@ -49,6 +49,24 @@ In the admin panel (`/#admin`), an organizer can add a `chat.whatsapp.com` invit
 and approve each team. The link then appears on that team's pass; teams can refresh
 approval status or wait for the automatic refresh.
 
+## Step 2b — Create a scanner user (mobile attendance)
+
+Scanners use the separate `/#scanner` panel on a mobile device to mark attendance by
+Registration ID and export the attendance CSV.
+
+1. **Authentication → Users → Add user** → enter the scanner's email + password →
+   **Create user**
+2. Copy the new user's **UUID** from the users list
+3. **SQL Editor → New query** → run (replace the placeholders):
+
+```sql
+insert into public.scanners (user_id, email)
+values ('<USER_UUID>', '<scanner@email.com>');
+```
+
+4. **Authentication → Providers → Email** → turn **OFF** "Allow new users to sign up"
+   (so only admins/scanners can ever log in)
+
 ## Step 3 — Connect the frontend
 
 The local `.env.local` and Vercel project are already configured with both variables.
@@ -80,6 +98,7 @@ SPA routing.
 | Secure team invites | Signed links (SHA-256 integrity + 6-char code, 72h expiry, revocable) — leader confirms every join |
 | Admin login | Supabase Auth (email + password) + `admins` table gate via `am_i_admin()` |
 | Admin panel | Create teams, approve registrations with WhatsApp access, add/remove members, delete teams, export CSV — all enforced by RLS |
+| Scanner panel | Mobile-only attendance: mark attendance by Registration ID and export attendance CSV — scanners cannot create or approve teams |
 | Local fallback | Without env vars, everything runs on localStorage (single device) |
 
 ## Security notes
