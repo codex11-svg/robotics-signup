@@ -25,6 +25,8 @@ export interface TeamPass {
   members: Person[];
   total: number;
   createdAt: string;
+  approved: boolean;
+  whatsappGroupLink: string | null;
   invite?: {
     code: string;
     exp: number;
@@ -136,6 +138,8 @@ export async function createTeam(
     leader: data.leader,
     members: data.members,
     createdAt: new Date().toISOString(),
+    approved: false,
+    whatsappGroupLink: null,
   };
   writeJSON("eyw-admin-teams", [...readAdminTeams(), record]);
   const entries: RegistryEntry[] = [
@@ -171,10 +175,19 @@ export async function fetchTeam(registrationId: string): Promise<TeamPass | null
         phone: m.phone,
       })),
       createdAt: data.createdAt,
+      approved: data.approved === true,
+      whatsappGroupLink:
+        typeof data.whatsappGroupLink === "string" ? data.whatsappGroupLink : null,
     };
   }
   const pass = readPass();
-  return pass && pass.id === registrationId.trim() ? pass : null;
+  return pass && pass.id === registrationId.trim()
+    ? {
+        ...pass,
+        approved: pass.approved === true,
+        whatsappGroupLink: pass.whatsappGroupLink ?? null,
+      }
+    : null;
 }
 
 /* ----------------------------- add member ---------------------------- */
@@ -253,14 +266,59 @@ export async function listTeams(): Promise<TeamPass[]> {
       },
       members: byTeam.get(t.id) ?? [],
       createdAt: t.created_at,
+      approved: t.approved === true,
+      whatsappGroupLink:
+        typeof t.whatsapp_group_link === "string" ? t.whatsapp_group_link : null,
     }));
   }
 
   const map = new Map<string, TeamPass>();
-  readAdminTeams().forEach((t) => map.set(t.id, t));
+  readAdminTeams().forEach((t) =>
+    map.set(t.id, {
+      ...t,
+      approved: t.approved === true,
+      whatsappGroupLink: t.whatsappGroupLink ?? null,
+    })
+  );
   const pass = readPass();
   if (pass) map.set(pass.id, pass);
   return Array.from(map.values());
+}
+
+/* ---------------------- approve team + WhatsApp --------------------- */
+
+export async function updateTeamApproval(
+  registrationId: string,
+  approved: boolean,
+  whatsappGroupLink: string | null
+): Promise<{ ok: boolean; error?: string }> {
+  if (isSupabaseConfigured && supabase) {
+    const { data, error } = await supabase
+      .from("teams")
+      .update({
+        approved,
+        whatsapp_group_link: approved ? whatsappGroupLink : null,
+      })
+      .eq("registration_id", registrationId)
+      .select("registration_id")
+      .maybeSingle();
+    if (error) return { ok: false, error: error.message };
+    if (!data) return { ok: false, error: "Team not found or approval was not saved." };
+  }
+
+  const update = (team: TeamPass): TeamPass =>
+    team.id === registrationId
+      ? {
+          ...team,
+          approved,
+          whatsappGroupLink: approved ? whatsappGroupLink : null,
+        }
+      : team;
+
+  writeJSON("eyw-admin-teams", readAdminTeams().map(update));
+  const pass = readPass();
+  if (pass?.id === registrationId) writeJSON("eyw-team-pass", update(pass));
+  return { ok: true };
 }
 
 /* ---------------------------- delete team ---------------------------- */

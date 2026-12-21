@@ -19,6 +19,7 @@ import {
   User,
   UserPlus,
   Users,
+  X,
 } from "lucide-react";
 import { DAY_DATES, MAX_TEAM_SIZE, PRICE_PER_HEAD, fmtDate } from "../data/workshop";
 import {
@@ -56,6 +57,59 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const digits = (v: string) => v.replace(/\D/g, "");
 const norm = (v: string) => v.trim().toLowerCase();
 const formatPhone = (d: string) => d.replace(/(\d{5})(\d{1,5})/, "$1 $2");
+
+function WhatsAppUpdates({
+  approved,
+  link,
+  error,
+  refreshing,
+  onRefresh,
+}: {
+  approved: boolean;
+  link: string | null;
+  error: string | null;
+  refreshing: boolean;
+  onRefresh: () => void;
+}) {
+  return (
+    <div className="rounded-[1.75rem] border border-white/12 p-6 sm:p-8" aria-live="polite">
+      <h3 className="flex items-center gap-2 font-display text-lg font-bold text-white">
+        <MessageCircle className="h-5 w-5 text-[#25D366]" />
+        WhatsApp Workshop Updates
+      </h3>
+      {approved && link ? (
+        <>
+          <p className="mt-2 text-sm text-slate-400">
+            Your team is approved. Join the group for workshop updates and announcements.
+          </p>
+          <a
+            href={link}
+            target="_blank"
+            rel="noreferrer"
+            className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#25D366] px-4 py-3.5 text-sm font-extrabold text-[#062b16] transition hover:brightness-110"
+          >
+            <MessageCircle className="h-4.5 w-4.5" />
+            Join WhatsApp Group
+          </a>
+        </>
+      ) : (
+        <p className="mt-2 text-sm leading-relaxed text-slate-400">
+          {error ??
+            "The team is awaiting admin approval. The group invite link will appear here once your team is approved."}
+        </p>
+      )}
+      <button
+        type="button"
+        onClick={onRefresh}
+        disabled={refreshing}
+        className="mt-4 inline-flex items-center gap-2 text-xs font-bold text-slate-400 transition hover:text-accent disabled:opacity-60"
+      >
+        <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} />
+        {refreshing ? "Checking…" : "Refresh approval status"}
+      </button>
+    </div>
+  );
+}
 
 /* ------------------------------------------------------------------ */
 /*  Field wrapper (with valid-state check)                             */
@@ -218,6 +272,10 @@ export default function Registration() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [registrationComplete, setRegistrationComplete] = useState(false);
+  const [teamAccess, setTeamAccess] = useState<Pick<TeamPass, "approved" | "whatsappGroupLink"> | null>(null);
+  const [refreshingAccess, setRefreshingAccess] = useState(false);
+  const [teamAccessError, setTeamAccessError] = useState<string | null>(null);
   const [duplicateId, setDuplicateId] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
@@ -242,15 +300,41 @@ export default function Registration() {
     window.setTimeout(() => setToast(null), 2600);
   };
 
-  /* refresh the pass from the server so changes made elsewhere appear */
+  /* Refresh approval and group access for registered teams. */
   useEffect(() => {
-    if (pass && isSupabaseConfigured) {
-      fetchTeam(pass.id).then((fresh) => {
-        if (fresh) setPass(fresh);
-      });
-    }
+    const registrationId = joined?.tid ?? pass?.id;
+    if (!registrationId || !isSupabaseConfigured) return;
+    let active = true;
+    const refresh = async () => {
+      try {
+        const fresh = await fetchTeam(registrationId);
+        if (!active) return;
+        if (!fresh) {
+          setTeamAccessError("Could not load approval status. Try refreshing again.");
+          return;
+        }
+        setTeamAccessError(null);
+        setTeamAccess({
+          approved: fresh.approved,
+          whatsappGroupLink: fresh.whatsappGroupLink,
+        });
+        if (pass?.id === registrationId) setPass(fresh);
+      } catch (error) {
+        if (active) {
+          setTeamAccessError(
+            error instanceof Error ? error.message : "Could not load approval status."
+          );
+        }
+      }
+    };
+    void refresh();
+    const interval = window.setInterval(refresh, 30_000);
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [pass?.id, joined?.tid]);
 
   /* find a pass by Registration ID (works on any device) */
   const findPass = async () => {
@@ -454,15 +538,46 @@ export default function Registration() {
       members: cleanMembers,
       total,
       createdAt: new Date().toISOString(),
+      approved: false,
+      whatsappGroupLink: null,
     };
     setPass(newPass);
+    setTeamAccess({ approved: false, whatsappGroupLink: null });
     notifyPassChanged();
     setSubmitting(false);
     fireConfetti();
-    showToast("Team spot locked in — pass saved on this device");
+    setRegistrationComplete(true);
   };
 
   /* --------------------------- pass actions --------------------------- */
+
+  const refreshTeamAccess = async () => {
+    const registrationId = joined?.tid ?? pass?.id;
+    if (!registrationId) return;
+    setRefreshingAccess(true);
+    try {
+      const fresh = await fetchTeam(registrationId);
+      if (!fresh) {
+        setTeamAccessError("Could not refresh approval status. Please try again.");
+        return;
+      }
+      setTeamAccessError(null);
+      setTeamAccess({
+        approved: fresh.approved,
+        whatsappGroupLink: fresh.whatsappGroupLink,
+      });
+      if (pass?.id === registrationId) {
+        setPass(fresh);
+        notifyPassChanged();
+      }
+    } catch (error) {
+      setTeamAccessError(
+        error instanceof Error ? error.message : "Could not refresh approval status."
+      );
+    } finally {
+      setRefreshingAccess(false);
+    }
+  };
 
   const copyId = async () => {
     if (!pass) return;
@@ -653,6 +768,13 @@ export default function Registration() {
 
           <Reveal delay={120}>
             <div className="mx-auto mt-14 max-w-2xl animate-pop">
+              <WhatsAppUpdates
+                approved={teamAccess?.approved ?? false}
+                link={teamAccess?.whatsappGroupLink ?? null}
+                error={teamAccessError ?? null}
+                refreshing={refreshingAccess}
+                onRefresh={refreshTeamAccess}
+              />
               <div className="overflow-hidden rounded-[1.75rem] border border-white/12">
                 <div className="flex items-center justify-between gap-3 border-b border-dashed border-white/15 px-6 py-5 sm:px-8">
                   <div className="flex items-center gap-3">
@@ -751,13 +873,21 @@ export default function Registration() {
       <section id="register" className="relative scroll-mt-24 py-20 sm:py-28">
         <div className="mx-auto max-w-6xl px-5 sm:px-8">
           <SectionHeading
-            eyebrow="You're In"
-            title="Your team spot is locked in"
-            sub="This pass is saved on this device — come back anytime to view, copy or share it. Screenshot it too, just in case."
+            eyebrow={pass.approved ? "Team Approved" : "Registration Received"}
+            title={pass.approved ? "Your team spot is approved" : "Your registration is awaiting approval"}
+            sub="Your team pass is saved on this device. The WhatsApp updates group link will appear here after admin approval."
           />
 
           <Reveal delay={120}>
             <div className="mx-auto mt-14 max-w-2xl animate-pop space-y-6">
+              <WhatsAppUpdates
+                approved={pass.approved === true}
+                link={pass.whatsappGroupLink ?? null}
+                error={teamAccessError ?? null}
+                refreshing={refreshingAccess}
+                onRefresh={refreshTeamAccess}
+              />
+
               {/* ------------------------- pass card ------------------------- */}
               <div id="team-pass" className="overflow-hidden rounded-[1.75rem] border border-white/12">
                 <div className="flex items-center justify-between gap-3 border-b border-dashed border-white/15 px-6 py-5 sm:px-8">
@@ -773,7 +903,7 @@ export default function Registration() {
                     </div>
                   </div>
                   <span className="hidden rounded-full border border-brand/40 px-3 py-1.5 text-[11px] font-extrabold uppercase tracking-wider text-brand sm:block">
-                    Confirmed
+                    {pass.approved ? "Approved" : "Pending Approval"}
                   </span>
                 </div>
 
@@ -1063,6 +1193,65 @@ export default function Registration() {
           </Reveal>
           <Toast message={toast} />
         </div>
+        {registrationComplete && (
+          <div className="fixed inset-0 z-[65] flex items-center justify-center bg-obsidian/85 p-5 backdrop-blur-sm">
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="registration-success-title"
+              className="relative w-full max-w-md rounded-3xl border border-white/12 bg-ink p-6 shadow-2xl sm:p-8"
+            >
+              <button
+                type="button"
+                onClick={() => setRegistrationComplete(false)}
+                aria-label="Close registration confirmation"
+                className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full border border-white/10 text-slate-400 transition hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-brand/10 text-brand">
+                <Check className="h-6 w-6" strokeWidth={3} />
+              </div>
+              <p className="micro-label mt-5 text-brand">Registration submitted</p>
+              <h2
+                id="registration-success-title"
+                className="mt-2 font-display text-2xl font-bold text-white"
+              >
+                Save your Registration ID
+              </h2>
+              <p className="mt-2 text-sm leading-relaxed text-slate-400">
+                Use this ID anytime to find your pass. The WhatsApp updates group link will
+                become available here after admin approval.
+              </p>
+              <code className="mt-5 block break-all rounded-xl border border-accent/20 bg-accent/5 px-4 py-3 font-mono text-lg font-bold tracking-wider text-accent">
+                {pass.id}
+              </code>
+              <div className="mt-5 flex flex-col gap-2.5">
+                <button
+                  type="button"
+                  onClick={copyId}
+                  className="inline-flex items-center justify-center gap-2 rounded-full border border-white/15 px-4 py-3 text-sm font-bold text-white transition hover:border-accent/50 hover:text-accent"
+                >
+                  {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+                  {copied ? "Copied!" : "Copy Registration ID"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRegistrationComplete(false);
+                    window.setTimeout(
+                      () => document.getElementById("team-pass")?.scrollIntoView({ behavior: "smooth" }),
+                      50
+                    );
+                  }}
+                  className="rounded-full bg-brand px-4 py-3 text-sm font-extrabold text-obsidian transition hover:bg-brand-soft"
+                >
+                  View Team Pass
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </section>
     );
   }

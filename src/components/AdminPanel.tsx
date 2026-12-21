@@ -20,6 +20,7 @@ import {
   removeMember,
   type Person,
   type TeamPass,
+  updateTeamApproval,
 } from "../lib/db";
 import { useAuth } from "../lib/auth";
 import { isSupabaseConfigured } from "../lib/supabase";
@@ -52,6 +53,9 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
   /* per-team add-member forms */
   const [addForms, setAddForms] = useState<Record<string, Person>>({});
   const [addErrors, setAddErrors] = useState<Record<string, string>>({});
+  const [approvalDrafts, setApprovalDrafts] = useState<Record<string, string>>({});
+  const [approvalErrors, setApprovalErrors] = useState<Record<string, string>>({});
+  const [approvalBusy, setApprovalBusy] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     document.body.style.overflow = "hidden";
@@ -64,6 +68,7 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
     setLoading(true);
     const data = await listTeams();
     setTeams(data);
+    setApprovalDrafts(Object.fromEntries(data.map((team) => [team.id, team.whatsappGroupLink ?? ""])));
     setLoading(false);
   };
 
@@ -184,6 +189,57 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
     await removeMember(teamId, email);
     await refresh();
     showToast("Member removed");
+  };
+
+  const handleApproveTeam = async (team: TeamPass) => {
+    const link = (approvalDrafts[team.id] ?? "").trim();
+    let parsedLink: URL;
+    try {
+      parsedLink = new URL(link);
+    } catch {
+      setApprovalErrors((errors) => ({
+        ...errors,
+        [team.id]: "Enter a valid WhatsApp group invite link.",
+      }));
+      return;
+    }
+    if (parsedLink.protocol !== "https:" || parsedLink.hostname !== "chat.whatsapp.com") {
+      setApprovalErrors((errors) => ({
+        ...errors,
+        [team.id]: "Use an https://chat.whatsapp.com/ invite link.",
+      }));
+      return;
+    }
+
+    setApprovalBusy((busy) => ({ ...busy, [team.id]: true }));
+    setApprovalErrors((errors) => ({ ...errors, [team.id]: "" }));
+    const result = await updateTeamApproval(team.id, true, parsedLink.href);
+    setApprovalBusy((busy) => ({ ...busy, [team.id]: false }));
+    if (!result.ok) {
+      setApprovalErrors((errors) => ({
+        ...errors,
+        [team.id]: result.error ?? "Could not approve this team.",
+      }));
+      return;
+    }
+    await refresh();
+    showToast(`Team "${team.teamName}" approved and WhatsApp link shared`);
+  };
+
+  const handleRevokeApproval = async (team: TeamPass) => {
+    if (!window.confirm(`Revoke approval and WhatsApp access for "${team.teamName}"?`)) return;
+    setApprovalBusy((busy) => ({ ...busy, [team.id]: true }));
+    const result = await updateTeamApproval(team.id, false, null);
+    setApprovalBusy((busy) => ({ ...busy, [team.id]: false }));
+    if (!result.ok) {
+      setApprovalErrors((errors) => ({
+        ...errors,
+        [team.id]: result.error ?? "Could not revoke approval.",
+      }));
+      return;
+    }
+    await refresh();
+    showToast(`Approval revoked for "${team.teamName}"`);
   };
 
   /* ---------------------------- delete team --------------------------- */
@@ -427,6 +483,65 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
                             </li>
                           ))}
                         </ul>
+
+                        <div className="mt-4 border-t border-white/8 pt-4">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <p className="text-sm font-bold text-white">Registration approval</p>
+                            <span
+                              className={cn(
+                                "rounded-full px-2.5 py-1 text-[11px] font-bold",
+                                t.approved
+                                  ? "bg-brand/10 text-brand"
+                                  : "bg-white/5 text-slate-400"
+                              )}
+                            >
+                              {t.approved ? "Approved" : "Pending"}
+                            </span>
+                          </div>
+                          <p className="mt-1 text-xs text-slate-500">
+                            Add the WhatsApp updates group link to share it with this team.
+                          </p>
+                          <input
+                            type="url"
+                            value={approvalDrafts[t.id] ?? ""}
+                            onChange={(event) =>
+                              setApprovalDrafts((drafts) => ({
+                                ...drafts,
+                                [t.id]: event.target.value,
+                              }))
+                            }
+                            placeholder="https://chat.whatsapp.com/..."
+                            aria-label={`WhatsApp group invite for ${t.teamName}`}
+                            className={`${inputCls} mt-3`}
+                          />
+                          {approvalErrors[t.id] && (
+                            <p className="mt-2 text-xs text-red-300">{approvalErrors[t.id]}</p>
+                          )}
+                          <div className="mt-3 flex flex-wrap gap-2">
+                            <button
+                              type="button"
+                              onClick={() => handleApproveTeam(t)}
+                              disabled={approvalBusy[t.id]}
+                              className="rounded-full bg-brand px-4 py-2.5 text-xs font-extrabold text-obsidian transition hover:bg-brand-soft disabled:cursor-wait disabled:opacity-60"
+                            >
+                              {approvalBusy[t.id]
+                                ? "Saving…"
+                                : t.approved
+                                  ? "Save group link"
+                                  : "Approve & share link"}
+                            </button>
+                            {t.approved && (
+                              <button
+                                type="button"
+                                onClick={() => handleRevokeApproval(t)}
+                                disabled={approvalBusy[t.id]}
+                                className="rounded-full border border-white/15 px-4 py-2.5 text-xs font-bold text-slate-300 transition hover:border-red-400/50 hover:text-red-300 disabled:opacity-60"
+                              >
+                                Revoke approval
+                              </button>
+                            )}
+                          </div>
+                        </div>
 
                         {!full && (
                           <div className="mt-4 border-t border-white/8 pt-4">

@@ -26,6 +26,10 @@ The schema in [`supabase/schema.sql`](./supabase/schema.sql) has been applied to
 project. It creates the `teams`, `members`, and `admins` tables, Row Level Security
 policies, and registration RPC functions.
 
+Existing deployments should also apply
+[`supabase/migrations/20261221_team_approval_whatsapp.sql`](./supabase/migrations/20261221_team_approval_whatsapp.sql)
+to add registration approval and per-team WhatsApp group access.
+
 ## Step 2 — Create the admin user
 
 1. **Authentication → Users → Add user** → enter the organizer's email + a strong
@@ -40,6 +44,10 @@ values ('<USER_UUID>', '<admin@email.com>');
 
 4. **Authentication → Providers → Email** → turn **OFF** "Allow new users to sign up"
    (so only admins can ever log in)
+
+In the admin panel (`/#admin`), an organizer can add a `chat.whatsapp.com` invite link
+and approve each team. The link then appears on that team's pass; teams can refresh
+approval status or wait for the automatic refresh.
 
 ## Step 3 — Connect the frontend
 
@@ -68,9 +76,10 @@ SPA routing.
 | Public registration | `register_team()` saves the team and initial members atomically without exposing public `SELECT` access |
 | Duplicate prevention | `check_duplicate()` RPC checks email / phone / team name server-side |
 | Team pass | Stored on-device; **"Find my pass"** retrieves it on any device by Registration ID |
+| Team approval | Admin approves a team and adds its WhatsApp group link; it appears on the registered team's pass |
 | Secure team invites | Signed links (SHA-256 integrity + 6-char code, 72h expiry, revocable) — leader confirms every join |
 | Admin login | Supabase Auth (email + password) + `admins` table gate via `am_i_admin()` |
-| Admin panel | Create teams, add/remove members, delete teams, export CSV — all enforced by RLS |
+| Admin panel | Create teams, approve registrations with WhatsApp access, add/remove members, delete teams, export CSV — all enforced by RLS |
 | Local fallback | Without env vars, everything runs on localStorage (single device) |
 
 ## Security notes

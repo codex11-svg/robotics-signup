@@ -24,6 +24,8 @@ create table public.teams (
   leader_phone    text not null,
   leader_college  text not null,
   leader_dept     text not null,
+  approved        boolean not null default false,
+  whatsapp_group_link text,
   created_at      timestamptz default now()
 );
 
@@ -211,7 +213,9 @@ begin
                     'dept',    v_team.leader_dept
                   ),
     'members',   v_members,
-    'createdAt', v_team.created_at
+    'createdAt', v_team.created_at,
+    'approved',  v_team.approved,
+    'whatsappGroupLink', v_team.whatsapp_group_link
   );
 end;
 $$;
