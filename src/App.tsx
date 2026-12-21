@@ -126,7 +126,15 @@ function Site() {
       {receipt && <AcceptReceipt receipt={receipt} onClose={closeOverlays} />}
       {admin &&
         (isSupabaseConfigured && !isAdmin ? (
-          <AdminLogin onClose={closeOverlays} />
+          isScanner ? (
+            /* logged in as scanner but opened admin panel — route to scanner */
+            <ScannerPanel onClose={closeOverlays} />
+          ) : (
+            <AdminLogin
+              onClose={closeOverlays}
+              onSuccess={() => setAdmin(true)}
+            />
+          )
         ) : authLoading ? (
           <div className="fixed inset-0 z-[70] flex items-center justify-center bg-obsidian/85 backdrop-blur-sm">
             <p className="text-sm text-slate-400">Verifying admin session…</p>
@@ -136,13 +144,18 @@ function Site() {
         ))}
       {scanner &&
         (isSupabaseConfigured && !isScanner ? (
-          <AdminLogin
-            onClose={() => {
-              setScanner(false);
-              closeOverlays();
-            }}
-            onSuccess={() => setScanner(true)}
-          />
+          isAdmin ? (
+            /* logged in as admin but opened scanner panel — route to admin */
+            <AdminPanel onClose={closeOverlays} />
+          ) : (
+            <AdminLogin
+              onClose={() => {
+                setScanner(false);
+                closeOverlays();
+              }}
+              onSuccess={() => setScanner(true)}
+            />
+          )
         ) : authLoading ? (
           <div className="fixed inset-0 z-[70] flex items-center justify-center bg-obsidian/85 backdrop-blur-sm">
             <p className="text-sm text-slate-400">Verifying scanner session…</p>

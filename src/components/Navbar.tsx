@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { Cpu, Menu, Ticket, X, Zap } from "lucide-react";
+import { Cpu, LogIn, LogOut, Menu, Ticket, X, Zap, ShieldCheck, Barcode } from "lucide-react";
 import { useJoinedTeam, useTeamPass } from "../hooks";
+import { useAuth } from "../lib/auth";
 import { cn } from "../utils/cn";
 
 const LINKS = [
@@ -19,6 +20,7 @@ export default function Navbar() {
   const pass = useTeamPass<{ id: string }>();
   const joined = useJoinedTeam();
   const hasTeam = !!pass || !!joined;
+  const { isAdmin, isScanner, signOut, session } = useAuth();
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 24);
@@ -119,6 +121,43 @@ export default function Navbar() {
           >
             {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
+
+          {/* Organizer / Scanner panel openers (desktop) */}
+          {session ? (
+            isAdmin ? (
+              <button
+                onClick={() => (window.location.hash = "#admin")}
+                className="flex items-center gap-1.5 rounded-full border border-accent/50 px-4 py-2 text-[11px] font-extrabold uppercase tracking-wider text-accent transition hover:bg-accent/10"
+              >
+                <ShieldCheck className="h-3.5 w-3.5" />
+                Admin Panel
+              </button>
+            ) : isScanner ? (
+              <button
+                onClick={() => (window.location.hash = "#scanner")}
+                className="flex items-center gap-1.5 rounded-full border border-accent/50 px-4 py-2 text-[11px] font-extrabold uppercase tracking-wider text-accent transition hover:bg-accent/10"
+              >
+                <Barcode className="h-3.5 w-3.5" />
+                Scanner Panel
+              </button>
+            ) : (
+              <button
+                onClick={() => signOut()}
+                className="flex items-center gap-1.5 rounded-full border border-white/15 px-4 py-2 text-[11px] font-extrabold uppercase tracking-wider text-slate-300 transition hover:bg-white/5 hover:text-white"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                Sign Out
+              </button>
+            )
+          ) : (
+            <button
+              onClick={() => (window.location.hash = "#admin")}
+              className="flex items-center gap-1.5 rounded-full border border-white/15 px-4 py-2 text-[11px] font-extrabold uppercase tracking-wider text-slate-400 transition hover:bg-white/5 hover:text-white"
+            >
+              <LogIn className="h-3.5 w-3.5" />
+              Admin Login
+            </button>
+          )}
         </div>
       </nav>
 
@@ -169,6 +208,66 @@ export default function Navbar() {
               )}
             </a>
           </div>
+          {/* Organizer / Scanner login (mobile) */}
+          {session ? (
+            isAdmin ? (
+              <button
+                onClick={() => {
+                  setOpen(false);
+                  window.location.hash = "#admin";
+                }}
+                className={cn(
+                  "mt-4 flex items-center justify-center gap-2 rounded-full px-4 py-3.5 text-[13px] font-extrabold uppercase tracking-wider",
+                  "border border-accent/50 text-accent"
+                )}
+              >
+                <ShieldCheck className="h-4 w-4" />
+                Admin Panel
+              </button>
+            ) : isScanner ? (
+              <button
+                onClick={() => {
+                  setOpen(false);
+                  window.location.hash = "#scanner";
+                }}
+                className={cn(
+                  "mt-4 flex items-center justify-center gap-2 rounded-full px-4 py-3.5 text-[13px] font-extrabold uppercase tracking-wider",
+                  "border border-accent/50 text-accent"
+                )}
+              >
+                <Barcode className="h-4 w-4" />
+                Scanner Panel
+              </button>
+            ) : (
+              <button
+                onClick={async () => {
+                  await signOut();
+                  setOpen(false);
+                }}
+                className={cn(
+                  "mt-4 flex items-center justify-center gap-2 rounded-full px-4 py-3.5 text-[13px] font-extrabold uppercase tracking-wider",
+                  "bg-white/5 text-slate-300"
+                )}
+              >
+                <LogOut className="h-4 w-4" />
+                Sign Out
+              </button>
+            )
+          ) : (
+            <button
+              onClick={() => {
+                setOpen(false);
+                window.location.hash = "#admin";
+              }}
+              className={cn(
+                "mt-4 flex items-center justify-center gap-2 rounded-full px-4 py-3.5 text-[13px] font-extrabold uppercase tracking-wider",
+                "bg-white/5 text-slate-400"
+              )}
+            >
+              <LogIn className="h-4 w-4" />
+              Admin / Scanner Login
+            </button>
+          )}
         </div>
       </div>
     </header>
