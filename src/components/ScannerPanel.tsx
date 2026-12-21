@@ -80,7 +80,7 @@ export default function ScannerPanel({ onClose }: { onClose: () => void }) {
     showToast("Attendance exported as CSV");
   };
 
-  if (!isScanner) {
+  if (isSupabaseConfigured && !isScanner) {
     return null;
   }
 
