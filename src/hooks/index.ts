@@ -13,8 +13,20 @@ export function useCountdown(target: Date) {
     };
   };
   const [t, setT] = useState(calc);
+  let last = t;
   useEffect(() => {
-    const id = window.setInterval(() => setT(calc()), 1000);
+    const id = window.setInterval(() => {
+      const next = calc();
+      const changed =
+        next.days !== last.days ||
+        next.hours !== last.hours ||
+        next.mins !== last.mins ||
+        next.secs !== last.secs;
+      if (changed) {
+        last = next;
+        setT(next);
+      }
+    }, 1000);
     return () => window.clearInterval(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -69,14 +81,7 @@ export function useLocalStorage<T>(key: string, initial: T) {
 
 /* Simulated live team tracker — only 15 teams fit in the lab. ------- */
 export function useSeats() {
-  const [claimed, setClaimed] = useState(INITIAL_TEAMS);
-  useEffect(() => {
-    const id = window.setInterval(() => {
-      setClaimed((c) => (c >= TOTAL_TEAMS - 1 ? c : c + 1));
-    }, 30_000);
-    return () => window.clearInterval(id);
-  }, []);
-  return { claimed, total: TOTAL_TEAMS };
+  return { claimed: INITIAL_TEAMS, total: TOTAL_TEAMS };
 }
 
 /* Team pass shared state ---------------------------------------------- */

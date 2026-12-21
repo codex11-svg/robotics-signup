@@ -54,9 +54,9 @@ const norm = (v: string) => v.trim().toLowerCase();
 
 function genId() {
   const chars = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
-  const rand = Array.from({ length: 6 }, () =>
-    chars[Math.floor(Math.random() * chars.length)]
-  ).join("");
+  const buf = new Uint32Array(6);
+  crypto.getRandomValues(buf);
+  const rand = Array.from(buf, (n) => chars[n % chars.length]).join("");
   return `EYW-${new Date().getFullYear()}-${rand}`;
 }
 

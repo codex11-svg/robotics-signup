@@ -328,7 +328,8 @@ export default function Registration() {
           approved: fresh.approved,
           whatsappGroupLink: fresh.whatsappGroupLink,
         });
-        if (pass?.id === registrationId) setPass(fresh);
+        if (pass?.id === registrationId)
+          setPass({ ...fresh, invite: fresh.invite ?? pass.invite });
       } catch (error) {
         if (active) {
           setTeamAccessError(
@@ -610,7 +611,10 @@ export default function Registration() {
         whatsappGroupLink: fresh.whatsappGroupLink,
       });
       if (pass?.id === registrationId) {
-        setPass(fresh);
+        setPass({
+          ...fresh,
+          invite: fresh.invite ?? pass.invite,
+        });
         notifyPassChanged();
       }
     } catch (error) {
