@@ -144,7 +144,7 @@ export default function JoinTeam({
   const sendReceipt = () => {
     if (!receiptLink) return;
     const msg = [
-      `Hi! I just claimed a seat on team "${invite.tn}" for the 3-Day Robotics & Electronics Workshop (SOET, AIKTC with e-Yantra, IIT Bombay).`,
+      `Hi! I just claimed a seat on team "${invite.tn}" for Engineer Mode by Elite Club • ECS.AIKTC.`,
       ``,
       `Please confirm my seat by opening this join receipt on your device:`,
       receiptLink,
@@ -210,7 +210,7 @@ export default function JoinTeam({
             </span>
           </div>
           <p className="mt-3 text-xs leading-relaxed text-slate-500">
-            SOET, AIKTC • with e-Yantra, IIT Bombay. Your details go only to the team leader — your seat is
+            Elite Club • ECS.AIKTC. Your details go only to the team leader — your seat is
             confirmed once they accept your receipt.
           </p>
         </div>
@@ -387,7 +387,7 @@ export default function JoinTeam({
               {busy ? "Claiming your seat…" : "Claim My Seat"}
             </button>
             <p className="text-center text-xs text-slate-500">
-              ₹150 per head — pay at the venue. Your leader confirms your seat.
+              ₹600 per team of 4 — ₹150 per head — pay at the venue. Your leader confirms your seat.
             </p>
           </form>
         )}

@@ -41,7 +41,7 @@ export default function MobileCTA() {
             ) : (
               <>
                 <p className="font-display text-lg font-bold text-white">
-                  ₹150<span className="text-sm font-semibold text-slate-400">/head</span>
+                  ₹600<span className="text-sm font-semibold text-slate-400">/team</span>
                 </p>
                 <p className="flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-brand">
                   <span className="h-1.5 w-1.5 rounded-full bg-brand animate-blink" />

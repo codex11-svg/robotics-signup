@@ -47,7 +47,7 @@ export default function FinalCTA() {
               </div>
 
               <p className="mt-6 text-xs text-slate-500">
-                ₹150 per head • Teams of 1–4 • Official AIKTC certificate included
+                ₹150 per head • Teams of exactly 4 • ₹600 per team
               </p>
             </div>
           </div>

@@ -59,10 +59,10 @@ export default function Navbar() {
           </span>
           <span className="leading-tight">
             <span className="block text-[13px] font-bold tracking-[0.18em] text-white">
-              EYANTRA <span className="text-accent">LAB</span>
+              Elite <span className="text-accent">Club</span>
             </span>
             <span className="block text-[9px] font-semibold uppercase tracking-[0.24em] text-slate-500">
-              SOET • AIKTC
+              ECS.AIKTC
             </span>
           </span>
         </a>

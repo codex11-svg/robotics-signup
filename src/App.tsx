@@ -3,7 +3,6 @@ import { Zap } from "lucide-react";
 import PCBBackground from "./components/PCBBackground";
 import Navbar from "./components/Navbar";
 import Hero from "./components/Hero";
-import Stats from "./components/Stats";
 import Roadmap from "./components/Roadmap";
 import Schedule from "./components/Schedule";
 import Highlights from "./components/Highlights";
@@ -35,7 +34,7 @@ const TICKER = [
   "Master 3D CAD",
   "Build Your RC Car",
   "Mystery Box Arena",
-  "AIKTC Certified",
+  "Engineer Mode Certified",
   "Zero Prerequisites",
   "Take-Home Kit",
   "3 Days of Building",
@@ -102,7 +101,6 @@ function Site() {
       <main className="relative z-10">
         <Hero />
         <Ticker />
-        <Stats />
         <Roadmap />
         <Schedule />
         <Highlights />

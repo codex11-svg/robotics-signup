@@ -11,13 +11,13 @@ const EXPLORE = [
   { label: "Admin", href: "#admin" },
 ];
 
-const ORGANIZER = [{ label: "SOET, AIKTC", href: "https://soet.aiktc.ac.in" }];
+const ORGANIZER = [{ label: "Elite Club • ECS.AIKTC", href: "#overview" }];
 
 const SOCIALS = [
-  { icon: AtSign, label: "Instagram", href: "https://www.instagram.com/eyantra_iitb" },
-  { icon: MessageCircle, label: "WhatsApp", href: "https://wa.me/?text=Hi!%20I%20have%20a%20question%20about%20the%20Robotics%20Workshop." },
-  { icon: Play, label: "YouTube", href: "https://www.youtube.com/@eyantra_iitb" },
-  { icon: Mail, label: "Email", href: "mailto:workshop@eyantralab.example" },
+  { icon: AtSign, label: "Instagram", href: "#register" },
+  { icon: MessageCircle, label: "WhatsApp", href: "#register" },
+  { icon: Play, label: "Workshop", href: "#overview" },
+  { icon: Mail, label: "Email", href: "mailto:engineermode@aiktc.ac.in" },
 ];
 
 export default function Footer() {
@@ -34,17 +34,16 @@ export default function Footer() {
               </span>
               <span className="leading-tight">
                 <span className="block text-[13px] font-bold tracking-[0.18em] text-white">
-                  EYANTRA <span className="text-accent">LAB</span>
+                  Elite <span className="text-accent">Club</span>
                 </span>
                 <span className="block text-[9px] font-semibold uppercase tracking-[0.24em] text-slate-500">
-                  SOET • AIKTC
+                  ECS.AIKTC
                 </span>
               </span>
             </a>
             <p className="mt-4 max-w-xs text-sm leading-relaxed text-slate-500">
-              A hands-on engineering bootcamp organized by SOET, AIKTC (Anjuman-I-Islam&apos;s
-              Kalsekar Technical Campus), New Panvel — in collaboration with e-Yantra, IIT
-              Bombay.
+              Engineer Mode is Elite Club • ECS.AIKTC&apos;s hands-on mechatronics community
+              for learning, building and creating real hardware.
             </p>
             <p className="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500">
               <Zap className="h-3.5 w-3.5 text-brand" />
@@ -74,8 +73,6 @@ export default function Footer() {
                 <li key={l.href}>
                   <a
                     href={l.href}
-                    target="_blank"
-                    rel="noreferrer"
                     className="group inline-flex items-center gap-1.5 text-sm text-slate-400 transition hover:text-white"
                   >
                     {l.label}
@@ -111,8 +108,8 @@ export default function Footer() {
 
         {/* bottom row */}
         <div className="mt-14 flex flex-col items-center justify-between gap-3 border-t border-white/8 pt-6 text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-600 sm:flex-row">
-          <p>© {year} SOET, AIKTC. All rights reserved.</p>
-          <p>AICTE approved • Affiliated to University of Mumbai</p>
+          <p>© {year} Engineer Mode • Elite Club • ECS.AIKTC</p>
+          <p>Learn to build - Build to create</p>
         </div>
       </div>
     </footer>

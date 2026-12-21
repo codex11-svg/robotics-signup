@@ -5,8 +5,8 @@ import SectionHeading from "./SectionHeading";
 
 const INCLUDED = [
   "Full kit + take-home DIY RC car",
-  "Official AIKTC certificate (with e-Yantra)",
-  "3-day refreshments",
+  "Engineer Mode workshop certificate",
+  "Workshop snacks",
   "Mystery Box competition entry",
 ];
 
@@ -27,11 +27,11 @@ export default function Pricing() {
               </span>
               <span className="pb-2 text-lg font-semibold text-slate-400">/ per head</span>
             </div>
-            <p className="micro-label mt-4 text-brand">₹600 max per team of 4</p>
+            <p className="micro-label mt-4 text-brand">₹600 per team of 4 members</p>
 
             <p className="mx-auto mt-6 max-w-xl text-[15px] leading-relaxed text-slate-400">
-              Less than a weekend movie &amp; snacks — walk away with a real RC car, 12+
-              components, 3 days of refreshments, and an official AIKTC certificate.
+              One fixed team fee: ₹600 for 4 members — ₹150 per head. Build a real RC car,
+              learn practical engineering skills, and receive an official workshop certificate.
             </p>
 
             {/* comparison */}
@@ -68,7 +68,7 @@ export default function Pricing() {
                 <ArrowRight className="h-4.5 w-4.5 transition-transform group-hover:translate-x-1" />
               </a>
               <p className="mt-4 text-xs text-slate-500">
-                Teams of 1–4 • ₹150 per head • Kits allocated first-come, first-served
+                Teams of exactly 4 • ₹150 per head • ₹600 per team
               </p>
             </div>
           </div>

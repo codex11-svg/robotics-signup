@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import {
   ArrowRight,
   CalendarDays,
@@ -6,10 +6,9 @@ import {
   MapPin,
   Ticket,
   Trophy,
-  Users,
   Zap,
 } from "lucide-react";
-import { KICKOFF, RECENT_TEAMS, TOTAL_TEAMS, fmtDate } from "../data/workshop";
+import { KICKOFF, TOTAL_TEAMS, fmtDate } from "../data/workshop";
 import { useCountdown, useJoinedTeam, useSeats, useTeamPass } from "../hooks";
 import Reveal from "./Reveal";
 
@@ -18,54 +17,9 @@ const pad = (n: number) => String(n).padStart(2, "0");
 const TRUST = [
   "Zero Prerequisites",
   "Take-Home RC Car & 12+ Parts",
-  "Refreshments All 3 Days",
+  "Snacks Across the Workshop",
   "Mystery Box Trophies",
 ];
-
-/* Rotating "recently registered" activity — social proof / FOMO. */
-function LiveTicker() {
-  const [idx, setIdx] = useState(0);
-  useEffect(() => {
-    const id = window.setInterval(
-      () => setIdx((i) => (i + 1) % RECENT_TEAMS.length),
-      4000
-    );
-    return () => window.clearInterval(id);
-  }, []);
-  const item = RECENT_TEAMS[idx];
-  return (
-    <div className="mt-4 flex items-center gap-2.5 text-xs text-slate-400">
-      <span className="relative flex h-2 w-2 shrink-0">
-        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-accent opacity-60" />
-        <span className="relative inline-flex h-2 w-2 rounded-full bg-accent" />
-      </span>
-      <p key={idx} className="animate-slide-in">
-        <span className="font-bold text-slate-200">Team {item.team}</span> {item.action} •{" "}
-        {item.mins} min ago
-      </p>
-    </div>
-  );
-}
-
-/* Fluctuating "students viewing now" — live FOMO. */
-function LiveViewers() {
-  const [n, setN] = useState(12);
-  useEffect(() => {
-    const id = window.setInterval(() => {
-      setN((v) => Math.min(19, Math.max(8, v + (Math.random() > 0.5 ? 1 : -1))));
-    }, 3500);
-    return () => window.clearInterval(id);
-  }, []);
-  return (
-    <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] px-3.5 py-1.5 text-xs font-semibold text-slate-300">
-      <span className="relative flex h-2 w-2 shrink-0">
-        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-brand opacity-60" />
-        <span className="relative inline-flex h-2 w-2 rounded-full bg-brand" />
-      </span>
-      <span className="font-bold text-white">{n}</span> students viewing this page right now
-    </span>
-  );
-}
 
 export default function Hero() {
   const { days, hours, mins, secs } = useCountdown(KICKOFF);
@@ -101,7 +55,7 @@ export default function Hero() {
           <Reveal>
             <p className="flex items-center gap-4 text-[11px] font-bold uppercase tracking-[0.3em] text-slate-500">
               <span className="hidden h-px w-10 bg-white/15 sm:block" />
-              Organized by SOET, AIKTC • In collaboration with e-Yantra, IIT Bombay
+              Organized by Elite Club • ECS.AIKTC
               <span className="hidden h-px w-10 bg-white/15 sm:block" />
             </p>
           </Reveal>
@@ -110,24 +64,22 @@ export default function Hero() {
           <Reveal delay={60}>
             <span className="mt-6 inline-flex items-center gap-2 rounded-full border border-brand/30 bg-brand/10 px-4 py-2 text-[11px] font-bold uppercase tracking-[0.2em] text-brand">
               <Zap className="h-3.5 w-3.5 fill-brand" />
-              Limited Batch • Official AIKTC Certificate Included
+              Limited Batch • Engineer Mode Certificate Included
             </span>
           </Reveal>
 
           {/* headline with serif-italic accent */}
           <Reveal delay={120}>
             <h1 className="balance mt-8 max-w-4xl font-display text-[2.75rem] font-bold leading-[1.05] tracking-tight text-white sm:text-6xl lg:text-7xl">
-              3-Day Robotics &amp;{" "}
               <span className="serif-accent bg-gradient-to-r from-accent to-brand bg-clip-text text-transparent">
-                Electronics Workshop
+                Engineer Mode
               </span>
             </h1>
           </Reveal>
 
           <Reveal delay={200}>
             <p className="mt-6 max-w-2xl text-base leading-relaxed text-slate-400 sm:text-lg">
-              Don&apos;t just watch tutorials — solder real hardware, master 3D CAD, and
-              drive home the RC car you built from scratch.
+              Learn to build - Build to create
             </p>
           </Reveal>
 
@@ -144,7 +96,7 @@ export default function Hero() {
               </span>
               <span className="inline-flex items-center gap-2">
                 <MapPin className="h-4 w-4 text-accent" />
-                SOET, AIKTC Campus, New Panvel
+                ECS.AIKTC Campus
               </span>
             </div>
           </Reveal>
@@ -257,7 +209,6 @@ export default function Hero() {
                 Only a <span className="font-bold text-brand">few team spots left</span> —
                 kits are allocated first-come, first-served.
               </p>
-              <LiveTicker />
             </div>
           </Reveal>
 
@@ -302,17 +253,11 @@ export default function Hero() {
             </ul>
           </Reveal>
 
-          {/* live viewers + social proof */}
+          {/* organizer line */}
           <Reveal delay={720}>
-            <div className="mt-8 flex flex-col items-center gap-3">
-              <LiveViewers />
-              <p className="inline-flex items-center gap-2 text-sm text-slate-400">
-                <Users className="h-4 w-4 text-accent" />
-                In collaboration with e-Yantra, IIT Bombay — trusted by{" "}
-                <span className="font-bold text-white">6,000+ teams</span> across{" "}
-                <span className="font-bold text-white">100+ countries</span>
-              </p>
-            </div>
+            <p className="mt-8 text-sm text-slate-400">
+              Elite Club • ECS.AIKTC mechatronics community
+            </p>
           </Reveal>
         </div>
       </div>

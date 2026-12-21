@@ -1,35 +1,27 @@
 import {
-  Award,
   ExternalLink,
-  GraduationCap,
   Handshake,
-  Lightbulb,
+  Cpu,
+  Wrench,
 } from "lucide-react";
 import Reveal from "./Reveal";
 import SectionHeading from "./SectionHeading";
 
-const STATS = [
-  { value: "2011", label: "Established" },
-  { value: "630+", label: "Students" },
-  { value: "10+", label: "Programmes (UG + PG)" },
-  { value: "150", label: "Years of Anjuman-I-Islam Trust" },
-];
-
 const PILLARS = [
   {
-    icon: Lightbulb,
-    title: "Industry-Ready Graduates",
-    desc: "Learner-centric academics with modern infrastructure, well-equipped labs and research-oriented activities.",
+    icon: Cpu,
+    title: "Mechatronics Community",
+    desc: "Elite Club brings robotics, electronics and intelligent hardware together through hands-on engineering.",
   },
   {
-    icon: Award,
-    title: "Certificates by AIKTC",
-    desc: "Official certificates issued by SOET, AIKTC in collaboration with e-Yantra, IIT Bombay — co-branded for your resume.",
+    icon: Wrench,
+    title: "Build-First Learning",
+    desc: "The workshop emphasizes practical lab skills, rapid prototyping and real team challenges.",
   },
   {
-    icon: GraduationCap,
-    title: "Mentored by e-Yantra",
-    desc: "Project-Based Learning mentored by e-Yantra, IIT Bombay experts in embedded systems, robotics and CAD.",
+    icon: Handshake,
+    title: "Elite Club • ECS.AIKTC",
+    desc: "Organized by Elite Club at ECS.AIKTC for students who want to learn, build and create.",
   },
 ];
 
@@ -43,25 +35,12 @@ export default function Organizer() {
             <>
               Organized by{" "}
               <span className="serif-accent bg-gradient-to-r from-accent to-brand bg-clip-text text-transparent">
-                SOET, AIKTC
+                Elite Club
               </span>
             </>
           }
-          sub="The School of Engineering and Technology, Anjuman-I-Islam's Kalsekar Technical Campus — an autonomous institute in New Panvel, Navi Mumbai, approved by AICTE and affiliated with the University of Mumbai, under the 150-year-old Anjuman-I-Islam Trust."
+          sub="Elite Club • ECS.AIKTC is a mechatronics and robotics community focused on learning through real hardware, CAD, embedded systems and competitive builds."
         />
-
-        <Reveal delay={120}>
-          <div className="mt-14 grid grid-cols-2 gap-x-8 gap-y-10 lg:grid-cols-4">
-            {STATS.map((s) => (
-              <div key={s.label} className="border-t border-white/12 pt-6">
-                <p className="font-display text-4xl font-bold tracking-tight text-white sm:text-5xl">
-                  {s.value}
-                </p>
-                <p className="micro-label mt-3 text-slate-500">{s.label}</p>
-              </div>
-            ))}
-          </div>
-        </Reveal>
 
         <div className="mt-14 grid gap-x-12 gap-y-10 md:grid-cols-3">
           {PILLARS.map((p, i) => (
@@ -81,18 +60,15 @@ export default function Organizer() {
               <Handshake className="h-4.5 w-4.5 shrink-0 text-accent" />
               <span>
                 <span className="serif-accent text-base text-slate-200">
-                  “Learn while you compete — compete while you learn.”
-                </span>{" "}
-                — in collaboration with e-Yantra, IIT Bombay
+                  “Learn to build - Build to create”
+                </span>
               </span>
             </p>
             <a
-              href="https://soet.aiktc.ac.in"
-              target="_blank"
-              rel="noreferrer"
+              href="#register"
               className="inline-flex shrink-0 items-center gap-2 rounded-full border border-white/15 px-5 py-2.5 text-[12px] font-bold uppercase tracking-[0.16em] text-slate-200 transition hover:border-accent/60 hover:text-accent"
             >
-              soet.aiktc.ac.in
+              Register for Engineer Mode
               <ExternalLink className="h-3.5 w-3.5" />
             </a>
           </div>

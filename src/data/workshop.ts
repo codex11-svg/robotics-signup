@@ -79,8 +79,8 @@ export const SCHEDULE: DayPlan[] = [
         time: "9:00 AM – 12:30 PM",
         items: [
           { title: "Inauguration", desc: "Kickoff briefing, team intros & safety walkthrough" },
-          { title: "Soldering", desc: "Solder ESP header pins like a pro" },
-          { title: "Multimeter", desc: "Check solder bridges, resistance, voltage, continuity & more" },
+          { title: "Soldering and Multimeter", desc: "Start from basics with hands-on lab equipment — practice soldering and measure circuits with a multimeter." },
+          { title: "Hardware Prompting", desc: "Use AI to create hardware and interface components using AI." },
         ],
       },
       {
@@ -137,7 +137,7 @@ export const SCHEDULE: DayPlan[] = [
         items: [
           { title: "Mystery Box", desc: "Skill-based competition built around what you learned" },
           { title: "Trophies", desc: "Podium finishes for the top engineering teams" },
-          { title: "Certificates", desc: "Official AIKTC certificate (with e-Yantra, IIT Bombay) for every participant" },
+          { title: "Certificates", desc: "Engineer Mode certificate for every participant" },
         ],
       },
     ],
@@ -157,13 +157,12 @@ export interface ChecklistItem {
 
 export const CHECKLIST: ChecklistItem[] = [
   { id: "onshape", label: "Create your free Onshape account", hint: "onshape.com — takes 2 minutes", href: "https://www.onshape.com" },
-  { id: "team", label: "Form your team of up to 4", hint: "Solo? Register now, team up later" },
+  { id: "team", label: "Form your team of 4 members", hint: "Registration is ₹600 per team" },
   { id: "laptop", label: "Charge your laptop & pack the charger", hint: "You'll be CAD-ing all of Day 2" },
   { id: "regid", label: "Save your Team Registration ID", hint: "Screenshot it or copy it below" },
-  { id: "app", label: "Install the Onshape mobile app", hint: "Handy for quick design checks" },
+  { id: "arduino", label: "Install Arduino IDE", hint: "Required for the hardware sessions" },
   { id: "idcard", label: "Bring your college ID card", hint: "Needed for kit checkout" },
   { id: "whatsapp", label: "Join the workshop WhatsApp group", hint: "Live updates & teammate coordination" },
-  { id: "video", label: "Watch the 5-min soldering safety video", hint: "So Day 1 starts at full speed" },
 ];
 
 /* ------------------------------------------------------------------ */
@@ -177,15 +176,15 @@ export const FAQS: { q: string; a: string }[] = [
   },
   {
     q: "Can I register alone without a team of 4?",
-    a: "Yes! Teams can be 1 to 4 members at ₹150 per head. Register solo, then share your secure invite link so friends can join your team — you review and confirm each request yourself.",
+    a: "No. Each team must have exactly 4 members. The fee is ₹150 per head, so every team pays ₹600.",
   },
   {
     q: "Can I choose who is on my team?",
-    a: "Absolutely — you are in full control. Your team only grows through your invite link, and every join request needs your confirmation before the person is added. You can decline anyone, and solo registrations are never auto-assigned to a team.",
+    a: "Yes. Your team should contain exactly 4 members, and you control who joins through the team invitation process.",
   },
   {
-    q: "I registered solo — how do I add a friend to my team?",
-    a: "From your Team Pass, generate a secure invite link (it expires in 72 hours and can be revoked anytime). Share it with your friend — they claim a seat with their own details and send you a join receipt. You review and confirm it on your device, and they're added to your team instantly. Your Registration ID and personal details are never shared in the link.",
+    q: "How do I complete my team of 4?",
+    a: "From your Team Pass, generate a secure invite link and share it with up to 3 teammates. Each teammate claims a seat with their details, which you confirm from the pass.",
   },
   {
     q: "Do we really get to keep the RC car and kit?",
@@ -193,11 +192,11 @@ export const FAQS: { q: string; a: string }[] = [
   },
   {
     q: "Are certificates officially recognized?",
-    a: "Yes. Every participant receives an official certificate from SOET, AIKTC in collaboration with e-Yantra, IIT Bombay — a real credential you can add to your resume and LinkedIn profile.",
+    a: "Every participant receives an Engineer Mode workshop certificate.",
   },
   {
     q: "Is food / refreshments covered?",
-    a: "Yes! Refreshments are included on all 3 days, so you can focus purely on building. Zero stress, all energy.",
+    a: "Snacks are provided during the workshop. Lunch is not included.",
   },
 ];
 
@@ -223,7 +222,7 @@ export function buildICS(): string {
       `DTEND:${icsDate(end)}`,
       `SUMMARY:Robotics & Electronics Workshop — Day ${i + 1}: ${SCHEDULE[i].title}`,
       `DESCRIPTION:${SCHEDULE[i].tagline}. Bring your laptop, charger and Registration ID.`,
-      "LOCATION:SOET, AIKTC Campus, New Panvel, Navi Mumbai",
+      "LOCATION:ECS.AIKTC Campus",
       "END:VEVENT",
     ].join("\r\n");
   }).join("\r\n");
@@ -231,7 +230,7 @@ export function buildICS(): string {
   return [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
-    "PRODID:-//SOET AIKTC//Workshop//EN",
+    "PRODID:-//Engineer Mode Elite Club//Workshop//EN",
     "CALSCALE:GREGORIAN",
     events,
     "END:VCALENDAR",

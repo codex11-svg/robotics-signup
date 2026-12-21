@@ -47,7 +47,7 @@ export default function PrepHub() {
         <SectionHeading
           eyebrow="Student Prep Hub"
           title="Pre-Workshop Readiness Checklist"
-          sub="Do these 8 things before Day 1 and you'll walk in ready to build. Your progress is saved on this device — come back and pick up where you left off."
+          sub="Complete these readiness items before Day 1 and walk in ready to build."
         />
 
         <div className="mt-14 grid gap-14 lg:grid-cols-[1.15fr_0.85fr] lg:gap-16">
@@ -152,16 +152,14 @@ export default function PrepHub() {
                   Need Teammates?
                 </h3>
                 <p className="mt-2 text-sm leading-relaxed text-slate-400">
-                  No problem. Register now as a team of 1–3 and invite friends with your
-                  secure link whenever you&apos;re ready. You approve every teammate
-                  yourself — no one is ever auto-assigned. Your spot and kit are locked in
-                  either way.
+                  Form a team of exactly 4. Register the team, then invite teammates with
+                  your secure team pass. You approve every teammate before they join.
                 </p>
                 <a
                   href="#register"
                   className="mt-5 inline-flex items-center gap-2 rounded-full bg-brand px-5 py-3 text-[13px] font-extrabold uppercase tracking-wider text-obsidian transition hover:bg-brand-soft"
                 >
-                  Register Solo — Team Up Later
+                  Register a Team of 4
                 </a>
               </div>
             </Reveal>

@@ -207,7 +207,7 @@ export default function Registration() {
   const joined = useJoinedTeam();
 
   const [teamName, setTeamName] = useState("");
-  const [size, setSize] = useState(4);
+  const size = MAX_TEAM_SIZE;
   const [leader, setLeader] = useState<Person & { college: string; dept: string }>({
     ...EMPTY,
     college: "",
@@ -480,8 +480,8 @@ export default function Registration() {
     if (!pass) return;
     const lines = [
       "==================================================",
-      "  SOET, AIKTC — 3-DAY ROBOTICS & ELECTRONICS WORKSHOP",
-      "  Organized by SOET, AIKTC in collaboration with e-Yantra, IIT Bombay",
+      "  ENGINEER MODE — ELITE CLUB • ECS.AIKTC",
+      "  Learn to build - Build to create",
       "  TEAM EVENT PASS",
       "==================================================",
       "",
@@ -499,7 +499,7 @@ export default function Registration() {
       ...pass.members.map((m, i) => `  ${i + 2}. ${m.name}  •  ${m.email}  •  ${m.phone}`),
       "",
       "Bring: laptop + charger, college ID card, and this Registration ID.",
-      "Zero prerequisites. Refreshments included all 3 days. See you at the lab!",
+      "Zero prerequisites. Snacks provided. See you at the lab!",
       "==================================================",
     ].join("\n");
     downloadText(`team-pass-${pass.id}.txt`, lines);
@@ -554,13 +554,13 @@ export default function Registration() {
     if (!link) return;
     const seatsLeft = MAX_TEAM_SIZE - pass.size;
     const msg = [
-      `Hey! Join my team for the 3-Day Robotics & Electronics Workshop by SOET, AIKTC in collaboration with e-Yantra, IIT Bombay.`,
+      `Hey! Join my team for Engineer Mode by Elite Club • ECS.AIKTC.`,
       ``,
       `Team: ${pass.teamName}`,
       `We have ${seatsLeft} seat${seatsLeft > 1 ? "s" : ""} open — claim yours here:`,
       link,
       ``,
-      `₹150/head • We build an RC car and keep it!`,
+      `₹600 per team of 4 • ₹150 per head • We build an RC car and keep it!`,
     ].join("\n");
     window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank", "noopener");
   };
@@ -622,7 +622,7 @@ export default function Registration() {
   if (joined) {
     const sendReceipt = () => {
       const msg = [
-        `Hi! I just claimed a seat on team "${joined.teamName}" for the 3-Day Robotics & Electronics Workshop (SOET, AIKTC with e-Yantra, IIT Bombay).`,
+        `Hi! I just claimed a seat on team "${joined.teamName}" for Engineer Mode by Elite Club • ECS.AIKTC.`,
         ``,
         `Please confirm my seat by opening this join receipt on your device:`,
         joined.receiptLink,
@@ -662,7 +662,7 @@ export default function Registration() {
                         TEAM MEMBER PASS
                       </p>
                       <p className="micro-label mt-0.5 text-slate-500">
-                        SOET, AIKTC • with e-Yantra, IIT Bombay
+                        Elite Club • ECS.AIKTC
                       </p>
                     </div>
                   </div>
@@ -768,7 +768,7 @@ export default function Registration() {
                         TEAM EVENT PASS
                       </p>
                       <p className="micro-label mt-0.5 text-slate-500">
-                        SOET, AIKTC • with e-Yantra, IIT Bombay
+                        Elite Club • ECS.AIKTC
                       </p>
                     </div>
                   </div>
@@ -903,7 +903,7 @@ export default function Registration() {
                 <p className="mt-3 flex items-start gap-2 text-xs leading-relaxed text-slate-300">
                   <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent" />
                   You are in full control of your team — no one can join without your
-                  approval, and solo registrations are never auto-assigned to a team.
+                  approval, and every team has exactly 4 members.
                 </p>
 
                 {teamFull ? (
@@ -1074,7 +1074,7 @@ export default function Registration() {
         <SectionHeading
           eyebrow="Registration"
           title="Ready to build?"
-          sub="Form your team of up to 4 and secure your spot today. One registration per team — your details are checked instantly to prevent duplicates."
+          sub="Register a team of exactly 4 members for a fixed fee of ₹600 per team (₹150 per head)."
         />
 
         <Reveal delay={120}>
@@ -1187,30 +1187,12 @@ export default function Registration() {
                 <Users className="h-3.5 w-3.5 text-accent" />
                 Team Size
               </span>
-              <div className="grid grid-cols-4 gap-2">
-                {[1, 2, 3, 4].map((n) => (
-                  <button
-                    key={n}
-                    type="button"
-                    onClick={() => setSize(n)}
-                    aria-pressed={size === n}
-                    className={cn(
-                      "rounded-xl border py-3.5 font-display text-lg font-bold transition-all duration-300",
-                      size === n
-                        ? "border-brand bg-brand text-obsidian"
-                        : "border-white/10 text-slate-300 hover:border-white/25 hover:text-white"
-                    )}
-                  >
-                    {n}
-                    <span className="block text-[10px] font-extrabold uppercase tracking-wider opacity-70">
-                      {n === 1 ? "Solo" : "Members"}
-                    </span>
-                  </button>
-                ))}
+              <div className="flex items-center justify-between rounded-xl border border-brand/40 bg-brand/10 px-5 py-4">
+                <span className="font-display text-lg font-bold text-white">4 Members</span>
+                <span className="micro-label text-brand">Required team size</span>
               </div>
               <p className="mt-2.5 text-xs text-slate-500">
-                Registering solo? No problem — share your secure invite link after registering
-                and your friends can join your team.
+                The workshop is registered per team. All teams pay the same ₹600 fee.
               </p>
               <div className="mt-3 flex items-center justify-between border-t border-white/10 pt-3.5 text-sm">
                 <span className="text-slate-400">
