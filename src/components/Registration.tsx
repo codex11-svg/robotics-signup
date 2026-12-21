@@ -1719,11 +1719,11 @@ export default function Registration() {
 
               {paymentMethod === "cash" && (
                 <div className="mt-5 rounded-xl border border-brand/40 bg-brand/10 p-4">
-                  <p className="micro-label text-brand">Pay by cash at the venue</p>
+                  <p className="micro-label text-brand">Pay by cash — connect with Technical Head</p>
                   <p className="mt-1 text-sm text-slate-300">
-                    No UTR needed. Bring ₹{total} in cash on Day 1. The admin will mark
-                    your payment as verified when you pay at the venue, then approve your
-                    team and share the WhatsApp group link.
+                    No UTR needed. Bring ₹{total} in cash and connect with the Technical
+                    Head of Elite Club for payment and approval. Once verified, your team
+                    is approved and the WhatsApp group link is shared.
                   </p>
                 </div>
               )}
@@ -1767,8 +1767,8 @@ export default function Registration() {
               {paymentMethod === "upi" && !upiUtr.trim()
                 ? "Paste your UPI UTR above to unlock registration."
                 : paymentMethod === "cash"
-                ? "Pay ₹600 in cash at the venue. Your Registration ID is generated instantly; the admin verifies cash payment and approves your team."
-                : "Pay by UPI above and paste the UTR. Your Registration ID is generated instantly; the admin verifies payment and approves your team."}
+                ? `Bring ₹${total} in cash and connect with the Technical Head of Elite Club for payment and team approval.`
+                : `Pay by UPI above and paste the UTR. Your Registration ID is generated instantly; the admin verifies payment and approves your team.`}
             </p>
           </form>
         </Reveal>

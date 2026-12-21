@@ -521,8 +521,18 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
                             </p>
                           )}
                           <p className="mt-2 text-xs text-slate-500">
-                            Verify the UPI payment, then add the WhatsApp updates group
-                            link to approve this team.
+                            {t.paymentMethod === "cash" ? (
+                              <>
+                                Connect with the Technical Head of Elite Club to verify
+                                the cash payment, then add the WhatsApp updates group link
+                                to approve this team.
+                              </>
+                            ) : (
+                              <>
+                                Verify the UPI payment (UTR: {t.paymentUTR ?? "—"}), then
+                                add the WhatsApp updates group link to approve this team.
+                              </>
+                            )}
                           </p>
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <p className="text-sm font-bold text-white">Registration approval</p>
