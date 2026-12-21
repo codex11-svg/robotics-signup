@@ -503,6 +503,8 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
                                 "rounded-full px-2.5 py-1 text-[11px] font-bold",
                                 t.paymentStatus === "verified"
                                   ? "bg-brand/10 text-brand"
+                                  : t.paymentMethod === "cash"
+                                  ? "bg-white/5 text-slate-300"
                                   : t.paymentUTR
                                   ? "bg-white/5 text-slate-300"
                                   : "bg-white/5 text-slate-400"
@@ -510,6 +512,8 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
                             >
                               {t.paymentStatus === "verified"
                                 ? "Payment verified"
+                                : t.paymentMethod === "cash"
+                                ? "Cash — pending Technical Head verification"
                                 : t.paymentUTR
                                 ? "UTR received — pending verification"
                                 : "Awaiting payment"}
@@ -529,8 +533,9 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
                               </>
                             ) : (
                               <>
-                                Verify the UPI payment (UTR: {t.paymentUTR ?? "—"}), then
-                                add the WhatsApp updates group link to approve this team.
+                                Verify the UPI payment (UTR:
+                                {t.paymentUTR ?? "—"}), then add the WhatsApp updates
+                                group link to approve this team.
                               </>
                             )}
                           </p>

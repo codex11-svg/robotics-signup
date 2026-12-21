@@ -574,9 +574,8 @@ export default function Registration() {
     fireConfetti();
     setRegistrationComplete(true);
 
-    /* Auto-generate an invite link so the registrant can add teammates later. */
-    try {
-      const inv = await buildInvite(res.id, teamName.trim(), size);
+    /* Auto-generate an invite link (non-blocking — never blocks the UI). */
+    buildInvite(res.id, teamName.trim(), size).then((inv) => {
       setPass((p) => ({
         ...p!,
         invite: {
@@ -588,9 +587,9 @@ export default function Registration() {
         },
       }));
       notifyPassChanged();
-    } catch {
+    }).catch(() => {
       /* invite generation is non-critical */
-    }
+    });
   };
 
   /* --------------------------- pass actions --------------------------- */
