@@ -497,24 +497,15 @@ export default function Registration() {
 
   const submit = async (ev: React.FormEvent) => {
     ev.preventDefault();
+    if (submitting) return;
     if (!validate()) return;
 
-    /* ---- duplicate registration guard (server + local) ---- */
-    const dup = await checkDuplicate(leader.email, leader.phone, teamName);
-    if (dup.duplicate && dup.registrationId) {
-      setDuplicateId(dup.registrationId);
-      window.setTimeout(() => {
-        document.getElementById("duplicate-banner")?.scrollIntoView({
-          behavior: "smooth",
-          block: "center",
-        });
-      }, 50);
-      return;
-    }
-    for (const m of visibleMembers) {
-      const mdup = await checkDuplicate(m.email, m.phone, "");
-      if (mdup.duplicate && mdup.registrationId) {
-        setDuplicateId(mdup.registrationId);
+    setSubmitting(true);
+    try {
+      /* ---- duplicate registration guard (server + local) ---- */
+      const dup = await checkDuplicate(leader.email, leader.phone, teamName);
+      if (dup.duplicate && dup.registrationId) {
+        setDuplicateId(dup.registrationId);
         window.setTimeout(() => {
           document.getElementById("duplicate-banner")?.scrollIntoView({
             behavior: "smooth",
@@ -523,21 +514,32 @@ export default function Registration() {
         }, 50);
         return;
       }
-    }
+      for (const m of visibleMembers) {
+        const mdup = await checkDuplicate(m.email, m.phone, "");
+        if (mdup.duplicate && mdup.registrationId) {
+          setDuplicateId(mdup.registrationId);
+          window.setTimeout(() => {
+            document.getElementById("duplicate-banner")?.scrollIntoView({
+              behavior: "smooth",
+              block: "center",
+            });
+          }, 50);
+          return;
+        }
+      }
 
-    setSubmitting(true);
-    const cleanLeader = {
-      ...leader,
-      name: leader.name.trim(),
-      email: leader.email.trim(),
-      phone: digits(leader.phone),
-    };
-    const cleanMembers = visibleMembers.map((m) => ({
-      ...m,
-      name: m.name.trim(),
-      email: m.email.trim(),
-      phone: digits(m.phone),
-    }));
+      const cleanLeader = {
+        ...leader,
+        name: leader.name.trim(),
+        email: leader.email.trim(),
+        phone: digits(leader.phone),
+      };
+      const cleanMembers = visibleMembers.map((m) => ({
+        ...m,
+        name: m.name.trim(),
+        email: m.email.trim(),
+        phone: digits(m.phone),
+      }));
     const res = await createTeam({
       teamName: teamName.trim(),
       leader: cleanLeader,
@@ -546,7 +548,6 @@ export default function Registration() {
       paymentMethod,
     });
     if (!res.ok || !res.id) {
-      setSubmitting(false);
       showToast(res.error ?? "Something went wrong. Please try again.");
       return;
     }
@@ -570,7 +571,6 @@ export default function Registration() {
     setPass(newPass);
     setTeamAccess({ approved: false, whatsappGroupLink: null });
     notifyPassChanged();
-    setSubmitting(false);
     fireConfetti();
     setRegistrationComplete(true);
 
@@ -590,7 +590,10 @@ export default function Registration() {
     }).catch(() => {
       /* invite generation is non-critical */
     });
-  };
+  } finally {
+    setSubmitting(false);
+  }
+};
 
   /* --------------------------- pass actions --------------------------- */
 
@@ -757,30 +760,16 @@ export default function Registration() {
   const confirmReceipt = async () => {
     if (!pass || !pendingReceipt) return;
 
-    /* ensure an active invite exists before verifying the receipt.
-     * If the page was reloaded (Supabase mode) the invite is not stored in
-     * the database, so we regenerate it here. */
-    let passWithInvite = pass;
+    /* An active invite is required to verify the receipt. Regenerating here
+     * would mint a new code and invalidate the receipt the friend already
+     * sent, so require the leader to generate a fresh link first. */
     if (!pass.invite) {
-      try {
-        const inv = await buildInvite(pass.id, pass.teamName, pass.size);
-        passWithInvite = {
-          ...pass,
-          invite: {
-            code: inv.code,
-            exp: inv.exp,
-            ph: inv.ph,
-            sz: inv.sz,
-            createdAt: new Date().toISOString(),
-          },
-        };
-        setPass(passWithInvite);
-        notifyPassChanged();
-      } catch {
-        setReceiptError("Could not generate invite link. Please try again.");
-        return;
-      }
+      setReceiptError(
+        "No active invite link. Generate a new invite link, then ask your friend to send a fresh receipt."
+      );
+      return;
     }
+    const passWithInvite = pass;
 
     const res = applyReceiptToPass(passWithInvite, pendingReceipt, registry);
     if (!res.ok) {
