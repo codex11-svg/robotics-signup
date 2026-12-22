@@ -139,20 +139,21 @@ export async function createTeam(
     if (error) {
       return { ok: false, error: error.message ?? "Could not save registration." };
     }
-    if (data.paymentUTR) {
-      await supabase
-        .from("teams")
-        .update({
-          payment_utr: data.paymentUTR,
-          payment_method: data.paymentMethod ?? "upi",
-          payment_status: "pending",
-        })
-        .eq("registration_id", id);
-    } else if (data.paymentMethod) {
-      await supabase
-        .from("teams")
-        .update({ payment_method: data.paymentMethod, payment_status: "pending" })
-        .eq("registration_id", id);
+    if (data.paymentUTR || data.paymentMethod) {
+      const { data: rpcData, error: rpcError } = await supabase.rpc(
+        "set_payment_utr",
+        {
+          p_registration_id: id,
+          p_utr: data.paymentUTR ?? null,
+          p_method: data.paymentMethod ?? "upi",
+        }
+      );
+      if (rpcError) {
+        return { ok: false, error: rpcError.message ?? "Could not save payment method." };
+      }
+      if (rpcData && rpcData.ok === false) {
+        return { ok: false, error: rpcData.error ?? "Could not save payment method." };
+      }
     }
     return { ok: true, id };
   }
