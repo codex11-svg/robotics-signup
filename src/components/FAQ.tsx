@@ -14,7 +14,7 @@ export default function FAQ() {
         <SectionHeading
           eyebrow="FAQ"
           title="Still thinking about it?"
-          sub="The five questions every student asks — answered straight."
+          sub="The seven questions every student asks — answered straight."
         />
 
         <Reveal delay={120}>
