@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Cpu, LogIn, LogOut, Menu, Ticket, X, Zap, ShieldCheck, Barcode } from "lucide-react";
+import { Cpu, LogOut, Menu, Ticket, X, Zap, ShieldCheck, Barcode } from "lucide-react";
 import { useJoinedTeam, useTeamPass } from "../hooks";
 import { useAuth } from "../lib/auth";
 import { cn } from "../utils/cn";
@@ -123,7 +123,7 @@ export default function Navbar() {
           </button>
 
           {/* Organizer / Scanner panel openers (desktop) */}
-          {session ? (
+          {session && (
             isAdmin ? (
               <button
                 onClick={() => (window.location.hash = "#admin")}
@@ -148,16 +148,7 @@ export default function Navbar() {
                 <LogOut className="h-3.5 w-3.5" />
                 Sign Out
               </button>
-            )
-          ) : (
-            <button
-              onClick={() => (window.location.hash = "#admin")}
-              className="flex items-center gap-1.5 rounded-full border border-white/15 px-4 py-2 text-[11px] font-extrabold uppercase tracking-wider text-slate-400 transition hover:bg-white/5 hover:text-white"
-            >
-              <LogIn className="h-3.5 w-3.5" />
-              Admin Login
-            </button>
-          )}
+            ))}
         </div>
       </nav>
 
@@ -209,7 +200,7 @@ export default function Navbar() {
             </a>
           </div>
           {/* Organizer / Scanner login (mobile) */}
-          {session ? (
+          {session && (
             isAdmin ? (
               <button
                 onClick={() => {
@@ -252,22 +243,7 @@ export default function Navbar() {
                 <LogOut className="h-4 w-4" />
                 Sign Out
               </button>
-            )
-          ) : (
-            <button
-              onClick={() => {
-                setOpen(false);
-                window.location.hash = "#admin";
-              }}
-              className={cn(
-                "mt-4 flex items-center justify-center gap-2 rounded-full px-4 py-3.5 text-[13px] font-extrabold uppercase tracking-wider",
-                "bg-white/5 text-slate-400"
-              )}
-            >
-              <LogIn className="h-4 w-4" />
-              Admin / Scanner Login
-            </button>
-          )}
+            ))}
         </div>
       </div>
     </header>

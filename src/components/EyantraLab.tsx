@@ -8,26 +8,26 @@ export default function EyantraLab() {
       <div className="mx-auto max-w-6xl px-5 sm:px-8">
         <SectionHeading
           eyebrow="Certification"
-          title="IITB E-Yantra Lab Initiative Certificate"
-          sub="Earn a certificate from the IITB E-Yantra Lab initiative, in collaboration with Elite Club (SoET), Anjuman Islam Kalsekar Technical Campus."
+          title="IITB e-Yantra Lab Initiative Certificate"
+          sub="Earn a certificate from the IITB e-Yantra Lab Initiative, in collaboration with Elite Club (ECS, AIKTC), Anjuman Islam Kalsekar Technical Campus."
         />
 
         <div className="mt-16 grid gap-8 md:grid-cols-3">
           {[
             {
               icon: Certificate,
-              title: "IITB E-Yantra Lab",
-              desc: "Certificate issued under the IITB E-Yantra Lab initiative for robotics and embedded systems education.",
+              title: "IITB e-Yantra Lab Initiative",
+              desc: "Certificate issued under the IITB e-Yantra Lab Initiative for robotics and embedded systems education.",
             },
             {
               icon: ShieldCheck,
-              title: "Elite Club (SoET)",
-              desc: "Co-signed by Elite Club, School of Engineering & Technology, AIKTC — verifying your participation.",
+              title: "Elite Club (ECS, AIKTC)",
+              desc: "Co-signed by Elite Club (ECS, AIKTC), School of Engineering & Technology — verifying your participation.",
             },
             {
               icon: Award,
               title: "Mystery Box Recognition",
-              desc: "Top-performing teams receive special recognition certificates from the E-Yantra Lab jury.",
+              desc: "Top-performing teams receive special recognition certificates from the IITB e-Yantra Lab Initiative jury.",
             },
           ].map((c, i) => (
             <Reveal key={c.title} delay={i * 100}>
@@ -45,11 +45,11 @@ export default function EyantraLab() {
         <Reveal delay={200}>
           <div className="mt-12 rounded-2xl border border-brand/40 bg-brand/10 p-8 text-center">
             <h3 className="font-display text-xl font-bold text-white mb-3">
-              Certified by IITB E-Yantra Lab • Elite Club (SoET)
+              Certified by IITB e-Yantra Lab Initiative • Elite Club (ECS, AIKTC)
             </h3>
             <p className="text-sm text-slate-400 max-w-md mx-auto mb-6">
               Every participant who completes Engineer Mode 2.0 receives a verifiable
-              certificate under the IITB E-Yantra Lab initiative, co-signed by Elite Club
+              certificate under the IITB e-Yantra Lab Initiative, co-signed by Elite Club
               at the Electronics & Computer Science Engineering Department, AIKTC.
             </p>
             <a

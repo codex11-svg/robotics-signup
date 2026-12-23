@@ -22,6 +22,7 @@ import AdminPanel from "./components/AdminPanel";
 import AdminLogin from "./components/AdminLogin";
 import ScannerPanel from "./components/ScannerPanel";
 import { AuthProvider, useAuth } from "./lib/auth";
+import { TeamPassProvider } from "./context/TeamPassProvider";
 import { isSupabaseConfigured } from "./lib/supabase";
 import {
   parseInviteHash,
@@ -65,7 +66,9 @@ function Ticker() {
 export default function App() {
   return (
     <AuthProvider>
-      <Site />
+      <TeamPassProvider>
+        <Site />
+      </TeamPassProvider>
     </AuthProvider>
   );
 }
@@ -76,6 +79,11 @@ function Site() {
   const [receipt, setReceipt] = useState<ReceiptPayload | null>(null);
   const [admin, setAdmin] = useState(false);
   const [scanner, setScanner] = useState(false);
+  const [localAdmin, setLocalAdmin] = useState(false);
+  const [localScanner, setLocalScanner] = useState(false);
+
+  const adminAccess = isSupabaseConfigured ? isAdmin : localAdmin;
+  const scannerAccess = isSupabaseConfigured ? isScanner : localScanner;
 
   /* secure invite / receipt links + admin/scanner open as overlays */
   useEffect(() => {
@@ -125,43 +133,47 @@ function Site() {
       {joinInvite && <JoinTeam invite={joinInvite} onClose={closeOverlays} />}
       {receipt && <AcceptReceipt receipt={receipt} onClose={closeOverlays} />}
       {admin &&
-        (isSupabaseConfigured && !isAdmin ? (
-          isScanner ? (
-            /* logged in as scanner but opened admin panel — route to scanner */
-            <ScannerPanel onClose={closeOverlays} />
-          ) : (
-            <AdminLogin
-              onClose={closeOverlays}
-              onSuccess={() => setAdmin(true)}
-            />
-          )
-        ) : authLoading ? (
+        (authLoading ? (
           <div className="fixed inset-0 z-[70] flex items-center justify-center bg-obsidian/85 backdrop-blur-sm">
             <p className="text-sm text-slate-400">Verifying admin session…</p>
           </div>
-        ) : (
+        ) : adminAccess ? (
           <AdminPanel onClose={closeOverlays} />
+        ) : isSupabaseConfigured && isScanner ? (
+          /* logged in as scanner but opened admin panel — route to scanner */
+          <ScannerPanel onClose={closeOverlays} />
+        ) : (
+          <AdminLogin
+            onClose={closeOverlays}
+            localMode={!isSupabaseConfigured}
+            onSuccess={() => {
+              if (!isSupabaseConfigured) setLocalAdmin(true);
+              else setAdmin(true);
+            }}
+          />
         ))}
       {scanner &&
-        (isSupabaseConfigured && !isScanner ? (
-          isAdmin ? (
-            /* logged in as admin but opened scanner panel — route to admin */
-            <AdminPanel onClose={closeOverlays} />
-          ) : (
-            <AdminLogin
-              onClose={() => {
-                setScanner(false);
-                closeOverlays();
-              }}
-              onSuccess={() => setScanner(true)}
-            />
-          )
-        ) : authLoading ? (
+        (authLoading ? (
           <div className="fixed inset-0 z-[70] flex items-center justify-center bg-obsidian/85 backdrop-blur-sm">
             <p className="text-sm text-slate-400">Verifying scanner session…</p>
           </div>
-        ) : (
+        ) : scannerAccess ? (
           <ScannerPanel onClose={closeOverlays} />
+        ) : isSupabaseConfigured && isAdmin ? (
+          /* logged in as admin but opened scanner panel — route to admin */
+          <AdminPanel onClose={closeOverlays} />
+        ) : (
+          <AdminLogin
+            onClose={() => {
+              setScanner(false);
+              closeOverlays();
+            }}
+            localMode={!isSupabaseConfigured}
+            onSuccess={() => {
+              if (!isSupabaseConfigured) setLocalScanner(true);
+              else setScanner(true);
+            }}
+          />
         ))}
     </div>
   );

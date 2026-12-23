@@ -19,23 +19,25 @@ export const RECENT_TEAMS: { team: string; action: string; mins: number }[] = [
   { team: "Gear Heads", action: "just registered", mins: 22 },
 ];
 
-/** Kickoff is always 18 days out so the countdown never goes stale. */
-const now = new Date();
-export const KICKOFF = new Date(
-  now.getFullYear(),
-  now.getMonth(),
-  now.getDate() + 18,
-  9,
-  0,
-  0,
-  0
-);
+/* Kickoff is anchored to Asia/Kolkata (IST, UTC+05:30) — Sun, 10 Jan 2027,
+ * 9:00 AM IST. Dates never drift based on the viewer's timezone. */
+const IST_OFFSET_MINUTES = 5 * 60 + 30;
 
-export const DAY_DATES: Date[] = [0, 1, 2].map((i) => {
-  const d = new Date(KICKOFF);
-  d.setDate(d.getDate() + i);
-  return d;
-});
+function istDate(
+  year: number,
+  month: number,
+  day: number,
+  hour = 0,
+  minute = 0
+): Date {
+  return new Date(
+    Date.UTC(year, month, day, hour - 5, minute - IST_OFFSET_MINUTES)
+  );
+}
+
+export const KICKOFF = istDate(2027, 0, 10, 9, 0);
+export const WORKSHOP_DATES = [0, 1, 2].map((i) => istDate(2027, 0, 10 + i));
+export const DAY_DATES = WORKSHOP_DATES;
 
 export const fmtDate = (d: Date) =>
   d.toLocaleDateString("en-IN", {
@@ -43,10 +45,15 @@ export const fmtDate = (d: Date) =>
     day: "numeric",
     month: "short",
     year: "numeric",
+    timeZone: "Asia/Kolkata",
   });
 
 export const fmtShort = (d: Date) =>
-  d.toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+  d.toLocaleDateString("en-IN", {
+    day: "numeric",
+    month: "short",
+    timeZone: "Asia/Kolkata",
+  });
 
 /* ------------------------------------------------------------------ */
 /*  Schedule                                                           */
@@ -55,6 +62,7 @@ export const fmtShort = (d: Date) =>
 export interface SessionItem {
   title: string;
   desc: string;
+  time: string;
 }
 
 export interface Session {
@@ -78,18 +86,22 @@ export const SCHEDULE: DayPlan[] = [
         name: "Session 1: Basic Electronics",
         time: "9:00 AM – 12:30 PM",
         items: [
-          { title: "Inauguration", desc: "Kickoff briefing, team intros & safety walkthrough" },
-          { title: "Soldering and Multimeter", desc: "Start from basics with hands-on lab equipment — practice soldering and measure circuits with a multimeter." },
-          { title: "Hardware Prompting", desc: "Use AI to create hardware and interface components using AI." },
+          { title: "Inauguration", desc: "Kickoff briefing, team intros & safety walkthrough.", time: "9:00 – 9:20 AM" },
+          { title: "Soldering and Multimeter", desc: "Start from basics with hands-on lab equipment — practice soldering and measure circuits with a multimeter.", time: "9:20 – 10:30 AM" },
+          { title: "Break", desc: "Refreshments and mentor floor hours.", time: "10:30 – 10:45 AM" },
+          { title: "Hardware Prompting", desc: "Use AI to create hardware and interface components with AI.", time: "10:45 AM – 12:00 PM" },
+          { title: "Mini Build Check", desc: "Teams troubleshoot their first circuit with a mentor.", time: "12:00 – 12:30 PM" },
         ],
       },
       {
         name: "Session 2: Systems & Sensors",
         time: "1:30 PM – 5:00 PM",
         items: [
-          { title: "Protocols", desc: "Serial communication basics — how boards talk" },
-          { title: "Sensor Fusion", desc: "Combining sensor inputs for smarter decisions" },
-          { title: "Datasheets", desc: "Component pinout reading, decoded" },
+          { title: "Protocols", desc: "Serial communication basics — how boards talk.", time: "1:30 – 2:15 PM" },
+          { title: "Sensor Fusion", desc: "Combining sensor inputs for smarter decisions.", time: "2:15 – 3:15 PM" },
+          { title: "Break", desc: "Refreshments and mentor floor hours.", time: "3:15 – 3:30 PM" },
+          { title: "Datasheets & Bench Exercise", desc: "Component pinout reading, decoded, then a guided bench exercise.", time: "3:30 – 4:30 PM" },
+          { title: "Day 1 Recap & Cleanup", desc: "Share results, log learnings and reset the lab for Day 2.", time: "4:30 – 5:00 PM" },
         ],
       },
     ],
@@ -102,18 +114,21 @@ export const SCHEDULE: DayPlan[] = [
         name: "Session 1: 3D Modelling",
         time: "9:00 AM – 12:30 PM",
         items: [
-          { title: "Onshape CAD", desc: "Learn Onshape — the fastest growing 3D CAD software" },
-          { title: "Sketch & Extrude", desc: "Design your RC car chassis from a blank canvas" },
-          { title: "Assemble", desc: "Mate parts, add constraints, export for build" },
+          { title: "Onshape CAD", desc: "Learn Onshape — the fastest growing 3D CAD software.", time: "9:00 – 10:15 AM" },
+          { title: "Sketch & Extrude", desc: "Design your RC car chassis from a blank canvas.", time: "10:15 – 11:15 AM" },
+          { title: "Break", desc: "Refreshments and mentor floor hours.", time: "11:15 – 11:30 AM" },
+          { title: "Assemble", desc: "Mate parts, add constraints, export for build.", time: "11:30 AM – 12:30 PM" },
         ],
       },
       {
         name: "Session 2: Inverse Kinematics",
         time: "1:30 PM – 5:00 PM",
         items: [
-          { title: "Joint Angles", desc: "Calculate joint angles for robotic motion control" },
-          { title: "Servo Mapping", desc: "Translate math into real servo movement" },
-          { title: "Calibration", desc: "Tune your mechanism until it moves true" },
+          { title: "Joint Angles", desc: "Calculate joint angles for robotic motion control.", time: "1:30 – 2:30 PM" },
+          { title: "Servo Mapping", desc: "Translate math into real servo movement.", time: "2:30 – 3:30 PM" },
+          { title: "Break", desc: "Refreshments and mentor floor hours.", time: "3:30 – 3:45 PM" },
+          { title: "Calibration", desc: "Tune your mechanism until it moves true.", time: "3:45 – 4:40 PM" },
+          { title: "Day 2 Recap & Cleanup", desc: "Review models, log learnings and reset the lab for Day 3.", time: "4:40 – 5:00 PM" },
         ],
       },
     ],
@@ -126,18 +141,21 @@ export const SCHEDULE: DayPlan[] = [
         name: "Session 1: RC Car Build",
         time: "9:00 AM – 12:30 PM",
         items: [
-          { title: "Assembly", desc: "Assemble your custom RC car from your own CAD design" },
-          { title: "Wiring", desc: "Motor, battery & controller — wired by your team" },
-          { title: "Test Drive", desc: "First drive of the machine you engineered" },
+          { title: "Assembly", desc: "Assemble your custom RC car from your own CAD design.", time: "9:00 – 10:30 AM" },
+          { title: "Wiring", desc: "Motor, battery & controller — wired by your team.", time: "10:30 – 11:30 AM" },
+          { title: "Break", desc: "Refreshments and mentor floor hours.", time: "11:30 – 11:45 AM" },
+          { title: "Test Drive", desc: "First drive of the machine you engineered.", time: "11:45 AM – 12:30 PM" },
         ],
       },
       {
         name: "Session 2: Mystery Box & Valedictory",
         time: "1:30 PM – 5:00 PM",
         items: [
-          { title: "Mystery Box", desc: "Skill-based competition built around what you learned" },
-          { title: "Trophies", desc: "Podium finishes for the top engineering teams" },
-          { title: "Certificates", desc: "Engineer Mode 2.0 certificate for every participant" },
+          { title: "Mystery Box", desc: "Skill-based competition built around what you learned.", time: "1:30 – 3:00 PM" },
+          { title: "Break", desc: "Refreshments and judge consultations.", time: "3:00 – 3:15 PM" },
+          { title: "Trophies", desc: "Podium finishes for the top engineering teams.", time: "3:15 – 4:00 PM" },
+          { title: "Certificates", desc: "IITB e-Yantra Lab Initiative certificate for every participant.", time: "4:00 – 4:40 PM" },
+          { title: "Valedictory & Cleanup", desc: "Closing remarks, group photo and lab reset.", time: "4:40 – 5:00 PM" },
         ],
       },
     ],
@@ -192,7 +210,7 @@ export const FAQS: { q: string; a: string }[] = [
   },
   {
     q: "Are certificates officially recognized?",
-    a: "Yes. Every participant receives an Engineer Mode 2.0 workshop certificate officially recognized by eYantra, along with the eYantra logo.",
+    a: "Yes. Every participant receives an Engineer Mode 2.0 workshop certificate under the IITB e-Yantra Lab Initiative, co-signed by Elite Club (ECS, AIKTC) at Anjuman Islam Kalsekar Technical Campus.",
   },
   {
     q: "Is food / refreshments covered?",
@@ -205,21 +223,29 @@ export const FAQS: { q: string; a: string }[] = [
 /* ------------------------------------------------------------------ */
 
 const pad = (n: number) => String(n).padStart(2, "0");
-const icsDate = (d: Date) =>
-  `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}T${pad(d.getHours())}${pad(d.getMinutes())}00`;
+const IST_MS = 5.5 * 60 * 60 * 1000;
+
+/** Format a Date as its Asia/Kolkata wall-clock time (for TZID=Asia/Kolkata). */
+const istWallDate = (d: Date) => {
+  const ist = new Date(d.getTime() + IST_MS);
+  return `${ist.getUTCFullYear()}${pad(ist.getUTCMonth() + 1)}${pad(ist.getUTCDate())}T${pad(
+    ist.getUTCHours()
+  )}${pad(ist.getUTCMinutes())}00`;
+};
+
+const icsStamp = () =>
+  `${new Date().toISOString().replace(/[-:]/g, "").split(".")[0]}Z`;
 
 export function buildICS(): string {
-  const events = DAY_DATES.map((d, i) => {
-    const start = new Date(d);
-    start.setHours(9, 0, 0, 0);
-    const end = new Date(d);
-    end.setHours(17, 0, 0, 0);
+  const events = WORKSHOP_DATES.map((_, i) => {
+    const start = istDate(2027, 0, 10 + i, 9, 0);
+    const end = istDate(2027, 0, 10 + i, 17, 0);
     return [
       "BEGIN:VEVENT",
       `UID:soet-aiktc-workshop-day${i + 1}@aiktc.ac.in`,
-      `DTSTAMP:${icsDate(new Date())}`,
-      `DTSTART:${icsDate(start)}`,
-      `DTEND:${icsDate(end)}`,
+      `DTSTAMP:${icsStamp()}`,
+      `DTSTART;TZID=Asia/Kolkata:${istWallDate(start)}`,
+      `DTEND;TZID=Asia/Kolkata:${istWallDate(end)}`,
       `SUMMARY:Robotics & Electronics Workshop — Day ${i + 1}: ${SCHEDULE[i].title}`,
       `DESCRIPTION:${SCHEDULE[i].tagline}. Bring your laptop, charger and Registration ID.`,
       "LOCATION:Anjuman Islam Kalsekar Technical Campus",

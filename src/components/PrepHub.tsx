@@ -1,8 +1,10 @@
+import { useState } from "react";
 import {
   BadgeCheck,
   Check,
   ClipboardCheck,
   ExternalLink,
+  MessageCircle,
   PartyPopper,
   RefreshCw,
   Share2,
@@ -34,12 +36,17 @@ const WHY_BACK = [
 
 export default function PrepHub() {
   const [done, setDone] = useLocalStorage<string[]>("eyw-checklist", []);
+  const [saveNote, setSaveNote] = useState<string | null>("Progress saves automatically");
   const total = CHECKLIST.length;
   const pct = Math.round((done.length / total) * 100);
   const complete = done.length === total;
 
-  const toggle = (id: string) =>
+  const toggle = (id: string) => {
+    const checked = done.includes(id);
     setDone((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+    setSaveNote(checked ? "Removed — saved automatically" : "Saved automatically");
+    window.setTimeout(() => setSaveNote("Progress saves automatically"), 2200);
+  };
 
   return (
     <section id="prep" className="relative scroll-mt-24 py-20 sm:py-28">
@@ -59,14 +66,14 @@ export default function PrepHub() {
                   {done.length}
                   <span className="text-xl text-slate-600">/{total}</span>
                 </p>
-                <p
-                  className={cn(
-                    "micro-label",
-                    complete ? "text-brand" : "text-accent"
-                  )}
-                >
-                  {pct}% Ready for Day 1
-                </p>
+                <div className="text-right">
+                  <p className={cn("micro-label", complete ? "text-brand" : "text-accent")}>
+                    {pct}% Ready for Day 1
+                  </p>
+                  <p aria-live="polite" className="mt-1 text-[11px] font-semibold text-slate-500">
+                    {saveNote}
+                  </p>
+                </div>
               </div>
               <div className="mt-4 h-px w-full bg-white/12">
                 <div
@@ -160,6 +167,30 @@ export default function PrepHub() {
                   className="mt-5 inline-flex items-center gap-2 rounded-full bg-brand px-5 py-3 text-[13px] font-extrabold uppercase tracking-wider text-obsidian transition hover:bg-brand-soft"
                 >
                   Register a Team of 4
+                </a>
+              </div>
+            </Reveal>
+
+            <Reveal delay={160}>
+              <div className="border-t border-white/12 pt-7">
+                <h3 className="flex items-center gap-2 font-display text-lg font-bold text-white">
+                  <MessageCircle className="h-4.5 w-4.5 text-[#25D366]" />
+                  Workshop Updates
+                </h3>
+                <p className="mt-2 text-sm leading-relaxed text-slate-400">
+                  Join the WhatsApp group for schedule changes, kit alerts and
+                  teammate coordination.
+                </p>
+                <a
+                  href={`https://wa.me/?text=${encodeURIComponent(
+                    "Hello! I'd like to join the Engineer Mode 2.0 workshop updates."
+                  )}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-4 inline-flex items-center gap-2 rounded-full border border-white/15 px-4 py-2.5 text-[13px] font-bold text-white transition hover:border-[#25D366]/60 hover:text-[#25D366]"
+                >
+                  Open WhatsApp Updates
+                  <ExternalLink className="h-3.5 w-3.5" />
                 </a>
               </div>
             </Reveal>

@@ -41,13 +41,22 @@ import {
   type Person,
   type TeamPass,
 } from "../lib/db";
-import { isSupabaseConfigured } from "../lib/supabase";
 import {
   downloadText,
   notifyPassChanged,
   useJoinedTeam,
   useLocalStorage,
 } from "../hooks";
+import {
+  recordFromTeamPass,
+  useTeamPassRecord,
+  type TeamPassRecordExt,
+} from "../context/TeamPassProvider";
+import {
+  APPROVAL_FALLBACK_MESSAGE,
+  NOT_FOUND_MESSAGE,
+  ORGANIZER_EMAIL,
+} from "../../types/teamPass";
 import { cn } from "../utils/cn";
 import Reveal from "./Reveal";
 import SectionHeading from "./SectionHeading";
@@ -68,18 +77,12 @@ const upiLink = `upi://pay?pa=${encodeURIComponent(UPI_ID)}&pn=${encodeURICompon
 function WhatsAppUpdates({
   approved,
   link,
-  error,
-  refreshing,
-  onRefresh,
 }: {
   approved: boolean;
   link: string | null;
-  error: string | null;
-  refreshing: boolean;
-  onRefresh: () => void;
 }) {
   return (
-    <div className="rounded-[1.75rem] border border-white/12 p-6 sm:p-8" aria-live="polite">
+    <div className="rounded-[1.75rem] border border-white/12 p-6 sm:p-8">
       <h3 className="flex items-center gap-2 font-display text-lg font-bold text-white">
         <MessageCircle className="h-5 w-5 text-[#25D366]" />
         WhatsApp Workshop Updates
@@ -92,7 +95,7 @@ function WhatsAppUpdates({
           <a
             href={link}
             target="_blank"
-            rel="noreferrer"
+            rel="noopener noreferrer"
             className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#25D366] px-4 py-3.5 text-sm font-extrabold text-[#062b16] transition hover:brightness-110"
           >
             <MessageCircle className="h-4.5 w-4.5" />
@@ -101,19 +104,115 @@ function WhatsAppUpdates({
         </>
       ) : (
         <p className="mt-2 text-sm leading-relaxed text-slate-400">
-          {error ??
-            "The team is awaiting admin approval. The group invite link will appear here once your team is approved."}
+          The team is awaiting admin approval. The group invite link will appear here
+          once your team is approved.
         </p>
       )}
-      <button
-        type="button"
-        onClick={onRefresh}
-        disabled={refreshing}
-        className="mt-4 inline-flex items-center gap-2 text-xs font-bold text-slate-400 transition hover:text-accent disabled:opacity-60"
-      >
-        <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} />
-        {refreshing ? "Checking…" : "Refresh approval status"}
-      </button>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/*  Approval status banner (kept visually separate from WhatsApp)       */
+/* ------------------------------------------------------------------ */
+
+function formatCheckedAt(iso: string | null) {
+  if (!iso) return "never";
+  return new Date(iso).toLocaleString("en-IN", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "Asia/Kolkata",
+  });
+}
+
+function TeamPassStatusBanner({
+  record,
+  isChecking,
+  error,
+  notFound,
+  onRefresh,
+  onSwitch,
+}: {
+  record: TeamPassRecordExt;
+  isChecking: boolean;
+  error: string | null;
+  notFound: boolean;
+  onRefresh: () => void;
+  onSwitch: () => void;
+}) {
+  const degraded = notFound || record.isCachedFallback || Boolean(error);
+  if (!degraded) return null;
+
+  const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(
+    `Hi! I need help with my Engineer Mode 2.0 team pass. Registration ID: ${record.registrationId}. Team: ${record.teamName}.`
+  )}`;
+
+  return (
+    <div
+      role="alert"
+      className="rounded-2xl border border-brand/40 bg-brand/10 p-5 sm:p-6"
+    >
+      <div className="flex items-start gap-3">
+        <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-brand" />
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="font-display text-base font-bold text-white">
+              {notFound ? "Registration not found" : APPROVAL_FALLBACK_MESSAGE}
+            </p>
+            <span className="rounded-full border border-brand/40 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-brand">
+              Saved on this device
+            </span>
+          </div>
+          <p className="mt-1.5 text-sm leading-relaxed text-slate-300">
+            {notFound
+              ? NOT_FOUND_MESSAGE
+              : error ??
+                "We couldn't refresh the live approval status. Your last saved status is still shown below."}
+          </p>
+          <p className="mt-1 text-xs text-slate-400">
+            Last checked: {formatCheckedAt(record.lastCheckedAt)} • Team{" "}
+            {record.registrationId}
+          </p>
+
+          <div className="mt-4 flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={onRefresh}
+              disabled={isChecking}
+              className="inline-flex items-center gap-2 rounded-full border border-white/15 px-4 py-2.5 text-xs font-extrabold text-white transition hover:border-accent/50 hover:text-accent disabled:cursor-wait disabled:opacity-60"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${isChecking ? "animate-spin" : ""}`} />
+              {isChecking ? "Checking…" : "Retry status check"}
+            </button>
+            <a
+              href={whatsappUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 rounded-full bg-[#25D366] px-4 py-2.5 text-xs font-extrabold text-[#062b16] transition hover:brightness-110"
+            >
+              <MessageCircle className="h-3.5 w-3.5" />
+              WhatsApp organizer
+            </a>
+            <a
+              href={`mailto:${ORGANIZER_EMAIL}?subject=${encodeURIComponent(
+                `Team pass status — ${record.registrationId}`
+              )}`}
+              className="inline-flex items-center gap-2 rounded-full border border-white/15 px-4 py-2.5 text-xs font-bold text-white transition hover:border-accent/50 hover:text-accent"
+            >
+              Email organizer
+            </a>
+            {notFound && (
+              <button
+                type="button"
+                onClick={onSwitch}
+                className="inline-flex items-center gap-2 rounded-full bg-brand px-4 py-2.5 text-xs font-extrabold text-obsidian transition hover:bg-brand-soft"
+              >
+                Switch / Register New Team
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
@@ -266,6 +365,15 @@ export default function Registration() {
   const [pass, setPass] = useLocalStorage<TeamPass | null>("eyw-team-pass", null);
   const [registry, setRegistry] = useLocalStorage<RegistryEntry[]>("eyw-registrations", []);
   const joined = useJoinedTeam();
+  const {
+    record: teamRecord,
+    isChecking,
+    error: statusError,
+    notFound,
+    refresh: refreshStatus,
+    switchTeam,
+    setRecord,
+  } = useTeamPassRecord();
 
   const [teamName, setTeamName] = useState("");
   const [memberCount, setMemberCount] = useState(0);
@@ -281,9 +389,6 @@ export default function Registration() {
   const [submitting, setSubmitting] = useState(false);
   const [copied, setCopied] = useState(false);
   const [registrationComplete, setRegistrationComplete] = useState(false);
-  const [teamAccess, setTeamAccess] = useState<Pick<TeamPass, "approved" | "whatsappGroupLink"> | null>(null);
-  const [refreshingAccess, setRefreshingAccess] = useState(false);
-  const [teamAccessError, setTeamAccessError] = useState<string | null>(null);
   const [duplicateId, setDuplicateId] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [upiUtr, setUpiUtr] = useState("");
@@ -305,47 +410,21 @@ export default function Registration() {
   const total = MAX_TEAM_SIZE * PRICE_PER_HEAD;
   const visibleMembers = useMemo(() => members.slice(0, size - 1), [members, size]);
 
-  const showToast = (msg: string) => {
+const showToast = (msg: string) => {
     setToast(msg);
     window.setTimeout(() => setToast(null), 2600);
   };
 
-  /* Refresh approval and group access for registered teams. */
+  /* Keep the unified TeamPassProvider record in sync with the operational
+   * pass object (invite, payment, leader details live on `pass`). */
   useEffect(() => {
-    const registrationId = joined?.tid ?? pass?.id;
-    if (!registrationId || !isSupabaseConfigured) return;
-    let active = true;
-    const refresh = async () => {
-      try {
-        const fresh = await fetchTeam(registrationId);
-        if (!active) return;
-        if (!fresh) {
-          setTeamAccessError("Could not load approval status. Try refreshing again.");
-          return;
-        }
-        setTeamAccessError(null);
-        setTeamAccess({
-          approved: fresh.approved,
-          whatsappGroupLink: fresh.whatsappGroupLink,
-        });
-        if (pass?.id === registrationId)
-          setPass({ ...fresh, invite: fresh.invite ?? pass.invite });
-      } catch (error) {
-        if (active) {
-          setTeamAccessError(
-            error instanceof Error ? error.message : "Could not load approval status."
-          );
-        }
-      }
-    };
-    void refresh();
-    const interval = window.setInterval(refresh, 30_000);
-    return () => {
-      active = false;
-      window.clearInterval(interval);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pass?.id, joined?.tid]);
+    if (!pass) return;
+    setRecord(recordFromTeamPass(pass, teamRecord));
+  }, [pass, setRecord, teamRecord]);
+
+  const viewRecord = teamRecord ?? (pass ? recordFromTeamPass(pass) : null);
+  const leaderId = viewRecord?.leaderId ?? (pass ? `${pass.id}-leader` : undefined);
+  const isApproved = viewRecord?.approvalStatus === "approved";
 
   /* find a pass by Registration ID (works on any device) */
   const findPass = async () => {
@@ -569,7 +648,6 @@ export default function Registration() {
       attendedAt: null,
     };
     setPass(newPass);
-    setTeamAccess({ approved: false, whatsappGroupLink: null });
     notifyPassChanged();
     fireConfetti();
     setRegistrationComplete(true);
@@ -596,37 +674,6 @@ export default function Registration() {
 };
 
   /* --------------------------- pass actions --------------------------- */
-
-  const refreshTeamAccess = async () => {
-    const registrationId = joined?.tid ?? pass?.id;
-    if (!registrationId) return;
-    setRefreshingAccess(true);
-    try {
-      const fresh = await fetchTeam(registrationId);
-      if (!fresh) {
-        setTeamAccessError("Could not refresh approval status. Please try again.");
-        return;
-      }
-      setTeamAccessError(null);
-      setTeamAccess({
-        approved: fresh.approved,
-        whatsappGroupLink: fresh.whatsappGroupLink,
-      });
-      if (pass?.id === registrationId) {
-        setPass({
-          ...fresh,
-          invite: fresh.invite ?? pass.invite,
-        });
-        notifyPassChanged();
-      }
-    } catch (error) {
-      setTeamAccessError(
-        error instanceof Error ? error.message : "Could not refresh approval status."
-      );
-    } finally {
-      setRefreshingAccess(false);
-    }
-  };
 
   const copyId = async () => {
     if (!pass) return;
@@ -796,9 +843,19 @@ export default function Registration() {
 
   /* ============================ JOINED VIEW ============================ */
   if (joined) {
+    const joinedRecord =
+      teamRecord && teamRecord.registrationId === joined.tid ? teamRecord : null;
+    const joinedTeamName = joinedRecord?.teamName ?? joined.teamName;
+    const joinedPassId = joinedRecord?.registrationId ?? joined.tid;
+    const joinedMember =
+      joinedRecord?.members.find((m) => m.name === joined.member.name) ??
+      joinedRecord?.members.find((m) => m.id === joinedRecord.leaderId) ??
+      { id: `${joined.tid}-member`, name: joined.member.name };
+    const joinedApproved = joinedRecord?.approvalStatus === "approved";
+    const joinedWhatsappLink = joinedRecord?.whatsappGroupLink ?? null;
     const sendReceipt = () => {
       const msg = [
-        `Hi! I just claimed a seat on team "${joined.teamName}" for Engineer Mode 2.0 by Elite Club • Electronics & Computer Science Engineering • Anjuman Islam Kalsekar Technical Campus.`,
+        `Hi! I just claimed a seat on team "${joinedTeamName}" for Engineer Mode 2.0 by Elite Club (ECS, AIKTC), Anjuman Islam Kalsekar Technical Campus.`,
         ``,
         `Please confirm my seat by opening this join receipt on your device:`,
         joined.receiptLink,
@@ -823,19 +880,13 @@ export default function Registration() {
         <div className="mx-auto max-w-6xl px-5 sm:px-8">
           <SectionHeading
             eyebrow="You're On A Team"
-            title={`Team ${joined.teamName}`}
+            title={`Team ${joinedTeamName}`}
             sub="Your seat request is saved on this device. Your team leader confirms it from their device — then you're fully in."
           />
 
           <Reveal delay={120}>
             <div className="mx-auto mt-14 max-w-2xl animate-pop">
-              <WhatsAppUpdates
-                approved={teamAccess?.approved ?? false}
-                link={teamAccess?.whatsappGroupLink ?? null}
-                error={teamAccessError ?? null}
-                refreshing={refreshingAccess}
-                onRefresh={refreshTeamAccess}
-              />
+              <WhatsAppUpdates approved={joinedApproved} link={joinedWhatsappLink} />
               <div className="overflow-hidden rounded-[1.75rem] border border-white/12">
                 <div className="flex items-center justify-between gap-3 border-b border-dashed border-white/15 px-6 py-5 sm:px-8">
                   <div className="flex items-center gap-3">
@@ -845,12 +896,12 @@ export default function Registration() {
                         TEAM MEMBER PASS
                       </p>
                       <p className="micro-label mt-0.5 text-slate-500">
-                        Elite Club • Electronics & Computer Science Engineering
+                        Elite Club (ECS, AIKTC)
                       </p>
                     </div>
                   </div>
                   <span className="hidden rounded-full border border-brand/40 px-3 py-1.5 text-[11px] font-extrabold uppercase tracking-wider text-brand sm:block">
-                    Pending Confirmation
+                    {joinedApproved ? "Approved" : "Pending Confirmation"}
                   </span>
                 </div>
 
@@ -858,18 +909,18 @@ export default function Registration() {
                   <div>
                     <p className="micro-label text-slate-500">Team Name</p>
                     <p className="mt-1.5 font-display text-2xl font-bold text-white sm:text-3xl">
-                      {joined.teamName}
+                      {joinedTeamName}
                     </p>
 
                     <p className="micro-label mt-6 text-slate-500">Registration ID</p>
                     <code className="mt-2 inline-block rounded-lg border border-white/12 bg-white/[0.03] px-4 py-2.5 font-mono text-lg font-bold tracking-wider text-accent">
-                      {joined.tid}
+                      {joinedPassId}
                     </code>
 
                     <div className="mt-7 space-y-2.5">
                       <p className="flex items-center gap-2 text-sm text-slate-300">
                         <User className="h-4 w-4 text-accent" />
-                        <span className="font-semibold text-white">{joined.member.name}</span>
+                        <span className="font-semibold text-white">{joinedMember.name}</span>
                         <span className="rounded bg-accent/10 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-accent">
                           Member
                         </span>
@@ -887,7 +938,7 @@ export default function Registration() {
 
                   <div className="flex flex-col items-center gap-2">
                     <div className="h-32 w-32 rounded-xl bg-white p-2.5 sm:h-36 sm:w-36">
-                      <PseudoQR seed={joined.tid} />
+                      <PseudoQR seed={joinedPassId} />
                     </div>
                     <p className="micro-label text-slate-500">Show at check-in</p>
                   </div>
@@ -934,20 +985,25 @@ export default function Registration() {
       <section id="register" className="relative scroll-mt-24 py-20 sm:py-28">
         <div className="mx-auto max-w-6xl px-5 sm:px-8">
           <SectionHeading
-            eyebrow={pass.approved ? "Team Approved" : "Registration Received"}
-            title={pass.approved ? "Your team spot is approved" : "Your registration is awaiting approval"}
+            eyebrow={isApproved ? "Team Approved" : "Registration Received"}
+            title={isApproved ? "Your team spot is approved" : "Your registration is awaiting approval"}
             sub="Your team pass is saved on this device. The WhatsApp updates group link will appear here after admin approval."
           />
 
           <Reveal delay={120}>
             <div className="mx-auto mt-14 max-w-2xl animate-pop space-y-6">
-              <WhatsAppUpdates
-                approved={pass.approved === true}
-                link={pass.whatsappGroupLink ?? null}
-                error={teamAccessError ?? null}
-                refreshing={refreshingAccess}
-                onRefresh={refreshTeamAccess}
-              />
+              {viewRecord && (
+                <TeamPassStatusBanner
+                  record={viewRecord}
+                  isChecking={isChecking}
+                  error={statusError}
+                  notFound={notFound}
+                  onRefresh={() => void refreshStatus()}
+                  onSwitch={switchTeam}
+                />
+              )}
+
+              <WhatsAppUpdates approved={isApproved} link={pass.whatsappGroupLink ?? null} />
 
               {/* ------------------------- pass card ------------------------- */}
               <div id="team-pass" className="overflow-hidden rounded-[1.75rem] border border-white/12">
@@ -959,12 +1015,12 @@ export default function Registration() {
                         TEAM EVENT PASS
                       </p>
                       <p className="micro-label mt-0.5 text-slate-500">
-                        Elite Club • Electronics & Computer Science Engineering
+                        Elite Club (ECS, AIKTC)
                       </p>
                     </div>
                   </div>
                   <span className="hidden rounded-full border border-brand/40 px-3 py-1.5 text-[11px] font-extrabold uppercase tracking-wider text-brand sm:block">
-                    {pass.approved ? "Approved" : "Pending Approval"}
+                    {isApproved ? "Approved" : "Pending Approval"}
                   </span>
                 </div>
 
@@ -972,13 +1028,13 @@ export default function Registration() {
                   <div>
                     <p className="micro-label text-slate-500">Team Name</p>
                     <p className="mt-1.5 font-display text-2xl font-bold text-white sm:text-3xl">
-                      {pass.teamName}
+                      {viewRecord?.teamName ?? pass.teamName}
                     </p>
 
                     <p className="micro-label mt-6 text-slate-500">Registration ID</p>
                     <div className="mt-2 flex flex-wrap items-center gap-2">
                       <code className="rounded-lg border border-white/12 bg-white/[0.03] px-4 py-2.5 font-mono text-lg font-bold tracking-wider text-accent">
-                        {pass.id}
+                        {viewRecord?.registrationId ?? pass.id}
                       </code>
                       <button
                         onClick={copyId}
@@ -995,20 +1051,38 @@ export default function Registration() {
                     </div>
 
                     <div className="mt-7 space-y-2.5">
-                      <p className="flex items-center gap-2 text-sm text-slate-300">
-                        <User className="h-4 w-4 text-accent" />
-                        <span className="font-semibold text-white">{pass.leader.name}</span>
-                        <span className="rounded bg-accent/10 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-accent">
-                          Leader
-                        </span>
-                      </p>
-                      {pass.members.map((m, i) => (
-                        <p key={i} className="flex items-center gap-2 text-sm text-slate-400">
-                          <User className="h-4 w-4 text-slate-600" />
-                          {m.name}
-                          <span className="text-slate-600">• Member {i + 2}</span>
-                        </p>
-                      ))}
+                      {(viewRecord?.members ?? []).map((m) => {
+                        const isLeader = m.id === leaderId;
+                        return (
+                          <p
+                            key={m.id}
+                            className={cn(
+                              "flex items-center gap-2 text-sm",
+                              isLeader ? "text-slate-300" : "text-slate-400"
+                            )}
+                          >
+                            <User
+                              className={cn(
+                                "h-4 w-4",
+                                isLeader ? "text-accent" : "text-slate-600"
+                              )}
+                            />
+                            <span className={isLeader ? "font-semibold text-white" : ""}>
+                              {m.name}
+                            </span>
+                            <span
+                              className={cn(
+                                "rounded px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider",
+                                isLeader
+                                  ? "bg-accent/10 text-accent"
+                                  : "bg-white/5 text-slate-400"
+                              )}
+                            >
+                              {isLeader ? "Leader" : "Member"}
+                            </span>
+                          </p>
+                        );
+                      })}
                     </div>
 
                     <div className="mt-7 flex flex-wrap gap-x-6 gap-y-2 text-sm">
@@ -1018,7 +1092,8 @@ export default function Registration() {
                       </span>
                       <span className="inline-flex items-center gap-1.5 text-slate-300">
                         <Users className="h-4 w-4 text-accent" />
-                        {pass.size} member{pass.size > 1 ? "s" : ""}
+                        {viewRecord?.members.length ?? pass.size} member
+                        {viewRecord && viewRecord.members.length > 1 ? "s" : ""}
                       </span>
                       <span className="inline-flex items-center gap-1.5 font-bold text-brand">
                         Total: ₹{pass.total}
@@ -1028,7 +1103,7 @@ export default function Registration() {
 
                   <div className="flex flex-col items-center gap-2">
                     <div className="h-32 w-32 rounded-xl bg-white p-2.5 sm:h-36 sm:w-36">
-                      <PseudoQR seed={pass.id} />
+                      <PseudoQR seed={viewRecord?.registrationId ?? pass.id} />
                     </div>
                     <p className="micro-label text-slate-500">Show at check-in</p>
                   </div>
@@ -1044,7 +1119,7 @@ export default function Registration() {
                 <div className="px-6 pb-6 pt-5 sm:px-8">
                   <div className="barcode h-10 w-full opacity-70" />
                   <p className="mt-2 text-center font-mono text-[11px] tracking-[0.35em] text-slate-500">
-                    {pass.id}
+                    {viewRecord?.registrationId ?? pass.id}
                   </p>
                 </div>
 
@@ -1083,7 +1158,7 @@ export default function Registration() {
                     Team Invites
                   </h3>
                   <span className="text-xs font-bold text-slate-400">
-                    {pass.size} of {MAX_TEAM_SIZE} seats taken
+                    {viewRecord?.members.length ?? pass.size} of {MAX_TEAM_SIZE} seats taken
                   </span>
                 </div>
                 <p className="mt-2 text-sm leading-relaxed text-slate-400">

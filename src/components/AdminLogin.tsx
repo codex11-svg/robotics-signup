@@ -6,9 +6,11 @@ import { isSupabaseConfigured } from "../lib/supabase";
 export default function AdminLogin({
   onClose,
   onSuccess,
+  localMode = false,
 }: {
   onClose: () => void;
   onSuccess?: () => void;
+  localMode?: boolean;
 }) {
   const { signIn, loading } = useAuth();
   const [email, setEmail] = useState("");
@@ -20,6 +22,22 @@ export default function AdminLogin({
     ev.preventDefault();
     setError(null);
     setBusy(true);
+    if (localMode) {
+      const pin = import.meta.env.VITE_LOCAL_ADMIN_PIN;
+      if (!pin) {
+        setBusy(false);
+        setError("Local organizer PIN is not configured. Set VITE_LOCAL_ADMIN_PIN and reload.");
+        return;
+      }
+      if (password !== pin) {
+        setBusy(false);
+        setError("Incorrect organizer PIN.");
+        return;
+      }
+      setBusy(false);
+      onSuccess?.();
+      return;
+    }
     const res = await signIn(email.trim(), password);
     setBusy(false);
     if (!res.ok) setError(res.error ?? "Login failed.");
@@ -46,18 +64,41 @@ export default function AdminLogin({
           Organizer access only — manage teams and registrations.
         </p>
 
-        {!isSupabaseConfigured ? (
-          <div className="mt-6 flex items-start gap-3 rounded-2xl border border-brand/40 bg-brand/10 p-4">
-            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-brand" />
-            <p className="text-sm leading-relaxed text-slate-200">
-              <span className="font-bold text-white">Backend not configured yet.</span>
-              <br />
-              Set <code className="font-mono text-accent">VITE_SUPABASE_URL</code> and{" "}
-              <code className="font-mono text-accent">VITE_SUPABASE_ANON_KEY</code> (see
-              DEPLOYMENT.md), then reload. Until then, the site runs in local demo mode.
+        {localMode ? (
+          <form onSubmit={submit} noValidate className="mt-6 space-y-4">
+            <label className="block">
+              <span className="mb-2 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-slate-500">
+                <Lock className="h-3.5 w-3.5 text-accent" />
+                Organizer PIN
+              </span>
+              <input
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Enter organizer PIN"
+                autoComplete="current-password"
+                className="w-full rounded-xl border border-white/10 bg-white/[0.02] px-4 py-3.5 text-[15px] text-white placeholder:text-slate-600 transition focus:border-accent/60 focus:outline-none focus:ring-2 focus:ring-accent/15"
+              />
+            </label>
+            {error && (
+              <p className="flex items-start gap-2 text-sm text-red-300">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                {error}
+              </p>
+            )}
+            <button
+              type="submit"
+              disabled={busy || loading}
+              className="flex w-full items-center justify-center gap-2 rounded-full bg-brand px-6 py-4 text-[15px] font-extrabold text-obsidian transition hover:bg-brand-soft disabled:cursor-wait disabled:opacity-70"
+            >
+              <ShieldCheck className="h-4.5 w-4.5" />
+              {busy || loading ? "Verifying…" : "Unlock Local Organizer"}
+            </button>
+            <p className="text-center text-xs text-slate-500">
+              Local demo gate. Set VITE_LOCAL_ADMIN_PIN to configure this device.
             </p>
-          </div>
-        ) : (
+          </form>
+        ) : isSupabaseConfigured ? (
           <form onSubmit={submit} noValidate className="mt-6 space-y-4">
             <label className="block">
               <span className="mb-2 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-slate-500">
@@ -107,6 +148,13 @@ export default function AdminLogin({
               Secured by Supabase Auth + Row Level Security.
             </p>
           </form>
+        ) : (
+          <div className="mt-6 flex items-start gap-3 rounded-2xl border border-brand/40 bg-brand/10 p-4">
+            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-brand" />
+            <p className="text-sm leading-relaxed text-slate-200">
+              Backend not configured. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY, then reload.
+            </p>
+          </div>
         )}
       </div>
     </div>

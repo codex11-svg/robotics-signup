@@ -20,7 +20,7 @@ const PILLARS = [
   },
     {
       icon: Handshake,
-      title: "Elite Club • Electronics & Computer Science Engineering",
+      title: "Elite Club (ECS, AIKTC)",
       desc: "Organized by Elite Club at the Electronics & Computer Science Engineering Department, Anjuman Islam Kalsekar Technical Campus, for students who want to learn, build and create.",
     },
 ];
@@ -35,11 +35,11 @@ export default function Organizer() {
             <>
               Organized by{" "}
               <span className="serif-accent bg-gradient-to-r from-accent to-brand bg-clip-text text-transparent">
-                Elite Club (SoET)
+                Elite Club (ECS, AIKTC)
               </span>
             </>
           }
-          sub="Elite Club • Electronics & Computer Science Engineering • Anjuman Islam Kalsekar Technical Campus is a mechatronics and robotics community focused on learning through real hardware, CAD, embedded systems and competitive builds."
+          sub="Elite Club (ECS, AIKTC) is a mechatronics and robotics community focused on learning through real hardware, CAD, embedded systems and competitive builds."
         />
 
         <div className="mt-14 grid gap-x-12 gap-y-10 md:grid-cols-3">

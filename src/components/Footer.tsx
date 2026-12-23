@@ -1,4 +1,4 @@
-import { AtSign, Cpu, ExternalLink, Mail, MessageCircle, Play, Zap } from "lucide-react";
+import { Cpu, ExternalLink, Mail, MapPin, MessageCircle, Ticket, Zap } from "lucide-react";
 
 const EXPLORE = [
   { label: "Overview", href: "#overview" },
@@ -11,17 +11,18 @@ const EXPLORE = [
   { label: "Admin", href: "#admin" },
 ];
 
-const ORGANIZER = [{ label: "Elite Club • Electronics & Computer Science Engineering", href: "#overview" }];
+const ORGANIZER = [
+  { label: "Elite Club • Electronics & Computer Science Engineering • Anjuman Islam Kalsekar Technical Campus", href: "#overview" },
+];
 
 const SOCIALS = [
-  { icon: AtSign, label: "Instagram", href: "#register" },
-  { icon: MessageCircle, label: "WhatsApp", href: "#register" },
-  { icon: Play, label: "Workshop", href: "#overview" },
-  { icon: Mail, label: "Email", href: "mailto:engineermode@aiktc.ac.in" },
+  { icon: Ticket, label: "Register / My Pass", href: "#register", aria: "Register or view your team pass" },
+  { icon: MessageCircle, label: "WhatsApp Support", href: "https://wa.me/?text=Engineer%20Mode%202.0%20support", aria: "WhatsApp support", external: true },
+  { icon: MapPin, label: "Location / Overview", href: "#overview", aria: "Location and overview" },
+  { icon: Mail, label: "Email", href: "mailto:engineermode@aiktc.ac.in", aria: "Email the organizing team" },
 ];
 
 export default function Footer() {
-  const year = new Date().getFullYear();
   return (
     <footer className="relative border-t border-white/8 pb-24 pt-16 md:pb-10">
       <div className="mx-auto max-w-6xl px-5 sm:px-8">
@@ -42,7 +43,9 @@ export default function Footer() {
               </span>
             </a>
             <p className="mt-4 max-w-xs text-sm leading-relaxed text-slate-500">
-              Engineer Mode 2.0 is Elite Club • Electronics & Computer Science Engineering &apos;s hands-on mechatronics community for learning, building and creating real hardware.
+              Engineer Mode 2.0 is the hands-on mechatronics community of Elite Club •
+              Electronics & Computer Science Engineering • Anjuman Islam Kalsekar Technical
+              Campus for learning, building and creating real hardware.
             </p>
             <p className="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500">
               <Zap className="h-3.5 w-3.5 text-brand" />
@@ -93,9 +96,9 @@ export default function Footer() {
                 <a
                   key={s.label}
                   href={s.href}
-                  target={s.href.startsWith("http") ? "_blank" : undefined}
-                  rel="noreferrer"
-                  aria-label={s.label}
+                  target={s.external || s.href.startsWith("http") ? "_blank" : undefined}
+                  rel={s.external || s.href.startsWith("http") ? "noopener noreferrer" : undefined}
+                  aria-label={s.aria}
                   className="flex h-10 w-10 items-center justify-center rounded-full border border-white/12 text-slate-400 transition hover:border-accent/60 hover:text-accent"
                 >
                   <s.icon className="h-4.5 w-4.5" />
@@ -107,7 +110,7 @@ export default function Footer() {
 
         {/* bottom row */}
         <div className="mt-14 flex flex-col items-center justify-between gap-3 border-t border-white/8 pt-6 text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-600 sm:flex-row">
-          <p>© {year} Engineer Mode 2.0 • Elite Club • Electronics &amp; Computer Science Engineering</p>
+          <p>© 2026–2027 Engineer Mode 2.0 • Elite Club • Electronics &amp; Computer Science Engineering • Anjuman Islam Kalsekar Technical Campus</p>
           <p>Learn to build - Build to create</p>
         </div>
       </div>

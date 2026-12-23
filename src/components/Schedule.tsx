@@ -26,30 +26,52 @@ export default function Schedule() {
         <Reveal delay={120}>
           {/* minimal underline tabs */}
           <div className="mt-14 flex flex-col items-center gap-8">
-            <div className="flex flex-wrap justify-center gap-x-8 gap-y-3 border-b border-white/10">
-              {SCHEDULE.map((d, i) => (
-                <button
-                  key={d.title}
-                  onClick={() => setDay(i)}
-                  className={cn(
-                    "relative pb-3.5 text-left transition-colors duration-300",
-                    day === i ? "text-white" : "text-slate-500 hover:text-slate-300"
-                  )}
-                >
-                  <span className="micro-label block">
-                    Day {i + 1} • {fmtShort(DAY_DATES[i])}
-                  </span>
-                  <span className="mt-1 block font-display text-base font-bold sm:text-lg">
-                    {d.title}
-                  </span>
-                  <span
+            <div className="flex flex-wrap justify-center gap-x-8 gap-y-3 border-b border-white/10" role="tablist" aria-label="Workshop days">
+              {SCHEDULE.map((d, i) => {
+                const selected = day === i;
+                return (
+                  <button
+                    key={d.title}
+                    role="tab"
+                    id={`schedule-tab-${i}`}
+                    aria-selected={selected}
+                    aria-controls={`schedule-panel-${i}`}
+                    tabIndex={selected ? 0 : -1}
+                    onClick={() => setDay(i)}
+                    onKeyDown={(event) => {
+                      if (event.key !== "ArrowRight" && event.key !== "ArrowLeft" && event.key !== "Home" && event.key !== "End") return;
+                      event.preventDefault();
+                      const next =
+                        event.key === "ArrowRight"
+                          ? (i + 1) % SCHEDULE.length
+                          : event.key === "ArrowLeft"
+                            ? (i - 1 + SCHEDULE.length) % SCHEDULE.length
+                            : event.key === "Home"
+                              ? 0
+                              : SCHEDULE.length - 1;
+                      setDay(next);
+                      document.getElementById(`schedule-tab-${next}`)?.focus();
+                    }}
                     className={cn(
-                      "absolute inset-x-0 -bottom-px h-[2px] bg-brand transition-transform duration-300",
-                      day === i ? "scale-x-100" : "scale-x-0"
+                      "relative pb-3.5 text-left transition-colors duration-300",
+                      selected ? "text-white" : "text-slate-500 hover:text-slate-300"
                     )}
-                  />
-                </button>
-              ))}
+                  >
+                    <span className="micro-label block">
+                      Day {i + 1} • {fmtShort(DAY_DATES[i])}
+                    </span>
+                    <span className="mt-1 block font-display text-base font-bold sm:text-lg">
+                      {d.title}
+                    </span>
+                    <span
+                      className={cn(
+                        "absolute inset-x-0 -bottom-px h-[2px] bg-brand transition-transform duration-300",
+                        selected ? "scale-x-100" : "scale-x-0"
+                      )}
+                    />
+                  </button>
+                );
+              })}
             </div>
 
             <button
@@ -62,7 +84,14 @@ export default function Schedule() {
           </div>
 
           {/* panel */}
-          <div key={day} className="mx-auto mt-12 max-w-4xl animate-slide-in">
+          <div
+            key={day}
+            role="tabpanel"
+            id={`schedule-panel-${day}`}
+            aria-labelledby={`schedule-tab-${day}`}
+            tabIndex={0}
+            className="mx-auto mt-12 max-w-4xl animate-slide-in outline-none"
+          >
             <div className="flex flex-wrap items-end justify-between gap-4 border-b border-white/12 pb-7">
               <div>
                 <h3 className="font-display text-2xl font-bold text-white sm:text-3xl">
@@ -94,10 +123,15 @@ export default function Schedule() {
                       <li key={item.title} className="flex gap-3">
                         <span className="mt-[7px] h-1 w-1 shrink-0 rounded-full bg-brand" />
                         <span>
-                          <span className="block text-[15px] font-bold text-slate-100">
-                            {item.title}
+                          <span className="flex flex-wrap items-baseline justify-between gap-x-3">
+                            <span className="block text-[15px] font-bold text-slate-100">
+                              {item.title}
+                            </span>
+                            <span className="shrink-0 font-mono text-[11px] font-bold text-accent">
+                              {item.time}
+                            </span>
                           </span>
-                          <span className="block text-sm leading-snug text-slate-400">
+                          <span className="mt-0.5 block text-sm leading-snug text-slate-400">
                             {item.desc}
                           </span>
                         </span>

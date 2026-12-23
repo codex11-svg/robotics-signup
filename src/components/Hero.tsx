@@ -9,7 +9,8 @@ import {
   Zap,
 } from "lucide-react";
 import { KICKOFF, TOTAL_TEAMS, fmtDate } from "../data/workshop";
-import { useCountdown, useJoinedTeam, useSeats, useTeamPass } from "../hooks";
+import { useCountdown, useSeats } from "../hooks";
+import { useTeamPassRecord } from "../context/TeamPassProvider";
 import Reveal from "./Reveal";
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -24,9 +25,7 @@ const TRUST = [
 export default function Hero() {
   const { days, hours, mins, secs } = useCountdown(KICKOFF);
   const { claimed } = useSeats();
-  const pass = useTeamPass<{ id: string; teamName: string }>();
-  const joined = useJoinedTeam();
-  const team = pass ?? (joined ? { id: joined.tid, teamName: joined.teamName } : null);
+  const { record: team } = useTeamPassRecord();
 
   /* interactive 3D tilt — echoes Egress's floating chromatic logo */
   const tiltRef = useRef<HTMLDivElement>(null);
@@ -179,7 +178,7 @@ export default function Hero() {
             <div className="mt-14">
               <p className="micro-label flex items-center justify-center gap-2 text-slate-500">
                 <CalendarDays className="h-3.5 w-3.5 text-accent" />
-                Kickoff in — {fmtDate(KICKOFF)} • 9:00 AM
+                Kickoff in — {fmtDate(KICKOFF)} • 9:00 AM IST (UTC+05:30)
               </p>
               <div className="mt-5 flex items-start justify-center">
                 {units.map((u, i) => (
@@ -231,7 +230,7 @@ export default function Hero() {
             <div className="mt-10 flex flex-col items-center justify-center gap-4 sm:flex-row">
               {team ? (
                 <a
-                  href="#register"
+                  href="#team-pass"
                   className="group inline-flex items-center gap-2 rounded-full border border-accent/60 px-7 py-4 text-[15px] font-extrabold text-accent transition hover:-translate-y-0.5 hover:bg-accent/10"
                 >
                   <Ticket className="h-4.5 w-4.5" />
