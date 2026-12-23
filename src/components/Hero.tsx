@@ -160,6 +160,20 @@ export default function Hero() {
             </div>
           </Reveal>
 
+          {/* theme line */}
+          <Reveal delay={360}>
+            <div className="mt-8 text-center">
+              <h2 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">
+                <span className="serif-accent bg-gradient-to-r from-accent to-brand bg-clip-text text-transparent">
+                  Theme: Mechatronics
+                </span>
+              </h2>
+              <p className="mt-2 text-sm text-slate-400 sm:text-base">
+                Build and compete — design, wire and program a real robot.
+              </p>
+            </div>
+          </Reveal>
+
           {/* countdown — Egress style DD : HH : MM : SS */}
           <Reveal delay={400}>
             <div className="mt-14">

@@ -81,34 +81,50 @@ export default function Highlights() {
               <p className="absolute bottom-5 left-5 font-display text-xl font-bold text-white">Build and take home an RC car</p>
             </article>
 
-            <article className="flex h-64 w-[82vw] max-w-[360px] shrink-0 snap-start flex-col justify-between rounded-[1.75rem] border border-accent/20 bg-gradient-to-br from-accent/10 to-panel p-6">
-              <BadgeCheck className="h-9 w-9 text-accent" />
-              <div>
-                <p className="micro-label text-accent">Eyantra Lab</p>
-                <p className="mt-3 font-display text-2xl font-bold text-white">IITB Initiative Certificate</p>
+            <article className="relative h-64 w-[82vw] max-w-[360px] shrink-0 snap-start overflow-hidden rounded-[1.75rem] border border-white/10">
+              <img src="/images/hero-rc-car.webp" alt="" className="absolute inset-0 h-full w-full object-cover opacity-25" loading="lazy" decoding="async" />
+              <div className="absolute inset-0 bg-gradient-to-t from-obsidian via-obsidian/70 to-obsidian/40" />
+              <div className="relative z-10 flex h-full flex-col justify-between p-6">
+                <BadgeCheck className="h-9 w-9 text-accent" />
+                <div>
+                  <p className="micro-label text-accent">Eyantra Lab</p>
+                  <p className="mt-3 font-display text-2xl font-bold text-white">IITB Initiative Certificate</p>
+                </div>
               </div>
             </article>
 
-            <article className="flex h-64 w-[82vw] max-w-[360px] shrink-0 snap-start flex-col justify-between rounded-[1.75rem] border border-brand/20 bg-gradient-to-br from-brand/10 to-panel p-6">
-              <Cuboid className="h-9 w-9 text-brand" />
-              <div>
-                <p className="font-display text-2xl font-bold text-white">Learn 3D Modelling with Onshape</p>
-                <p className="mt-2 text-sm text-slate-400">Fastest growing CAD platform among industries</p>
+            <article className="relative h-64 w-[82vw] max-w-[360px] shrink-0 snap-start overflow-hidden rounded-[1.75rem] border border-brand/20">
+              <img src="/images/soldering.webp" alt="" className="absolute inset-0 h-full w-full object-cover opacity-25" loading="lazy" decoding="async" />
+              <div className="absolute inset-0 bg-gradient-to-t from-obsidian via-obsidian/70 to-obsidian/40" />
+              <div className="relative z-10 flex h-full flex-col justify-between p-6">
+                <Cuboid className="h-9 w-9 text-brand" />
+                <div>
+                  <p className="font-display text-2xl font-bold text-white">Learn 3D Modelling with Onshape</p>
+                  <p className="mt-2 text-sm text-slate-400">Fastest growing CAD platform among industries</p>
+                </div>
               </div>
             </article>
 
-            <article className="flex h-64 w-[82vw] max-w-[360px] shrink-0 snap-start flex-col justify-between rounded-[1.75rem] border border-white/10 bg-gradient-to-br from-violet-500/15 to-panel p-6">
-              <Trophy className="h-9 w-9 text-brand" />
-              <div>
-                <p className="font-display text-2xl font-bold text-white">Compete and Win Trophies and Certificates</p>
+            <article className="relative h-64 w-[82vw] max-w-[360px] shrink-0 snap-start overflow-hidden rounded-[1.75rem] border border-white/10">
+              <img src="/images/hero-rc-car.webp" alt="" className="absolute inset-0 h-full w-full object-cover opacity-20" loading="lazy" decoding="async" />
+              <div className="absolute inset-0 bg-gradient-to-t from-obsidian via-obsidian/70 to-obsidian/40" />
+              <div className="relative z-10 flex h-full flex-col justify-between p-6">
+                <Trophy className="h-9 w-9 text-brand" />
+                <div>
+                  <p className="font-display text-2xl font-bold text-white">Compete and Win Trophies and Certificates</p>
+                </div>
               </div>
             </article>
 
-            <article className="flex h-64 w-[82vw] max-w-[360px] shrink-0 snap-start flex-col justify-between rounded-[1.75rem] border border-accent/20 bg-gradient-to-br from-accent/10 to-panel p-6">
-              <Cpu className="h-9 w-9 text-accent" />
-              <div>
-                <p className="font-display text-2xl font-bold text-white">Hardware Prompting</p>
-                <p className="mt-2 text-sm text-slate-400">Use AI to design and interface real hardware.</p>
+            <article className="relative h-64 w-[82vw] max-w-[360px] shrink-0 snap-start overflow-hidden rounded-[1.75rem] border border-accent/20">
+              <img src="/images/soldering.webp" alt="" className="absolute inset-0 h-full w-full object-cover opacity-20" loading="lazy" decoding="async" />
+              <div className="absolute inset-0 bg-gradient-to-t from-obsidian via-obsidian/70 to-obsidian/40" />
+              <div className="relative z-10 flex h-full flex-col justify-between p-6">
+                <Cpu className="h-9 w-9 text-accent" />
+                <div>
+                  <p className="font-display text-2xl font-bold text-white">Hardware Prompting</p>
+                  <p className="mt-2 text-sm text-slate-400">Use AI to design and interface real hardware.</p>
+                </div>
               </div>
             </article>
           </div>

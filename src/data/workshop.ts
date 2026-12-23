@@ -192,7 +192,7 @@ export const FAQS: { q: string; a: string }[] = [
   },
   {
     q: "Are certificates officially recognized?",
-    a: "Every participant receives an Engineer Mode 2.0 workshop certificate.",
+    a: "Yes. Every participant receives an Engineer Mode 2.0 workshop certificate officially recognized by eYantra, along with the eYantra logo.",
   },
   {
     q: "Is food / refreshments covered?",
