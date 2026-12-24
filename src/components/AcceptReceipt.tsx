@@ -75,44 +75,44 @@ export default function AcceptReceipt({
       aria-labelledby="accept-receipt-title"
     >
       <div className="absolute inset-0 bg-ink/80 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative max-h-[92vh] w-full max-w-lg animate-pop overflow-y-auto rounded-t-[1.75rem] border-2 border-white/10 bg-ink p-6 sm:rounded-[1.75rem] sm:p-8 shadow-[8px_8px_0_#0c2b1b]">
+      <div className="relative max-h-[92vh] w-full max-w-lg animate-pop overflow-y-auto rounded-t-[1.75rem] border-2 border-ink bg-cream p-6 sm:rounded-[1.75rem] sm:p-8 shadow-[8px_8px_0_#0c2b1b]">
         <button
           onClick={onClose}
           aria-label="Close join request"
-          className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full border-2 border-white/10 text-cream/60 transition hover:text-cream hover:bg-white/10"
+          className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full border-2 border-ink/30 text-ink/60 transition hover:border-ink hover:text-ink hover:bg-ink/5"
         >
-          <X className="h-4 w-4 fill-cream" />
+          <X className="h-4 w-4" />
         </button>
 
         <div className="flex items-center gap-2.5">
-          <User className="h-5 w-5 fill-leaf" />
-          <h2 id="accept-receipt-title" className="font-display text-xl font-black text-cream">
+          <User className="h-5 w-5 fill-leaf text-leaf" />
+          <h2 id="accept-receipt-title" className="font-display text-xl font-black text-ink">
             Join Request
           </h2>
         </div>
-        <p className="mt-2 text-sm text-cream/80">
+        <p className="mt-2 text-sm text-ink/70">
           A friend claimed a seat on team{" "}
-          <span className="font-extrabold text-cream">“{receipt.tn}”</span>. Review their details
+          <span className="font-extrabold text-ink">“{receipt.tn}”</span>. Review their details
           and confirm to add them.
         </p>
 
         {done ? (
           <div className="mt-8 flex flex-col items-center text-center">
             <span className="flex h-14 w-14 items-center justify-center rounded-full bg-leaf/15 ring-1 ring-leaf/40">
-              <Check className="h-7 w-7 fill-leaf" strokeWidth={3} />
+              <Check className="h-7 w-7 text-leaf" strokeWidth={3} />
             </span>
-            <p className="mt-4 font-display text-xl font-black text-cream">
+            <p className="mt-4 font-display text-xl font-black text-ink">
               {m.name} added to your team!
             </p>
-            <p className="mt-1.5 text-sm text-cream/80">
+            <p className="mt-1.5 text-sm text-ink/70">
               Your team pass is updated. See you at the lab.
             </p>
           </div>
         ) : !pass ? (
           <div className="mt-6 flex items-start gap-3 rounded-[1.75rem] border-2 border-pink bg-pink/10 p-4 shadow-[3px_3px_0_#0c2b1b]">
             <Smartphone className="mt-0.5 h-5 w-5 shrink-0 text-pink" />
-            <p className="text-sm leading-relaxed text-cream/80">
-              <span className="font-extrabold text-cream">This request belongs to another device.</span>
+            <p className="text-sm leading-relaxed text-ink/70">
+              <span className="font-extrabold text-ink">This request belongs to another device.</span>
               <br />
               If you&apos;re the team leader, open this receipt link on the same device where
               you registered your team.
@@ -121,7 +121,7 @@ export default function AcceptReceipt({
         ) : check && !check.ok ? (
           <div className="mt-6 flex items-start gap-3 rounded-[1.75rem] border-2 border-red-600 bg-red-600/10 p-4 shadow-[3px_3px_0_#0c2b1b]">
             <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-red-600" />
-            <p className="text-sm leading-relaxed text-cream/80">{check.error}</p>
+            <p className="text-sm leading-relaxed text-ink/70">{check.error}</p>
           </div>
         ) : (
           <>

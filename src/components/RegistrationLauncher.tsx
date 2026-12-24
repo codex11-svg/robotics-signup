@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { ArrowRight, CheckCircle2, Ticket, Users, X, Zap } from "lucide-react";
 import { useJoinedTeam, useTeamPass } from "../hooks";
-import Registration from "./Registration";
 import Reveal from "./Reveal";
 import SectionHeading from "./SectionHeading";
 import logo from "../assets/logo.png";
+
+const Registration = lazy(() => import("./Registration"));
 
 export default function RegistrationLauncher() {
   const [open, setOpen] = useState(false);
@@ -184,7 +185,18 @@ export default function RegistrationLauncher() {
               className="flex-1 overflow-y-auto overscroll-contain px-2 pb-10 pt-2 sm:px-4 [&>section]:!py-6 sm:[&>section]:!py-8"
               style={{ WebkitOverflowScrolling: "touch" }}
             >
-              <Registration />
+              <Suspense
+                fallback={
+                  <div className="flex min-h-[260px] flex-col items-center justify-center gap-3 p-8 text-center">
+                    <div className="h-8 w-8 animate-spin rounded-full border-4 border-ink/20 border-t-leaf" />
+                    <p className="text-sm font-bold text-ink/70">
+                      Loading registration form…
+                    </p>
+                  </div>
+                }
+              >
+                <Registration />
+              </Suspense>
             </div>
           </div>
         </div>

@@ -191,19 +191,19 @@ export default function JoinTeam({
       aria-labelledby="join-team-title"
     >
       <div className="absolute inset-0 bg-ink/80 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative max-h-[92vh] w-full max-w-lg animate-pop overflow-y-auto rounded-t-[1.75rem] border-2 border-white/10 bg-ink p-6 sm:rounded-[1.75rem] sm:p-8 shadow-[8px_8px_0_#0c2b1b]">
+      <div className="relative max-h-[92vh] w-full max-w-lg animate-pop overflow-y-auto rounded-t-[1.75rem] border-2 border-ink bg-cream p-6 sm:rounded-[1.75rem] sm:p-8 shadow-[8px_8px_0_#0c2b1b]">
         <button
           onClick={onClose}
           aria-label="Close join team dialog"
-          className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full border-2 border-white/10 text-cream/60 transition hover:text-cream hover:bg-white/10"
+          className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full border-2 border-ink/30 text-ink/60 transition hover:border-ink hover:text-ink hover:bg-ink/5"
         >
-          <X className="h-4.5 w-4.5 fill-cream" />
+          <X className="h-4.5 w-4.5" />
         </button>
 
         {/* header */}
         <div className="flex items-center gap-2.5">
-          <Ticket className="h-5 w-5 fill-leaf" />
-          <h2 id="join-team-title" className="font-display text-xl font-black text-cream">
+          <Ticket className="h-5 w-5 fill-leaf text-leaf" />
+          <h2 id="join-team-title" className="font-display text-xl font-black text-ink">
             Join Team
           </h2>
           <span className="ml-auto mr-8 -rotate-1 sticker px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-ink">

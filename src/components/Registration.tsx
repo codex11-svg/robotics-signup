@@ -1359,7 +1359,7 @@ const showToast = (msg: string) => {
               )}
             </div>
 
-            <p className="mt-6 text-center text-xs text-slate-500">
+            <p className="mt-6 text-center text-xs text-ink/50">
               One registration per team — to avoid duplicate kits, re-registration is disabled
               on this device. Need changes? Contact the organizing team.
             </p>
