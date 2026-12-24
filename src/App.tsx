@@ -22,7 +22,6 @@ import Footer from "./components/Footer";
 import MobileCTA from "./components/MobileCTA";
 import ScrollProvider from "./components/ScrollProvider";
 import ScrollTop from "./components/ScrollTop";
-import CircleReveal from "./components/CircleReveal";
 import CustomCursor from "./components/CustomCursor";
 import { AuthProvider, useAuth } from "./lib/auth";
 import { TeamPassProvider } from "./context/TeamPassProvider";
@@ -142,7 +141,6 @@ function Site() {
         Skip to content
       </a>
 
-      <CircleReveal />
       <PCBBackground />
       <Navbar />
 
