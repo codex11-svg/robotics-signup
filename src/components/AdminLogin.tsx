@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { AlertCircle, Barcode, Lock, Mail, ShieldCheck, X } from "lucide-react";
 import { useAuth } from "../lib/auth";
 import { isSupabaseConfigured } from "../lib/supabase";
@@ -24,13 +25,14 @@ export default function AdminLogin({
   const Icon = isScannerMode ? Barcode : ShieldCheck;
 
   useEffect(() => {
+    const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
     window.addEventListener("keydown", onKey);
     return () => {
-      document.body.style.overflow = "";
+      document.body.style.overflow = prevOverflow;
       window.removeEventListener("keydown", onKey);
     };
   }, [onClose]);
@@ -62,35 +64,38 @@ export default function AdminLogin({
   };
 
   const inputCls = (err?: string) =>
-    "w-full rounded-xl border-2 border-ink/20 bg-cream px-4 py-3.5 text-[15px] text-ink placeholder:text-ink/40 transition focus:outline-none focus:ring-2 " +
+    "w-full rounded-xl border-2 bg-paper px-4 py-3.5 text-[15px] text-ink placeholder:text-ink/40 transition focus:outline-none focus:ring-2 " +
     (err
       ? "border-red-600/70 focus:border-red-600 focus:ring-red-600/20"
       : "border-ink focus:border-leaf focus:ring-leaf/15");
 
-  return (
+  const modal = (
     <div
-      className="fixed inset-0 z-[70] flex items-end justify-center sm:items-center sm:p-4"
+      className="fixed inset-0 z-[100] flex items-end justify-center sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="auth-login-title"
     >
-      <div className="absolute inset-0 bg-ink/85 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative w-full max-w-md animate-pop rounded-t-[1.75rem] border-2 border-white/10 bg-ink p-6 sm:rounded-[1.75rem] sm:p-8 shadow-[8px_8px_0_#0c2b1b]">
+      <div className="absolute inset-0 bg-ink/80" onClick={onClose} />
+      <div className="relative w-full max-w-md animate-pop rounded-t-[1.75rem] border-2 border-ink bg-cream p-6 shadow-[8px_8px_0_#0c2b1b] sm:rounded-[1.75rem] sm:p-8">
         <button
+          type="button"
           onClick={onClose}
           aria-label="Close login dialog"
-          className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full border-2 border-white/10 text-cream/60 transition hover:text-cream hover:bg-white/10"
+          className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full border-2 border-ink bg-paper text-ink shadow-[2px_2px_0_#0c2b1b] transition hover:bg-pink"
         >
-          <X className="h-4 w-4 fill-cream" />
+          <X className="h-5 w-5" strokeWidth={2.5} />
         </button>
 
-        <div className="flex items-center gap-2.5">
-          <Icon className="h-5 w-5 fill-leaf" />
-          <h2 id="auth-login-title" className="font-display text-xl font-black text-cream">
+        <div className="flex items-center gap-2.5 pr-12">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border-2 border-ink bg-leaf text-cream shadow-[2px_2px_0_#0c2b1b]">
+            <Icon className="h-5 w-5" />
+          </span>
+          <h2 id="auth-login-title" className="font-display text-2xl font-black text-ink">
             {isScannerMode ? "Scanner Login" : "Admin Login"}
           </h2>
         </div>
-        <p className="mt-2 text-sm text-cream/80">
+        <p className="mt-2.5 text-sm leading-relaxed text-ink/75">
           {isScannerMode
             ? "Volunteer check-in access — scan QR codes and mark attendance."
             : "Organizer access only — manage teams, payments, and approvals."}
@@ -99,8 +104,8 @@ export default function AdminLogin({
         {localMode ? (
           <form onSubmit={submit} noValidate className="mt-6 space-y-4">
             <label className="block">
-              <span className="mb-2 flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.18em] text-ink/50">
-                <Lock className="h-3.5 w-3.5 fill-leaf" />
+              <span className="mb-2 flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.18em] text-ink/70">
+                <Lock className="h-3.5 w-3.5 text-leaf" />
                 Organizer PIN
               </span>
               <input
@@ -113,32 +118,32 @@ export default function AdminLogin({
               />
             </label>
             {error && (
-              <p className="flex items-start gap-2 text-sm text-red-600">
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 fill-red-600" />
+              <p className="flex items-start gap-2 rounded-xl border-2 border-red-600/40 bg-red-600/10 p-3 text-sm font-semibold text-red-700">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
                 {error}
               </p>
             )}
             <button
               type="submit"
               disabled={busy || loading}
-              className="flex w-full items-center justify-center gap-2 rounded-full bg-pink border-2 border-ink px-6 py-4 text-[15px] font-extrabold text-ink shadow-[5px_5px_0_#0c2b1b] transition hover:-translate-y-1 hover:shadow-[8px_8px_0_#0c2b1b] disabled:cursor-wait disabled:opacity-70"
+              className="flex w-full items-center justify-center gap-2 rounded-full border-2 border-ink bg-pink px-6 py-4 text-[15px] font-extrabold text-ink shadow-[5px_5px_0_#0c2b1b] transition hover:-translate-y-0.5 hover:bg-pink-soft hover:shadow-[7px_7px_0_#0c2b1b] disabled:cursor-wait disabled:opacity-70"
             >
-              <Icon className="h-4.5 w-4.5 fill-ink" />
+              <Icon className="h-4.5 w-4.5" />
               {busy || loading
                 ? "Verifying…"
                 : isScannerMode
                   ? "Unlock Local Scanner"
                   : "Unlock Local Organizer"}
             </button>
-            <p className="text-center text-xs text-ink/50">
-              Local demo gate. Set VITE_LOCAL_ADMIN_PIN to configure this device.
+            <p className="text-center text-xs font-medium text-ink/60">
+              Local demo gate. Set <code className="font-mono font-bold">VITE_LOCAL_ADMIN_PIN</code> to configure this device.
             </p>
           </form>
         ) : isSupabaseConfigured ? (
           <form onSubmit={submit} noValidate className="mt-6 space-y-4">
             <label className="block">
-              <span className="mb-2 flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.18em] text-ink/50">
-                <Mail className="h-3.5 w-3.5 fill-leaf" />
+              <span className="mb-2 flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.18em] text-ink/70">
+                <Mail className="h-3.5 w-3.5 text-leaf" />
                 {isScannerMode ? "Scanner Email" : "Admin Email"}
               </span>
               <input
@@ -151,8 +156,8 @@ export default function AdminLogin({
               />
             </label>
             <label className="block">
-              <span className="mb-2 flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.18em] text-ink/50">
-                <Lock className="h-3.5 w-3.5 fill-leaf" />
+              <span className="mb-2 flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.18em] text-ink/70">
+                <Lock className="h-3.5 w-3.5 text-leaf" />
                 Password
               </span>
               <input
@@ -166,8 +171,8 @@ export default function AdminLogin({
             </label>
 
             {error && (
-              <p className="flex items-start gap-2 text-sm text-red-600">
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 fill-red-600" />
+              <p className="flex items-start gap-2 rounded-xl border-2 border-red-600/40 bg-red-600/10 p-3 text-sm font-semibold text-red-700">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
                 {error}
               </p>
             )}
@@ -175,28 +180,31 @@ export default function AdminLogin({
             <button
               type="submit"
               disabled={busy || loading}
-              className="flex w-full items-center justify-center gap-2 rounded-full bg-pink border-2 border-ink px-6 py-4 text-[15px] font-extrabold text-ink shadow-[5px_5px_0_#0c2b1b] transition hover:-translate-y-1 hover:shadow-[8px_8px_0_#0c2b1b] disabled:cursor-wait disabled:opacity-70"
+              className="flex w-full items-center justify-center gap-2 rounded-full border-2 border-ink bg-pink px-6 py-4 text-[15px] font-extrabold text-ink shadow-[5px_5px_0_#0c2b1b] transition hover:-translate-y-0.5 hover:bg-pink-soft hover:shadow-[7px_7px_0_#0c2b1b] disabled:cursor-wait disabled:opacity-70"
             >
-              <Icon className="h-4.5 w-4.5 fill-ink" />
+              <Icon className="h-4.5 w-4.5" />
               {busy
                 ? "Verifying…"
                 : isScannerMode
                   ? "Sign In to Scanner"
                   : "Sign In as Admin"}
             </button>
-            <p className="text-center text-xs text-ink/50">
+            <p className="text-center text-xs font-medium text-ink/60">
               Secured by Supabase Auth + Row Level Security.
             </p>
           </form>
         ) : (
-          <div className="mt-6 flex items-start gap-3 rounded-[1.75rem] border-2 border-pink bg-pink/10 p-4 shadow-[3px_3px_0_#0c2b1b]">
-            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-pink" />
-            <p className="text-sm leading-relaxed text-ink/60">
-              Backend not configured. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY, then reload.
+          <div className="mt-6 flex items-start gap-3 rounded-[1.75rem] border-2 border-ink bg-sun/25 p-4 shadow-[3px_3px_0_#0c2b1b]">
+            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-ink" />
+            <p className="text-sm leading-relaxed text-ink/80">
+              Backend not configured. Set <code className="font-mono font-bold">VITE_SUPABASE_URL</code> and{" "}
+              <code className="font-mono font-bold">VITE_SUPABASE_ANON_KEY</code>, then reload.
             </p>
           </div>
         )}
       </div>
     </div>
   );
+
+  return typeof document !== "undefined" ? createPortal(modal, document.body) : null;
 }
