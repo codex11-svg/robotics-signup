@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import QRCode from "qrcode";
 import {
   AlertCircle,
   BookOpen,
@@ -74,6 +75,19 @@ const UPI_AMOUNT = 600;
 const UPI_QR_IMAGE = import.meta.env.VITE_UPI_QR_IMAGE ?? "";
 const upiLink = `upi://pay?pa=${encodeURIComponent(UPI_ID)}&pn=${encodeURIComponent(UPI_NAME)}&am=${UPI_AMOUNT}&cu=INR`;
 
+function safeWhatsAppGroupUrl(raw: string | null): string | null {
+  if (!raw) return null;
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol === "https:" && parsed.hostname === "chat.whatsapp.com") {
+      return parsed.href;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 function WhatsAppUpdates({
   approved,
   link,
@@ -81,19 +95,20 @@ function WhatsAppUpdates({
   approved: boolean;
   link: string | null;
 }) {
+  const safeLink = safeWhatsAppGroupUrl(link);
   return (
     <div className="rounded-[1.75rem] border border-white/12 p-6 sm:p-8">
       <h3 className="flex items-center gap-2 font-display text-lg font-bold text-white">
         <MessageCircle className="h-5 w-5 text-[#25D366]" />
         WhatsApp Workshop Updates
       </h3>
-      {approved && link ? (
+      {approved && safeLink ? (
         <>
           <p className="mt-2 text-sm text-slate-400">
             Your team is approved. Join the group for workshop updates and announcements.
           </p>
           <a
-            href={link}
+            href={safeLink}
             target="_blank"
             rel="noopener noreferrer"
             className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#25D366] px-4 py-3.5 text-sm font-extrabold text-[#062b16] transition hover:brightness-110"
@@ -258,36 +273,48 @@ const inputCls = (err?: string) =>
   );
 
 /* ------------------------------------------------------------------ */
-/*  Deterministic pseudo-QR for the pass                               */
+/*  Real scannable QR code for the pass (matches ScannerPanel)          */
 /* ------------------------------------------------------------------ */
 
-function PseudoQR({ seed }: { seed: string }) {
-  const N = 21;
-  const hash = (x: number, y: number) => {
-    let h = 0;
-    const s = `${seed}:${x}:${y}`;
-    for (let i = 0; i < s.length; i++) h = (Math.imul(h, 31) + s.charCodeAt(i)) | 0;
-    return Math.abs(h) % 2 === 0;
-  };
-  const inFinder = (x: number, y: number) =>
-    (x < 7 && y < 7) || (x >= N - 7 && y < 7) || (x < 7 && y >= N - 7);
-  const finderOn = (x: number, y: number) => {
-    const lx = x < 7 ? x : x - (N - 7);
-    const ly = y < 7 ? y : y - (N - 7);
+function TeamQR({ value }: { value: string }) {
+  const [dataUrl, setDataUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    QRCode.toDataURL(value, {
+      errorCorrectionLevel: "M",
+      margin: 1,
+      width: 288,
+      color: { dark: "#090D16", light: "#FFFFFF" },
+    })
+      .then((url) => {
+        if (active) setDataUrl(url);
+      })
+      .catch(() => {
+        if (active) setDataUrl(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [value]);
+
+  if (!dataUrl) {
     return (
-      lx === 0 || lx === 6 || ly === 0 || ly === 6 || (lx >= 2 && lx <= 4 && ly >= 2 && ly <= 4)
+      <div
+        className="flex h-full w-full items-center justify-center bg-white text-[10px] font-mono font-bold text-slate-700"
+        aria-label={`QR code for ${value}`}
+      >
+        Loading QR…
+      </div>
     );
-  };
-  const rects: ReactNode[] = [];
-  for (let y = 0; y < N; y++)
-    for (let x = 0; x < N; x++) {
-      const on = inFinder(x, y) ? finderOn(x, y) : hash(x, y);
-      if (on) rects.push(<rect key={`${x}-${y}`} x={x} y={y} width={1} height={1} />);
-    }
+  }
+
   return (
-    <svg viewBox={`0 0 ${N} ${N}`} className="h-full w-full" fill="#090D16" aria-hidden="true">
-      {rects}
-    </svg>
+    <img
+      src={dataUrl}
+      alt={`QR code for Registration ID ${value}`}
+      className="h-full w-full object-contain"
+    />
   );
 }
 
@@ -416,11 +443,17 @@ const showToast = (msg: string) => {
   };
 
   /* Keep the unified TeamPassProvider record in sync with the operational
-   * pass object (invite, payment, leader details live on `pass`). */
+   * pass object (invite, payment, leader details live on `pass`). Using a ref
+   * for `teamRecord` prevents a render loop when `setRecord` returns a new object. */
+  const teamRecordRef = useRef(teamRecord);
+  useEffect(() => {
+    teamRecordRef.current = teamRecord;
+  }, [teamRecord]);
+
   useEffect(() => {
     if (!pass) return;
-    setRecord(recordFromTeamPass(pass, teamRecord));
-  }, [pass, setRecord, teamRecord]);
+    setRecord(recordFromTeamPass(pass, teamRecordRef.current));
+  }, [pass, setRecord]);
 
   const viewRecord = teamRecord ?? (pass ? recordFromTeamPass(pass) : null);
   const leaderId = viewRecord?.leaderId ?? (pass ? `${pass.id}-leader` : undefined);
@@ -654,16 +687,19 @@ const showToast = (msg: string) => {
 
     /* Auto-generate an invite link (non-blocking — never blocks the UI). */
     buildInvite(res.id, teamName.trim(), size).then((inv) => {
-      setPass((p) => ({
-        ...p!,
-        invite: {
-          code: inv.code,
-          exp: inv.exp,
-          ph: inv.ph,
-          sz: inv.sz,
-          createdAt: new Date().toISOString(),
-        },
-      }));
+      setPass((p) => {
+        if (!p || p.id !== res.id) return p;
+        return {
+          ...p,
+          invite: {
+            code: inv.code,
+            exp: inv.exp,
+            ph: inv.ph,
+            sz: inv.sz,
+            createdAt: new Date().toISOString(),
+          },
+        };
+      });
       notifyPassChanged();
     }).catch(() => {
       /* invite generation is non-critical */
@@ -938,7 +974,7 @@ const showToast = (msg: string) => {
 
                   <div className="flex flex-col items-center gap-2">
                     <div className="h-32 w-32 rounded-xl bg-white p-2.5 sm:h-36 sm:w-36">
-                      <PseudoQR seed={joinedPassId} />
+                      <TeamQR value={joinedPassId} />
                     </div>
                     <p className="micro-label text-slate-500">Show at check-in</p>
                   </div>
@@ -1003,7 +1039,10 @@ const showToast = (msg: string) => {
                 />
               )}
 
-              <WhatsAppUpdates approved={isApproved} link={pass.whatsappGroupLink ?? null} />
+              <WhatsAppUpdates
+                approved={isApproved}
+                link={viewRecord?.whatsappGroupLink ?? pass.whatsappGroupLink ?? null}
+              />
 
               {/* ------------------------- pass card ------------------------- */}
               <div id="team-pass" className="overflow-hidden rounded-[1.75rem] border border-white/12">
@@ -1103,7 +1142,7 @@ const showToast = (msg: string) => {
 
                   <div className="flex flex-col items-center gap-2">
                     <div className="h-32 w-32 rounded-xl bg-white p-2.5 sm:h-36 sm:w-36">
-                      <PseudoQR seed={viewRecord?.registrationId ?? pass.id} />
+                      <TeamQR value={viewRecord?.registrationId ?? pass.id} />
                     </div>
                     <p className="micro-label text-slate-500">Show at check-in</p>
                   </div>
@@ -1214,8 +1253,8 @@ const showToast = (msg: string) => {
                     </div>
                     <p className="mt-4 flex items-start gap-2 text-xs leading-relaxed text-slate-500">
                       <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent" />
-                      Your Registration ID and personal details stay private — the link only
-                      carries the team name and a one-time invite code.
+                      Your personal contact details (email, phone, college) stay private — the
+                      link carries only the team name, team ID, and a one-time invite code.
                     </p>
                   </>
                 ) : (
@@ -1414,7 +1453,7 @@ const showToast = (msg: string) => {
                 value={findId}
                 onChange={(e) => setFindId(e.target.value.toUpperCase())}
                 onKeyDown={(e) => e.key === "Enter" && findPass()}
-                placeholder="EYW-2026-XXXXXX"
+                placeholder="EYW-2027-XXXXXX"
                 className="min-w-0 flex-1 rounded-xl border border-white/10 bg-white/[0.02] px-4 py-3 font-mono text-sm uppercase tracking-wider text-white placeholder:text-slate-600 transition focus:border-accent/60 focus:outline-none focus:ring-2 focus:ring-accent/15"
               />
               <button

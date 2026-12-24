@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
 import { Zap } from "lucide-react";
 import PCBBackground from "./components/PCBBackground";
 import Navbar from "./components/Navbar";
@@ -16,11 +16,6 @@ import Organizer from "./components/Organizer";
 import Footer from "./components/Footer";
 import MobileCTA from "./components/MobileCTA";
 import ScrollTop from "./components/ScrollTop";
-import JoinTeam from "./components/JoinTeam";
-import AcceptReceipt from "./components/AcceptReceipt";
-import AdminPanel from "./components/AdminPanel";
-import AdminLogin from "./components/AdminLogin";
-import ScannerPanel from "./components/ScannerPanel";
 import { AuthProvider, useAuth } from "./lib/auth";
 import { TeamPassProvider } from "./context/TeamPassProvider";
 import { isSupabaseConfigured } from "./lib/supabase";
@@ -30,6 +25,13 @@ import {
   type InvitePayload,
   type ReceiptPayload,
 } from "./lib/teamJoin";
+
+/* Code-split heavy overlays so html5-qrcode and admin tooling never slow the landing page */
+const JoinTeam = lazy(() => import("./components/JoinTeam"));
+const AcceptReceipt = lazy(() => import("./components/AcceptReceipt"));
+const AdminPanel = lazy(() => import("./components/AdminPanel"));
+const AdminLogin = lazy(() => import("./components/AdminLogin"));
+const ScannerPanel = lazy(() => import("./components/ScannerPanel"));
 
 const TICKER = [
   "Solder Real Hardware",
@@ -42,6 +44,21 @@ const TICKER = [
   "3 Days of Building",
 ];
 
+function OverlayFallback({ label }: { label: string }) {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="fixed inset-0 z-[70] flex items-center justify-center bg-obsidian/85 backdrop-blur-sm"
+    >
+      <div className="flex items-center gap-3 rounded-full border border-white/12 bg-ink px-5 py-3 text-sm font-semibold text-slate-200 shadow-2xl">
+        <span className="h-2 w-2 rounded-full bg-accent animate-ping" />
+        {label}
+      </div>
+    </div>
+  );
+}
+
 function Ticker() {
   const row = [...TICKER, ...TICKER];
   return (
@@ -50,10 +67,10 @@ function Ticker() {
         {row.map((t, i) => (
           <span
             key={i}
-            className="flex items-center gap-10 whitespace-nowrap text-[11px] font-semibold uppercase tracking-[0.3em] text-slate-600"
+            className="flex items-center gap-10 whitespace-nowrap text-[11px] font-semibold uppercase tracking-[0.3em] text-slate-500"
           >
             {t}
-            <Zap className="h-3 w-3 fill-brand/60 text-brand/60" />
+            <Zap className="h-3 w-3 fill-brand/70 text-brand/70" />
           </span>
         ))}
       </div>
@@ -108,72 +125,112 @@ function Site() {
 
   return (
     <div className="relative min-h-screen bg-obsidian font-sans text-slate-100">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-full focus:bg-accent focus:px-4 focus:py-2 focus:text-sm focus:font-extrabold focus:text-obsidian"
+      >
+        Skip to content
+      </a>
+
       <PCBBackground />
       <Navbar />
-      <main className="relative z-10">
+
+      <main id="main-content" className="relative z-10">
         <Hero />
         <Ticker />
-        <Roadmap />
-        <Schedule />
-        <Highlights />
-        <Organizer />
-        <PrepHub />
-        <Pricing />
-        <EyantraLab />
+        <div className="section-defer">
+          <Roadmap />
+        </div>
+        <div className="section-defer">
+          <Schedule />
+        </div>
+        <div className="section-defer">
+          <Highlights />
+        </div>
+        <div className="section-defer">
+          <Organizer />
+        </div>
+        <div className="section-defer">
+          <PrepHub />
+        </div>
+        <div className="section-defer">
+          <Pricing />
+        </div>
+        <div className="section-defer">
+          <EyantraLab />
+        </div>
         <Registration />
-        <FAQ />
-        <FinalCTA />
+        <div className="section-defer">
+          <FAQ />
+        </div>
+        <div className="section-defer">
+          <FinalCTA />
+        </div>
       </main>
-      <div className="relative z-10">
+
+      <div className="relative z-10 section-defer">
         <Footer />
       </div>
+
       <MobileCTA />
       <ScrollTop />
 
-      {joinInvite && <JoinTeam invite={joinInvite} onClose={closeOverlays} />}
-      {receipt && <AcceptReceipt receipt={receipt} onClose={closeOverlays} />}
+      {joinInvite && (
+        <Suspense fallback={<OverlayFallback label="Loading team invite…" />}>
+          <JoinTeam invite={joinInvite} onClose={closeOverlays} />
+        </Suspense>
+      )}
+
+      {receipt && (
+        <Suspense fallback={<OverlayFallback label="Loading join request…" />}>
+          <AcceptReceipt receipt={receipt} onClose={closeOverlays} />
+        </Suspense>
+      )}
+
       {admin &&
         (authLoading ? (
-          <div className="fixed inset-0 z-[70] flex items-center justify-center bg-obsidian/85 backdrop-blur-sm">
-            <p className="text-sm text-slate-400">Verifying admin session…</p>
-          </div>
+          <OverlayFallback label="Verifying admin session…" />
         ) : adminAccess ? (
-          <AdminPanel onClose={closeOverlays} />
+          <Suspense fallback={<OverlayFallback label="Loading admin panel…" />}>
+            <AdminPanel onClose={closeOverlays} />
+          </Suspense>
         ) : isSupabaseConfigured && isScanner ? (
-          /* logged in as scanner but opened admin panel — route to scanner */
-          <ScannerPanel onClose={closeOverlays} />
+          <Suspense fallback={<OverlayFallback label="Loading scanner panel…" />}>
+            <ScannerPanel onClose={closeOverlays} />
+          </Suspense>
         ) : (
-          <AdminLogin
-            onClose={closeOverlays}
-            localMode={!isSupabaseConfigured}
-            onSuccess={() => {
-              if (!isSupabaseConfigured) setLocalAdmin(true);
-              else setAdmin(true);
-            }}
-          />
+          <Suspense fallback={<OverlayFallback label="Loading login…" />}>
+            <AdminLogin
+              mode="admin"
+              onClose={closeOverlays}
+              localMode={!isSupabaseConfigured}
+              onSuccess={() => {
+                if (!isSupabaseConfigured) setLocalAdmin(true);
+                else setAdmin(true);
+              }}
+            />
+          </Suspense>
         ))}
+
       {scanner &&
         (authLoading ? (
-          <div className="fixed inset-0 z-[70] flex items-center justify-center bg-obsidian/85 backdrop-blur-sm">
-            <p className="text-sm text-slate-400">Verifying scanner session…</p>
-          </div>
-        ) : scannerAccess ? (
-          <ScannerPanel onClose={closeOverlays} />
-        ) : isSupabaseConfigured && isAdmin ? (
-          /* logged in as admin but opened scanner panel — route to admin */
-          <AdminPanel onClose={closeOverlays} />
+          <OverlayFallback label="Verifying scanner session…" />
+        ) : scannerAccess || (isSupabaseConfigured && isAdmin) ? (
+          <Suspense fallback={<OverlayFallback label="Loading scanner panel…" />}>
+            <ScannerPanel onClose={closeOverlays} />
+          </Suspense>
         ) : (
-          <AdminLogin
-            onClose={() => {
-              setScanner(false);
-              closeOverlays();
-            }}
-            localMode={!isSupabaseConfigured}
-            onSuccess={() => {
-              if (!isSupabaseConfigured) setLocalScanner(true);
-              else setScanner(true);
-            }}
-          />
+          <Suspense fallback={<OverlayFallback label="Loading login…" />}>
+            <AdminLogin
+              mode="scanner"
+              onClose={closeOverlays}
+              localMode={!isSupabaseConfigured}
+              onSuccess={() => {
+                if (!isSupabaseConfigured) setLocalScanner(true);
+                else setScanner(true);
+              }}
+            />
+          </Suspense>
         ))}
     </div>
   );

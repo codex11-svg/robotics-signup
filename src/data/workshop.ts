@@ -31,7 +31,7 @@ function istDate(
   minute = 0
 ): Date {
   return new Date(
-    Date.UTC(year, month, day, hour - 5, minute - IST_OFFSET_MINUTES)
+    Date.UTC(year, month, day, hour, minute - IST_OFFSET_MINUTES)
   );
 }
 
@@ -242,11 +242,11 @@ export function buildICS(): string {
     const end = istDate(2027, 0, 10 + i, 17, 0);
     return [
       "BEGIN:VEVENT",
-      `UID:soet-aiktc-workshop-day${i + 1}@aiktc.ac.in`,
+      `UID:engineer-mode-2-day${i + 1}@aiktc.ac.in`,
       `DTSTAMP:${icsStamp()}`,
       `DTSTART;TZID=Asia/Kolkata:${istWallDate(start)}`,
       `DTEND;TZID=Asia/Kolkata:${istWallDate(end)}`,
-      `SUMMARY:Robotics & Electronics Workshop — Day ${i + 1}: ${SCHEDULE[i].title}`,
+      `SUMMARY:Engineer Mode 2.0 — Day ${i + 1}: ${SCHEDULE[i].title}`,
       `DESCRIPTION:${SCHEDULE[i].tagline}. Bring your laptop, charger and Registration ID.`,
       "LOCATION:Anjuman Islam Kalsekar Technical Campus",
       "END:VEVENT",

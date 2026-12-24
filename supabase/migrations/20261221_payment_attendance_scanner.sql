@@ -58,11 +58,16 @@ create or replace function public.mark_attendance(p_registration_id text)
 returns json
 language plpgsql
 security definer
-stable
+volatile
+set search_path = pg_catalog, public, pg_temp
 as $$
 declare
   v_team public.teams%rowtype;
 begin
+  if not (public.am_i_scanner() or public.am_i_admin()) then
+    return json_build_object('ok', false, 'error', 'Not authorized.');
+  end if;
+
   select * into v_team
   from public.teams
   where registration_id = p_registration_id;
@@ -73,24 +78,18 @@ begin
 
   update public.teams
   set attended = true,
-      attended_at = now()
+      attended_at = coalesce(attended_at, now())
   where id = v_team.id;
 
   return json_build_object('ok', true);
 end;
 $$;
 
-revoke all on function public.mark_attendance(text) from public;
-grant execute on function public.mark_attendance(text) to anon, authenticated;
+revoke all on function public.mark_attendance(text) from public, anon;
+grant execute on function public.mark_attendance(text) to authenticated;
 
--- ---------------------------------------------------------------------
---  Teams RLS: allow public to update payment_utr (self-service UTR paste)
--- ---------------------------------------------------------------------
-
-create policy "public can update own payment utr"
-  on public.teams for update to anon, authenticated
-  using (true)
-  with check (true);
+-- NOTE: Self-service payment UTR updates go strictly through set_payment_utr() RPC;
+-- no public UPDATE RLS policy is granted on public.teams.
 
 -- ---------------------------------------------------------------------
 --  Updated team lookup now exposes payment + attendance fields
@@ -139,6 +138,7 @@ begin
     'approved',      v_team.approved,
     'whatsappGroupLink', v_team.whatsapp_group_link,
     'paymentUTR',    v_team.payment_utr,
+    'paymentMethod', v_team.payment_method,
     'paymentStatus', v_team.payment_status,
     'attended',      v_team.attended,
     'attendedAt',    v_team.attended_at

@@ -3,7 +3,6 @@ import { fileURLToPath } from "url";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
-import { viteSingleFile } from "vite-plugin-singlefile";
 import { GET as teamPassStatus } from "./app/api/team-pass/status/route";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -52,10 +51,34 @@ function teamPassStatusApi(): Plugin {
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), tailwindcss(), viteSingleFile(), teamPassStatusApi()],
+  plugins: [react(), tailwindcss(), teamPassStatusApi()],
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "src"),
+    },
+  },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes("node_modules/react") || id.includes("node_modules/react-dom")) {
+            return "react-vendor";
+          }
+          if (id.includes("node_modules/@supabase")) {
+            return "supabase-vendor";
+          }
+          if (id.includes("node_modules/html5-qrcode")) {
+            return "qr-scanner-vendor";
+          }
+          if (id.includes("node_modules/qrcode")) {
+            return "qr-generator-vendor";
+          }
+          if (id.includes("node_modules/lucide-react")) {
+            return "icons-vendor";
+          }
+          return undefined;
+        },
+      },
     },
   },
 });

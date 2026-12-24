@@ -54,7 +54,7 @@ function Field({
 
 const inputCls = (err?: string) =>
   cn(
-    "w-full rounded-xl border bg-white/[0.02] px-4 py-3.5 text-[15px] text-white placeholder:text-slate-600 transition focus:outline-none focus:ring-2",
+    "w-full rounded-xl border bg-white/[0.03] px-4 py-3.5 text-[15px] text-white placeholder:text-slate-600 transition focus:outline-none focus:ring-2",
     err
       ? "border-red-400/70 focus:border-red-400 focus:ring-red-400/20"
       : "border-white/10 focus:border-accent/60 focus:ring-accent/15"
@@ -85,10 +85,15 @@ export default function JoinTeam({
 
   useEffect(() => {
     document.body.style.overflow = "hidden";
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
     return () => {
       document.body.style.overflow = "";
+      window.removeEventListener("keydown", onKey);
     };
-  }, []);
+  }, [onClose]);
 
   const expired = isExpired(invite.exp);
   const alreadyJoined = joined?.tid === invite.tid;
@@ -113,13 +118,20 @@ export default function JoinTeam({
       setErrors(e);
       return;
     }
+
+    setBusy(true);
     const dup = await checkDuplicate(form.email, form.phone, "");
+    if (dup.error) {
+      setBusy(false);
+      setErrors({ email: dup.error });
+      return;
+    }
     if (dup.duplicate) {
+      setBusy(false);
       setErrors({ email: "This email or phone already has a registration." });
       return;
     }
 
-    setBusy(true);
     const member: MemberDetails = {
       name: form.name.trim(),
       email: form.email.trim(),
@@ -148,8 +160,6 @@ export default function JoinTeam({
       ``,
       `Please confirm my seat by opening this join receipt on your device:`,
       receiptLink,
-      ``,
-      `My Registration ID: ${invite.tid}`,
     ].join("\n");
     window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank", "noopener");
   };
@@ -168,18 +178,23 @@ export default function JoinTeam({
   const viewPass = () => {
     onClose();
     window.setTimeout(
-      () => document.getElementById("register")?.scrollIntoView({ behavior: "smooth" }),
+      () => document.getElementById("team-pass")?.scrollIntoView({ behavior: "smooth" }),
       120
     );
   };
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-end justify-center sm:items-center sm:p-4">
+    <div
+      className="fixed inset-0 z-[70] flex items-end justify-center sm:items-center sm:p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="join-team-title"
+    >
       <div className="absolute inset-0 bg-obsidian/80 backdrop-blur-sm" onClick={onClose} />
       <div className="relative max-h-[92vh] w-full max-w-lg animate-pop overflow-y-auto rounded-t-3xl border border-white/12 bg-ink p-6 sm:rounded-3xl sm:p-8">
         <button
           onClick={onClose}
-          aria-label="Close"
+          aria-label="Close join team dialog"
           className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full border border-white/10 text-slate-400 transition hover:text-white"
         >
           <X className="h-4.5 w-4.5" />
@@ -188,7 +203,9 @@ export default function JoinTeam({
         {/* header */}
         <div className="flex items-center gap-2.5">
           <Ticket className="h-5 w-5 text-accent" />
-          <h2 className="font-display text-xl font-bold text-white">Join Team</h2>
+          <h2 id="join-team-title" className="font-display text-xl font-bold text-white">
+            Join Team
+          </h2>
           <span className="ml-auto mr-8 inline-flex items-center gap-1.5 rounded-full border border-accent/30 bg-accent/5 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-accent">
             <ShieldCheck className="h-3 w-3" />
             Secure Invite
@@ -210,12 +227,11 @@ export default function JoinTeam({
             </span>
           </div>
           <p className="mt-3 text-xs leading-relaxed text-slate-500">
-            Elite Club • Electronics & Computer Science Engineering • Anjuman Islam Kalsekar Technical Campus. Your details go only to the team leader — your seat is
+            Elite Club • ECS, AIKTC. Your details go only to the team leader — your seat is
             confirmed once they accept your receipt.
           </p>
         </div>
 
-        {/* ---- states ---- */}
         {expired ? (
           <div className="mt-6 flex items-start gap-3 rounded-2xl border border-brand/40 bg-brand/10 p-4">
             <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-brand" />
@@ -245,7 +261,6 @@ export default function JoinTeam({
             </p>
           </div>
         ) : receiptLink ? (
-          /* ---- receipt sent ---- */
           <div className="mt-6">
             <div className="flex items-center gap-3">
               <span className="flex h-11 w-11 items-center justify-center rounded-full bg-accent/15 ring-1 ring-accent/40">
@@ -297,7 +312,6 @@ export default function JoinTeam({
             </p>
           </div>
         ) : alreadyJoined ? (
-          /* ---- already joined this team ---- */
           <div className="mt-6">
             <div className="flex items-center gap-3">
               <span className="flex h-11 w-11 items-center justify-center rounded-full bg-accent/15 ring-1 ring-accent/40">
@@ -319,7 +333,6 @@ export default function JoinTeam({
             </button>
           </div>
         ) : (
-          /* ---- join form ---- */
           <form onSubmit={submit} noValidate className="mt-6 space-y-5">
             <Field label="Invite Code" icon={ShieldCheck} error={errors.code}>
               <input
@@ -387,7 +400,8 @@ export default function JoinTeam({
               {busy ? "Claiming your seat…" : "Claim My Seat"}
             </button>
             <p className="text-center text-xs text-slate-500">
-              ₹600 per team of 4 — ₹150 per head — pay at the venue. Your leader confirms your seat.
+              ₹600 per team of 4 (₹150 per head, paid by your team leader). Your leader confirms
+              your seat.
             </p>
           </form>
         )}

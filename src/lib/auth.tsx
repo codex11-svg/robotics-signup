@@ -29,65 +29,104 @@ const AuthContext = createContext<AuthState>({
   signOut: async () => {},
 });
 
+async function fetchRoles(): Promise<{ isAdmin: boolean; isScanner: boolean }> {
+  if (!supabase) return { isAdmin: false, isScanner: false };
+  const [adminRes, scannerRes] = await Promise.all([
+    supabase.rpc("am_i_admin"),
+    supabase.rpc("am_i_scanner"),
+  ]);
+  return {
+    isAdmin: !adminRes.error && adminRes.data === true,
+    isScanner: !scannerRes.error && scannerRes.data === true,
+  };
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
   const [isScanner, setIsScanner] = useState(false);
-  const [loading, setLoading] = useState(isSupabaseConfigured);
+  const [sessionReady, setSessionReady] = useState(!isSupabaseConfigured);
+  const [rolesReady, setRolesReady] = useState(!isSupabaseConfigured);
 
-  const checkAdmin = useCallback(async () => {
-    if (!supabase) return false;
-    const { data, error } = await supabase.rpc("am_i_admin");
-    return !error && data === true;
-  }, []);
-
-  const checkScanner = useCallback(async () => {
-    if (!supabase) return false;
-    const { data, error } = await supabase.rpc("am_i_scanner");
-    return !error && data === true;
-  }, []);
-
+  /* Load initial session and subscribe WITHOUT calling async RPCs inside onAuthStateChange */
   useEffect(() => {
-    if (!supabase) {
-      setLoading(false);
+    if (!supabase) return;
+    let active = true;
+
+    supabase.auth
+      .getSession()
+      .then(({ data }) => {
+        if (!active) return;
+        setSession(data.session);
+        setSessionReady(true);
+      })
+      .catch(() => {
+        if (!active) return;
+        setSession(null);
+        setSessionReady(true);
+      });
+
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, s) => {
+      setSession(s);
+    });
+
+    return () => {
+      active = false;
+      listener.subscription.unsubscribe();
+    };
+  }, []);
+
+  /* Resolve roles whenever the signed-in user changes */
+  const userId = session?.user?.id ?? null;
+  useEffect(() => {
+    if (!supabase) return;
+    if (!sessionReady) return;
+    let active = true;
+
+    if (!userId) {
+      setIsAdmin(false);
+      setIsScanner(false);
+      setRolesReady(true);
       return;
     }
-    supabase.auth.getSession().then(async ({ data }) => {
-      setSession(data.session);
-      const s = data.session;
-      setIsAdmin(s ? await checkAdmin() : false);
-      setIsScanner(s ? await checkScanner() : false);
-      setLoading(false);
-    });
-    const { data: listener } = supabase.auth.onAuthStateChange(async (_event, s) => {
-      setSession(s);
-      const admin = s ? await checkAdmin() : false;
-      const scanner = s ? await checkScanner() : false;
-      setIsAdmin(admin);
-      setIsScanner(scanner);
-    });
-    return () => listener.subscription.unsubscribe();
-  }, [checkAdmin, checkScanner]);
 
-  const signIn = useCallback(
-    async (email: string, password: string) => {
-      if (!supabase) return { ok: false, error: "Supabase is not configured." };
-      const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-      if (error || !data.session) {
-        return { ok: false, error: "Invalid email or password." };
-      }
-      const admin = await checkAdmin();
-      const scanner = await checkScanner();
-      if (!admin && !scanner) {
-        await supabase.auth.signOut();
-        return { ok: false, error: "This account does not have organizer or scanner access." };
-      }
-      setIsAdmin(admin);
-      setIsScanner(scanner);
-      return { ok: true };
-    },
-    [checkAdmin, checkScanner]
-  );
+    setRolesReady(false);
+    fetchRoles()
+      .then((roles) => {
+        if (!active) return;
+        setIsAdmin(roles.isAdmin);
+        setIsScanner(roles.isScanner);
+        setRolesReady(true);
+      })
+      .catch(() => {
+        if (!active) return;
+        setIsAdmin(false);
+        setIsScanner(false);
+        setRolesReady(true);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [userId, sessionReady]);
+
+  const signIn = useCallback(async (email: string, password: string) => {
+    if (!supabase) return { ok: false, error: "Supabase is not configured." };
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+    if (error || !data.session) {
+      return { ok: false, error: "Invalid email or password." };
+    }
+    const roles = await fetchRoles();
+    if (!roles.isAdmin && !roles.isScanner) {
+      await supabase.auth.signOut();
+      return { ok: false, error: "This account does not have organizer or scanner access." };
+    }
+    setSession(data.session);
+    setIsAdmin(roles.isAdmin);
+    setIsScanner(roles.isScanner);
+    setRolesReady(true);
+    return { ok: true };
+  }, []);
 
   const signOut = useCallback(async () => {
     if (supabase) await supabase.auth.signOut();
@@ -95,6 +134,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setIsAdmin(false);
     setIsScanner(false);
   }, []);
+
+  const loading = isSupabaseConfigured && (!sessionReady || !rolesReady);
 
   return (
     <AuthContext.Provider

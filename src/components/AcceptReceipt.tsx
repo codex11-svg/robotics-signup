@@ -20,13 +20,19 @@ export default function AcceptReceipt({
   const [registry, setRegistry] = useLocalStorage<RegistryEntry[]>("eyw-registrations", []);
   const [done, setDone] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   useEffect(() => {
     document.body.style.overflow = "hidden";
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
     return () => {
       document.body.style.overflow = "";
+      window.removeEventListener("keydown", onKey);
     };
-  }, []);
+  }, [onClose]);
 
   const check = useMemo(
     () => (pass ? verifyReceipt(receipt, pass, registry) : null),
@@ -35,8 +41,12 @@ export default function AcceptReceipt({
 
   const confirm = async () => {
     if (!pass || busy) return;
+    setSaveError(null);
     const res = applyReceiptToPass(pass, receipt, registry);
-    if (!res.ok) return;
+    if (!res.ok) {
+      setSaveError(res.error);
+      return;
+    }
     setBusy(true);
     const saved = await addMemberToTeam(pass.id, {
       name: receipt.m.name,
@@ -45,6 +55,7 @@ export default function AcceptReceipt({
     });
     if (!saved.ok) {
       setBusy(false);
+      setSaveError(saved.error ?? "Could not add this teammate. Please try again.");
       return;
     }
     setPass(res.pass);
@@ -57,12 +68,17 @@ export default function AcceptReceipt({
   const m = receipt.m;
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-end justify-center sm:items-center sm:p-4">
+    <div
+      className="fixed inset-0 z-[70] flex items-end justify-center sm:items-center sm:p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="accept-receipt-title"
+    >
       <div className="absolute inset-0 bg-obsidian/80 backdrop-blur-sm" onClick={onClose} />
       <div className="relative max-h-[92vh] w-full max-w-lg animate-pop overflow-y-auto rounded-t-3xl border border-white/12 bg-ink p-6 sm:rounded-3xl sm:p-8">
         <button
           onClick={onClose}
-          aria-label="Close"
+          aria-label="Close join request"
           className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full border border-white/10 text-slate-400 transition hover:text-white"
         >
           <X className="h-4.5 w-4.5" />
@@ -70,7 +86,9 @@ export default function AcceptReceipt({
 
         <div className="flex items-center gap-2.5">
           <User className="h-5 w-5 text-accent" />
-          <h2 className="font-display text-xl font-bold text-white">Join Request</h2>
+          <h2 id="accept-receipt-title" className="font-display text-xl font-bold text-white">
+            Join Request
+          </h2>
         </div>
         <p className="mt-2 text-sm text-slate-400">
           A friend claimed a seat on team{" "}
@@ -136,13 +154,21 @@ export default function AcceptReceipt({
               </p>
             </div>
 
+            {saveError && (
+              <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-red-400/40 bg-red-400/10 p-3.5 text-sm text-red-200">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>{saveError}</span>
+              </div>
+            )}
+
             <div className="mt-5 flex gap-2.5">
               <button
-                onClick={confirm}
-                className="flex flex-1 items-center justify-center gap-2 rounded-full bg-brand px-4 py-3.5 text-sm font-extrabold text-obsidian transition hover:bg-brand-soft"
+                onClick={() => void confirm()}
+                disabled={busy}
+                className="flex flex-1 items-center justify-center gap-2 rounded-full bg-brand px-4 py-3.5 text-sm font-extrabold text-obsidian transition hover:bg-brand-soft disabled:cursor-wait disabled:opacity-70"
               >
                 <Check className="h-4.5 w-4.5" strokeWidth={3} />
-                Add to Team
+                {busy ? "Adding…" : "Add to Team"}
               </button>
               <button
                 onClick={onClose}

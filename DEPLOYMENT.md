@@ -26,9 +26,10 @@ The schema in [`supabase/schema.sql`](./supabase/schema.sql) has been applied to
 project. It creates the `teams`, `members`, and `admins` tables, Row Level Security
 policies, and registration RPC functions.
 
-Existing deployments should also apply
-[`supabase/migrations/20261221_team_approval_whatsapp.sql`](./supabase/migrations/20261221_team_approval_whatsapp.sql)
-to add registration approval and per-team WhatsApp group access.
+Existing deployments should apply the migrations in `supabase/migrations/` in order:
+1. [`20261221_team_approval_whatsapp.sql`](./supabase/migrations/20261221_team_approval_whatsapp.sql)
+2. [`20261221_payment_attendance_scanner.sql`](./supabase/migrations/20261221_payment_attendance_scanner.sql)
+3. [`20261224_harden_security_fees_and_indexes.sql`](./supabase/migrations/20261224_harden_security_fees_and_indexes.sql)
 
 ## Step 2 — Create the admin user
 
@@ -106,7 +107,7 @@ SPA routing.
 - The **anon key is safe to ship** in the browser — Row Level Security is the real guard.
   Never expose the `service_role` key in frontend code.
 - Registration IDs act as credentials for pass lookup — treat them like passwords.
-- Invite links never contain the Registration ID or leader's personal details.
+- Invite links never contain the leader's personal contact details (email, phone, college); they carry only the team ID, team name, seats taken, expiry, invite code, and integrity hash.
 - Admin accounts are created manually in the dashboard; public sign-up stays disabled.
 
 ## Tests

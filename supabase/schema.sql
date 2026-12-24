@@ -1,11 +1,11 @@
 -- =====================================================================
---  3-Day Robotics & Electronics Workshop — Supabase schema
---  Organized by SOET, AIKTC in collaboration with e-Yantra, IIT Bombay
+--  Engineer Mode 2.0 — Supabase schema (synced with live migrations)
+--  Organized by Elite Club • ECS, AIKTC
 --
 --  HOW TO USE:
 --  1. Create a project at https://supabase.com
 --  2. Open SQL Editor → New query → paste this whole file → Run
---  3. Create the admin user (see instructions at the bottom)
+--  3. Create the admin & scanner users (see instructions at the bottom)
 --  4. Copy the Project URL + anon key into your Vercel env vars
 -- =====================================================================
 
@@ -14,24 +14,24 @@
 -- ---------------------------------------------------------------------
 
 create table public.teams (
-  id              uuid primary key default gen_random_uuid(),
-  registration_id text unique not null,
-  team_name       text not null,
-  size            int  not null default 1 check (size between 1 and 4),
-  total_fee       int  not null default 0,
-  leader_name     text not null,
-  leader_email    text not null,
-  leader_phone    text not null,
-  leader_college  text not null,
-  leader_dept     text not null,
-  approved        boolean not null default false,
+  id                  uuid primary key default gen_random_uuid(),
+  registration_id     text unique not null,
+  team_name           text not null,
+  size                int  not null default 1 check (size between 1 and 4),
+  total_fee           int  not null default 600,
+  leader_name         text not null,
+  leader_email        text not null,
+  leader_phone        text not null,
+  leader_college      text not null,
+  leader_dept         text not null,
+  approved            boolean not null default false,
   whatsapp_group_link text,
-  payment_utr     text,
-  payment_method  text not null default 'upi',
-  payment_status  text not null default 'pending',
-  attended        boolean not null default false,
-  attended_at     timestamptz,
-  created_at      timestamptz default now()
+  payment_utr         text,
+  payment_method      text not null default 'upi',
+  payment_status      text not null default 'pending',
+  attended            boolean not null default false,
+  attended_at         timestamptz,
+  created_at          timestamptz default now()
 );
 
 create table public.members (
@@ -55,8 +55,14 @@ create table public.scanners (
   created_at timestamptz default now()
 );
 
+-- Indexes & uniqueness constraints
+create index members_team_id_idx on public.members (team_id);
+create unique index teams_team_name_lower_idx on public.teams (lower(team_name));
+create unique index teams_leader_email_lower_idx on public.teams (lower(leader_email));
+create unique index teams_leader_phone_idx on public.teams (leader_phone);
+
 -- ---------------------------------------------------------------------
--- Helper: is the current user an admin?
+-- Role helpers (SECURITY DEFINER, authenticated only)
 -- ---------------------------------------------------------------------
 
 create or replace function public.am_i_admin()
@@ -64,90 +70,85 @@ returns boolean
 language sql
 security definer
 stable
+set search_path = pg_catalog, public, pg_temp
 as $$
   select exists (select 1 from public.admins where user_id = auth.uid());
 $$;
+
+revoke all on function public.am_i_admin() from public, anon;
+grant execute on function public.am_i_admin() to authenticated;
 
 create or replace function public.am_i_scanner()
 returns boolean
 language sql
 security definer
 stable
+set search_path = pg_catalog, public, pg_temp
 as $$
   select exists (select 1 from public.scanners where user_id = auth.uid());
 $$;
+
+revoke all on function public.am_i_scanner() from public, anon;
+grant execute on function public.am_i_scanner() to authenticated;
 
 -- ---------------------------------------------------------------------
 -- Row Level Security
 -- ---------------------------------------------------------------------
 
-alter table public.teams   enable row level security;
-alter table public.members enable row level security;
-alter table public.admins  enable row level security;
+alter table public.teams    enable row level security;
+alter table public.members  enable row level security;
+alter table public.admins   enable row level security;
+alter table public.scanners enable row level security;
 
--- Teams: anyone can register (INSERT); only admins can read/update/delete
-create policy "public can register teams"
-  on public.teams for insert to anon, authenticated
-  with check (true);
-
-create policy "admins can read all teams"
+-- Teams: public writes go strictly through SECURITY DEFINER RPCs
+create policy "admins and scanners can read teams"
   on public.teams for select to authenticated
-  using (public.am_i_admin());
+  using ((select public.am_i_admin()) or (select public.am_i_scanner()));
+
+create policy "admins can insert teams"
+  on public.teams for insert to authenticated
+  with check ((select public.am_i_admin()));
 
 create policy "admins can update teams"
   on public.teams for update to authenticated
-  using (public.am_i_admin())
-  with check (public.am_i_admin());
+  using ((select public.am_i_admin()))
+  with check ((select public.am_i_admin()));
 
 create policy "admins can delete teams"
   on public.teams for delete to authenticated
-  using (public.am_i_admin());
+  using ((select public.am_i_admin()));
 
--- Members: anyone can be added (INSERT, gated by the signed receipt in the
--- app); only admins can read/update/delete
-create policy "public can add members"
-  on public.members for insert to anon, authenticated
-  with check (true);
-
+-- Members: public writes go strictly through SECURITY DEFINER RPCs
 create policy "admins can read all members"
   on public.members for select to authenticated
-  using (public.am_i_admin());
+  using ((select public.am_i_admin()));
+
+create policy "admins can insert members"
+  on public.members for insert to authenticated
+  with check ((select public.am_i_admin()));
 
 create policy "admins can update members"
   on public.members for update to authenticated
-  using (public.am_i_admin())
-  with check (public.am_i_admin());
+  using ((select public.am_i_admin()))
+  with check ((select public.am_i_admin()));
 
 create policy "admins can delete members"
   on public.members for delete to authenticated
-  using (public.am_i_admin());
+  using ((select public.am_i_admin()));
 
--- Admins table: only admins can read it (writes happen via SQL/dashboard)
+-- Admins & scanners tables
 create policy "admins can read admins"
   on public.admins for select to authenticated
-  using (public.am_i_admin());
-
-alter table public.scanners enable row level security;
+  using ((select public.am_i_admin()));
 
 create policy "scanners can read scanners"
   on public.scanners for select to authenticated
-  using (public.am_i_scanner());
-
-create policy "scanners can read all teams"
-  on public.teams for select to authenticated
-  using (public.am_i_scanner());
-
-create policy "public can update own payment utr"
-  on public.teams for update to anon, authenticated
-  using (true)
-  with check (true);
+  using ((select public.am_i_scanner()));
 
 -- ---------------------------------------------------------------------
--- Public API functions (SECURITY DEFINER — safe for anon callers)
+-- API functions (SECURITY DEFINER with pinned search_path)
 -- ---------------------------------------------------------------------
 
--- Create a team and its initial members atomically. Returning only success
--- avoids granting public SELECT access just to retrieve the internal team UUID.
 create or replace function public.register_team(
   p_registration_id text,
   p_team_name text,
@@ -161,6 +162,7 @@ create or replace function public.register_team(
 returns boolean
 language plpgsql
 security definer
+volatile
 set search_path = pg_catalog, public, pg_temp
 as $$
 declare
@@ -188,20 +190,20 @@ begin
     leader_dept
   ) values (
     p_registration_id,
-    p_team_name,
+    btrim(p_team_name),
     v_size,
     600,
-    p_leader_name,
-    p_leader_email,
-    p_leader_phone,
-    p_leader_college,
-    p_leader_dept
+    btrim(p_leader_name),
+    btrim(p_leader_email),
+    btrim(p_leader_phone),
+    btrim(p_leader_college),
+    btrim(p_leader_dept)
   )
   returning id into v_team_id;
 
   if v_size > 1 then
     insert into public.members (team_id, name, email, phone)
-    select v_team_id, m.name, m.email, m.phone
+    select v_team_id, btrim(m.name), btrim(m.email), btrim(m.phone)
     from pg_catalog.jsonb_to_recordset(p_members) as m(name text, email text, phone text);
   end if;
 
@@ -212,18 +214,21 @@ $$;
 revoke all on function public.register_team(text, text, text, text, text, text, text, jsonb) from public;
 grant execute on function public.register_team(text, text, text, text, text, text, text, jsonb) to anon, authenticated;
 
--- Look up a team by its Registration ID (the ID acts as the credential)
 create or replace function public.get_team_by_registration_id(p_registration_id text)
 returns json
 language plpgsql
 security definer
 stable
+set search_path = pg_catalog, public, pg_temp
 as $$
 declare
   v_team public.teams%rowtype;
   v_members json;
 begin
-  select * into v_team from public.teams where registration_id = p_registration_id;
+  select * into v_team
+  from public.teams
+  where registration_id = p_registration_id;
+
   if not found then
     return null;
   end if;
@@ -233,55 +238,73 @@ begin
              order by created_at),
     '[]'::json
   ) into v_members
-  from public.members where team_id = v_team.id;
+  from public.members
+  where team_id = v_team.id;
 
   return json_build_object(
-    'id',        v_team.registration_id,
-    'teamName',  v_team.team_name,
-    'size',      v_team.size,
-    'total',     v_team.total_fee,
-    'leader',    json_build_object(
-                    'name',    v_team.leader_name,
-                    'email',   v_team.leader_email,
-                    'phone',   v_team.leader_phone,
-                    'college', v_team.leader_college,
-                    'dept',    v_team.leader_dept
-                  ),
-    'members',   v_members,
-    'createdAt', v_team.created_at,
-    'approved',      v_team.approved,
+    'id',                v_team.registration_id,
+    'teamName',          v_team.team_name,
+    'size',              v_team.size,
+    'total',             v_team.total_fee,
+    'leader',            json_build_object(
+                           'name',    v_team.leader_name,
+                           'email',   v_team.leader_email,
+                           'phone',   v_team.leader_phone,
+                           'college', v_team.leader_college,
+                           'dept',    v_team.leader_dept
+                         ),
+    'members',           v_members,
+    'createdAt',         v_team.created_at,
+    'approved',          v_team.approved,
     'whatsappGroupLink', v_team.whatsapp_group_link,
-    'paymentUTR',    v_team.payment_utr,
-    'paymentStatus', v_team.payment_status,
-    'attended',      v_team.attended,
-    'attendedAt',    v_team.attended_at
+    'paymentUTR',        v_team.payment_utr,
+    'paymentMethod',     v_team.payment_method,
+    'paymentStatus',     v_team.payment_status,
+    'attended',          v_team.attended,
+    'attendedAt',        v_team.attended_at
   );
 end;
 $$;
 
--- Add / update the payment UTR on a team (self-service, called after UPI payment)
+revoke all on function public.get_team_by_registration_id(text) from public;
+grant execute on function public.get_team_by_registration_id(text) to anon, authenticated;
+
 create or replace function public.set_payment_utr(
-  p_registration_id text, p_utr text, p_method text default 'upi'
+  p_registration_id text,
+  p_utr text,
+  p_method text default 'upi'
 )
 returns json
 language plpgsql
 security definer
-stable
+volatile
+set search_path = pg_catalog, public, pg_temp
 as $$
 declare
   v_team public.teams%rowtype;
+  v_method text;
 begin
+  v_method := lower(coalesce(nullif(btrim(p_method), ''), 'upi'));
+  if v_method not in ('upi', 'cash') then
+    return json_build_object('ok', false, 'error', 'Invalid payment method.');
+  end if;
+
   select * into v_team
   from public.teams
-  where registration_id = p_registration_id;
+  where registration_id = p_registration_id
+  for update;
 
   if not found then
     return json_build_object('ok', false, 'error', 'Team not found.');
   end if;
 
+  if v_team.payment_status = 'verified' then
+    return json_build_object('ok', false, 'error', 'Payment is already verified and cannot be modified.');
+  end if;
+
   update public.teams
-  set payment_utr = p_utr,
-      payment_method = coalesce(p_method, 'upi'),
+  set payment_utr    = nullif(btrim(p_utr), ''),
+      payment_method = v_method,
       payment_status = 'pending'
   where id = v_team.id;
 
@@ -292,52 +315,56 @@ $$;
 revoke all on function public.set_payment_utr(text, text, text) from public;
 grant execute on function public.set_payment_utr(text, text, text) to anon, authenticated;
 
--- Mark attendance by Registration ID (used by scanners on mobile)
 create or replace function public.mark_attendance(p_registration_id text)
 returns json
 language plpgsql
 security definer
-stable
+volatile
+set search_path = pg_catalog, public, pg_temp
 as $$
-declare
-  v_team public.teams%rowtype;
 begin
-  select * into v_team
-  from public.teams
+  if not (public.am_i_scanner() or public.am_i_admin()) then
+    return json_build_object('ok', false, 'error', 'Not authorized.');
+  end if;
+
+  update public.teams
+  set attended    = true,
+      attended_at = coalesce(attended_at, now())
   where registration_id = p_registration_id;
 
   if not found then
     return json_build_object('ok', false, 'error', 'Team not found.');
   end if;
 
-  update public.teams
-  set attended = true,
-      attended_at = now()
-  where id = v_team.id;
-
   return json_build_object('ok', true);
 end;
 $$;
 
-revoke all on function public.mark_attendance(text) from public;
-grant execute on function public.mark_attendance(text) to anon, authenticated;
+revoke all on function public.mark_attendance(text) from public, anon;
+grant execute on function public.mark_attendance(text) to authenticated;
 
--- Check whether an email / phone / team name is already registered
 create or replace function public.check_duplicate(
-  p_email text, p_phone text, p_team_name text
+  p_email text,
+  p_phone text,
+  p_team_name text
 )
 returns json
 language plpgsql
 security definer
 stable
+set search_path = pg_catalog, public, pg_temp
 as $$
 declare
   v_id text;
+  v_email text := lower(btrim(coalesce(p_email, '')));
+  v_phone text := btrim(coalesce(p_phone, ''));
+  v_team_name text := lower(btrim(coalesce(p_team_name, '')));
 begin
-  select registration_id into v_id from public.teams
-  where lower(leader_email) = lower(p_email)
-     or leader_phone = p_phone
-     or lower(team_name) = lower(p_team_name)
+  select registration_id into v_id
+  from public.teams
+  where (v_email <> '' and lower(leader_email) = v_email)
+     or (v_phone <> '' and leader_phone = v_phone)
+     or (v_team_name <> '' and lower(team_name) = v_team_name)
   limit 1;
   if found then
     return json_build_object('duplicate', true, 'registration_id', v_id);
@@ -346,8 +373,8 @@ begin
   select t.registration_id into v_id
   from public.teams t
   join public.members m on m.team_id = t.id
-  where lower(m.email) = lower(p_email)
-     or m.phone = p_phone
+  where (v_email <> '' and lower(m.email) = v_email)
+     or (v_phone <> '' and m.phone = v_phone)
   limit 1;
   if found then
     return json_build_object('duplicate', true, 'registration_id', v_id);
@@ -357,19 +384,32 @@ begin
 end;
 $$;
 
--- Add a member to a team by Registration ID (enforces size + duplicates)
+revoke all on function public.check_duplicate(text, text, text) from public;
+grant execute on function public.check_duplicate(text, text, text) to anon, authenticated;
+
 create or replace function public.add_member_by_registration_id(
-  p_registration_id text, p_name text, p_email text, p_phone text
+  p_registration_id text,
+  p_name text,
+  p_email text,
+  p_phone text
 )
 returns json
 language plpgsql
 security definer
+volatile
+set search_path = pg_catalog, public, pg_temp
 as $$
 declare
   v_team public.teams%rowtype;
   v_size int;
+  v_email text := lower(btrim(coalesce(p_email, '')));
+  v_phone text := btrim(coalesce(p_phone, ''));
 begin
-  select * into v_team from public.teams where registration_id = p_registration_id;
+  select * into v_team
+  from public.teams
+  where registration_id = p_registration_id
+  for update;
+
   if not found then
     return json_build_object('ok', false, 'error', 'Team not found.');
   end if;
@@ -379,43 +419,47 @@ begin
     return json_build_object('ok', false, 'error', 'Team is full (4 members).');
   end if;
 
-  if exists (
-    select 1 from public.members
-    where team_id = v_team.id
-      and (lower(email) = lower(p_email) or phone = p_phone)
-  ) then
+  if lower(v_team.leader_email) = v_email or v_team.leader_phone = v_phone then
     return json_build_object('ok', false, 'error', 'This person is already on your team.');
   end if;
 
   if exists (
     select 1 from public.members
-    where lower(email) = lower(p_email) or phone = p_phone
+    where team_id = v_team.id
+      and (lower(email) = v_email or phone = v_phone)
+  ) then
+    return json_build_object('ok', false, 'error', 'This person is already on your team.');
+  end if;
+
+  if exists (
+    select 1 from public.teams
+    where lower(leader_email) = v_email or leader_phone = v_phone
+  ) or exists (
+    select 1 from public.members
+    where lower(email) = v_email or phone = v_phone
   ) then
     return json_build_object('ok', false, 'error', 'This person already has a registration.');
   end if;
 
   insert into public.members (team_id, name, email, phone)
-  values (v_team.id, p_name, p_email, p_phone);
+  values (v_team.id, btrim(p_name), btrim(p_email), v_phone);
 
   update public.teams
-  set size = v_size + 2, total_fee = 600
+  set size = v_size + 2,
+      total_fee = 600
   where id = v_team.id;
 
   return json_build_object('ok', true);
 end;
 $$;
 
+revoke all on function public.add_member_by_registration_id(text, text, text, text) from public;
+grant execute on function public.add_member_by_registration_id(text, text, text, text) to anon, authenticated;
+
 -- =====================================================================
---  CREATE THE ADMIN USER (run these steps after the schema above)
+--  CREATE THE ADMIN & SCANNER USERS (run after the schema above)
 -- =====================================================================
 --  1. Supabase Dashboard → Authentication → Users → "Add user"
---     Enter the organizer's email + a strong password → Create user.
---  2. Copy the new user's ID (UUID) from the users list.
---  3. Run this in the SQL Editor (replace the placeholders):
---
---     insert into public.admins (user_id, email)
---     values ('<USER_UUID>', '<admin@email.com>');
---
---  4. IMPORTANT: Dashboard → Authentication → Providers → Email →
---     turn OFF "Allow new users to sign up" so only admins can log in.
+--  2. Copy each user's UUID and insert into public.admins / public.scanners.
+--  3. Keep Authentication → Providers → Email → "Allow new users to sign up" OFF.
 -- =====================================================================

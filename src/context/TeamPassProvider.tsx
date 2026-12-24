@@ -121,6 +121,26 @@ function recordFromJoined(joined: JoinedLegacy): TeamPassRecordExt {
   };
 }
 
+function sameRecord(a: TeamPassRecordExt | null, b: TeamPassRecordExt | null): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  if (
+    a.registrationId !== b.registrationId ||
+    a.teamName !== b.teamName ||
+    a.approvalStatus !== b.approvalStatus ||
+    a.lastCheckedAt !== b.lastCheckedAt ||
+    a.isCachedFallback !== b.isCachedFallback ||
+    a.leaderId !== b.leaderId ||
+    a.whatsappGroupLink !== b.whatsappGroupLink ||
+    a.members.length !== b.members.length
+  ) {
+    return false;
+  }
+  return a.members.every(
+    (m, i) => m.id === b.members[i].id && m.name === b.members[i].name && m.rollNo === b.members[i].rollNo
+  );
+}
+
 export function recordFromTeamPass(
   pass: LegacyPass,
   prev?: TeamPassRecordExt | null
@@ -131,10 +151,7 @@ export function recordFromTeamPass(
     lastCheckedAt: base?.lastCheckedAt ?? null,
     isCachedFallback: base?.isCachedFallback ?? false,
   });
-  if (!pass.approved && base?.approvalStatus === "approved") {
-    merged.approvalStatus = "approved";
-  }
-  merged.whatsappGroupLink = pass.whatsappGroupLink ?? base?.whatsappGroupLink ?? null;
+  merged.whatsappGroupLink = pass.whatsappGroupLink ?? null;
   return merged;
 }
 
@@ -174,7 +191,8 @@ export function TeamPassProvider({ children }: { children: ReactNode }) {
 
     setRecordState((prev) => {
       if (legacy?.id && legacy.teamName) {
-        return recordFromTeamPass(legacy as unknown as LegacyPass, prev);
+        const next = recordFromTeamPass(legacy as unknown as LegacyPass, prev);
+        return sameRecord(prev, next) ? prev : next;
       }
       if (joined?.tid && joined.teamName) {
         if (prev && prev.registrationId === joined.tid) return prev;
@@ -203,10 +221,48 @@ export function TeamPassProvider({ children }: { children: ReactNode }) {
     setStatus("loading");
 
     const search = new URLSearchParams(window.location.search);
+    const forceMockError = search.get("mockError") === "1";
+    const forceMock404 = search.get("mock404") === "1";
+
+    /* In production with Supabase configured (and no dev mock flags), read
+     * directly from the authoritative database instead of the dev-only Vite
+     * middleware endpoint (which does not exist on static Vercel hosting). */
+    if (isSupabaseConfigured && !forceMockError && !forceMock404) {
+      try {
+        const fresh = await fetchTeam(current.registrationId);
+        if (!fresh) {
+          setNotFound(true);
+          setStatus("ready");
+          return;
+        }
+        const checkedAt = new Date().toISOString();
+        setRecordState((prev) => {
+          if (!prev) return prev;
+          const next = recordFromTeamPass(fresh, {
+            ...prev,
+            lastCheckedAt: checkedAt,
+            isCachedFallback: false,
+          });
+          return sameRecord(prev, next) ? prev : next;
+        });
+        /* Keep legacy operational pass key synced so WhatsApp/members stay fresh */
+        writeJSON("eyw-team-pass", fresh);
+        setNotFound(false);
+        setStatus("ready");
+      } catch {
+        setRecordState((prev) => (prev ? { ...prev, isCachedFallback: true } : prev));
+        setError("We couldn't reach the approval service. Showing your last saved status.");
+        setStatus("error");
+      } finally {
+        setIsChecking(false);
+      }
+      return;
+    }
+
     const url = new URL(TEAM_PASS_API_PATH, window.location.origin);
     url.searchParams.set("registrationId", current.registrationId);
-    if (search.get("mockError") === "1") url.searchParams.set("mockError", "1");
-    if (search.get("mock404") === "1") url.searchParams.set("mock404", "1");
+    if (forceMockError) url.searchParams.set("mockError", "1");
+    if (forceMock404) url.searchParams.set("mock404", "1");
 
     const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(), APPROVAL_TIMEOUT_MS);
@@ -225,14 +281,11 @@ export function TeamPassProvider({ children }: { children: ReactNode }) {
           if (fresh) {
             setRecordState((prev) =>
               prev
-                ? {
+                ? recordFromTeamPass(fresh, {
                     ...prev,
-                    teamName: fresh.teamName,
-                    approvalStatus: fresh.approved ? "approved" : "pending",
                     lastCheckedAt: new Date().toISOString(),
                     isCachedFallback: false,
-                    whatsappGroupLink: fresh.whatsappGroupLink ?? prev.whatsappGroupLink ?? null,
-                  }
+                  })
                 : prev
             );
             setNotFound(false);
@@ -248,6 +301,11 @@ export function TeamPassProvider({ children }: { children: ReactNode }) {
 
       if (!response.ok) throw new Error(`Status request failed (${response.status})`);
 
+      const contentType = response.headers.get("content-type") ?? "";
+      if (!contentType.includes("application/json")) {
+        throw new Error("Status endpoint did not return JSON.");
+      }
+
       const data = (await response.json()) as {
         registrationId: string;
         teamName: string;
@@ -258,7 +316,7 @@ export function TeamPassProvider({ children }: { children: ReactNode }) {
 
       setRecordState((prev) => {
         if (!prev) return prev;
-        return {
+        const next: TeamPassRecordExt = {
           ...prev,
           registrationId: data.registrationId || prev.registrationId,
           teamName:
@@ -266,8 +324,9 @@ export function TeamPassProvider({ children }: { children: ReactNode }) {
           approvalStatus: data.approvalStatus,
           lastCheckedAt: data.checkedAt,
           isCachedFallback: false,
-          whatsappGroupLink: prev.whatsappGroupLink ?? null,
+          whatsappGroupLink: data.whatsappInviteUrl ?? prev.whatsappGroupLink ?? null,
         };
+        return sameRecord(prev, next) ? prev : next;
       });
       setNotFound(false);
       setStatus("ready");
@@ -306,7 +365,7 @@ export function TeamPassProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const setRecord = useCallback((next: TeamPassRecordExt | null) => {
-    setRecordState(next);
+    setRecordState((prev) => (sameRecord(prev, next) ? prev : next));
   }, []);
 
   const value = useMemo<TeamPassContextValue>(

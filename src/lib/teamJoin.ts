@@ -13,8 +13,9 @@
 /*  • Invite code: 6 chars from a 32-char alphabet ≈ 1B combinations.  */
 /*  • Links expire after 72 hours and can be revoked / regenerated.    */
 /*  • Integrity hash detects tampering with team, size or code.        */
-/*  • Registration ID & leader's personal details never appear in      */
-/*    invite links — only the team name and seats taken.               */
+/*  • Leader's personal details (email, phone, college) never appear   */
+/*    in invite links — only the team ID, team name, seats taken,      */
+/*    expiry, invite code, and integrity hash.                         */
 /*  • Max 4 members and duplicate checks enforced at accept time.      */
 /*  • Replay-safe: an already-added member is rejected as duplicate.   */
 /* ------------------------------------------------------------------ */

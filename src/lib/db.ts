@@ -49,6 +49,11 @@ export interface NewTeamData {
   paymentMethod?: "upi" | "cash" | null;
 }
 
+export interface DbResult {
+  ok: boolean;
+  error?: string;
+}
+
 const digits = (v: string) => v.replace(/\D/g, "");
 const norm = (v: string) => v.trim().toLowerCase();
 
@@ -58,6 +63,18 @@ function genId() {
   crypto.getRandomValues(buf);
   const rand = Array.from(buf, (n) => chars[n % chars.length]).join("");
   return `EYW-${new Date().getFullYear()}-${rand}`;
+}
+
+function friendlyDbError(error: { code?: string; message?: string } | null, fallback: string): string {
+  if (!error) return fallback;
+  if (error.code === "23505") {
+    const msg = (error.message ?? "").toLowerCase();
+    if (msg.includes("team_name")) return "A team with this name is already registered.";
+    if (msg.includes("leader_email")) return "This email address is already registered as a team leader.";
+    if (msg.includes("leader_phone")) return "This phone number is already registered as a team leader.";
+    return "This team or participant is already registered.";
+  }
+  return error.message || fallback;
 }
 
 /* ------------------------- localStorage helpers ---------------------- */
@@ -90,22 +107,26 @@ export async function checkDuplicate(
   email: string,
   phone: string,
   teamName: string
-): Promise<{ duplicate: boolean; registrationId?: string }> {
+): Promise<{ duplicate: boolean; registrationId?: string; error?: string }> {
   if (isSupabaseConfigured && supabase) {
     const { data, error } = await supabase.rpc("check_duplicate", {
-      p_email: email,
-      p_phone: phone,
-      p_team_name: teamName,
+      p_email: email.trim(),
+      p_phone: digits(phone),
+      p_team_name: teamName.trim(),
     });
-    if (!error && data) {
-      return { duplicate: !!data.duplicate, registrationId: data.registration_id };
+    if (error) {
+      return {
+        duplicate: false,
+        error: "Could not verify duplicates right now. Please check your connection and try again.",
+      };
     }
+    return { duplicate: !!data?.duplicate, registrationId: data?.registration_id };
   }
   const em = norm(email);
   const ph = digits(phone);
   const tn = norm(teamName);
   const hit = readRegistry().find(
-    (r) => r.email === em || r.phone === ph || (tn && r.teamName === tn)
+    (r) => (em && r.email === em) || (ph && r.phone === ph) || (tn && r.teamName === tn)
   );
   return { duplicate: !!hit, registrationId: hit?.id };
 }
@@ -124,36 +145,37 @@ export async function createTeam(
    * and adds teammates later (₹150 per head settled within the team). */
   const total = MAX_TEAM_SIZE * PRICE_PER_HEAD;
   const id = genId();
+  const method = data.paymentMethod === "cash" ? "cash" : "upi";
+  const utr = method === "upi" ? data.paymentUTR?.trim() || null : null;
 
   if (isSupabaseConfigured && supabase) {
     const { error } = await supabase.rpc("register_team", {
       p_registration_id: id,
-      p_team_name: data.teamName,
-      p_leader_name: data.leader.name,
-      p_leader_email: data.leader.email,
-      p_leader_phone: data.leader.phone,
-      p_leader_college: data.leader.college,
-      p_leader_dept: data.leader.dept,
-      p_members: data.members,
+      p_team_name: data.teamName.trim(),
+      p_leader_name: data.leader.name.trim(),
+      p_leader_email: data.leader.email.trim(),
+      p_leader_phone: digits(data.leader.phone),
+      p_leader_college: data.leader.college.trim(),
+      p_leader_dept: data.leader.dept.trim(),
+      p_members: data.members.map((m) => ({
+        name: m.name.trim(),
+        email: m.email.trim(),
+        phone: digits(m.phone),
+      })),
     });
     if (error) {
-      return { ok: false, error: error.message ?? "Could not save registration." };
+      return { ok: false, error: friendlyDbError(error, "Could not save registration.") };
     }
-    if (data.paymentUTR || data.paymentMethod) {
-      const { data: rpcData, error: rpcError } = await supabase.rpc(
-        "set_payment_utr",
-        {
-          p_registration_id: id,
-          p_utr: data.paymentUTR ?? null,
-          p_method: data.paymentMethod ?? "upi",
-        }
-      );
-      if (rpcError) {
-        return { ok: false, error: rpcError.message ?? "Could not save payment method." };
-      }
-      if (rpcData && rpcData.ok === false) {
-        return { ok: false, error: rpcData.error ?? "Could not save payment method." };
-      }
+    const { data: rpcData, error: rpcError } = await supabase.rpc("set_payment_utr", {
+      p_registration_id: id,
+      p_utr: utr,
+      p_method: method,
+    });
+    if (rpcError) {
+      return { ok: false, error: rpcError.message ?? "Could not save payment details." };
+    }
+    if (rpcData && rpcData.ok === false) {
+      return { ok: false, error: rpcData.error ?? "Could not save payment details." };
     }
     return { ok: true, id };
   }
@@ -161,23 +183,39 @@ export async function createTeam(
   /* local mode */
   const record: TeamPass = {
     id,
-    teamName: data.teamName,
+    teamName: data.teamName.trim(),
     size,
     total,
-    leader: data.leader,
-    members: data.members,
+    leader: {
+      ...data.leader,
+      name: data.leader.name.trim(),
+      email: data.leader.email.trim(),
+      phone: digits(data.leader.phone),
+      college: data.leader.college.trim(),
+      dept: data.leader.dept.trim(),
+    },
+    members: data.members.map((m) => ({
+      name: m.name.trim(),
+      email: m.email.trim(),
+      phone: digits(m.phone),
+    })),
     createdAt: new Date().toISOString(),
     approved: false,
     whatsappGroupLink: null,
-    paymentUTR: data.paymentUTR ?? null,
-    paymentMethod: data.paymentMethod ?? "upi",
+    paymentUTR: utr,
+    paymentMethod: method,
     paymentStatus: "pending",
     attended: false,
     attendedAt: null,
   };
   writeJSON("eyw-admin-teams", [...readAdminTeams(), record]);
   const entries: RegistryEntry[] = [
-    { id, email: norm(data.leader.email), phone: digits(data.leader.phone), teamName: norm(data.teamName) },
+    {
+      id,
+      email: norm(data.leader.email),
+      phone: digits(data.leader.phone),
+      teamName: norm(data.teamName),
+    },
     ...data.members.map((m) => ({
       id,
       email: norm(m.email),
@@ -192,9 +230,12 @@ export async function createTeam(
 /* --------------------------- fetch team ------------------------------ */
 
 export async function fetchTeam(registrationId: string): Promise<TeamPass | null> {
+  const cleanId = registrationId.trim().toUpperCase();
+  if (!cleanId) return null;
+
   if (isSupabaseConfigured && supabase) {
     const { data, error } = await supabase.rpc("get_team_by_registration_id", {
-      p_registration_id: registrationId.trim(),
+      p_registration_id: cleanId,
     });
     if (error || !data) return null;
     return {
@@ -212,30 +253,32 @@ export async function fetchTeam(registrationId: string): Promise<TeamPass | null
       approved: data.approved === true,
       whatsappGroupLink:
         typeof data.whatsappGroupLink === "string" ? data.whatsappGroupLink : null,
-      paymentUTR:
-        typeof data.paymentUTR === "string" ? data.paymentUTR : null,
-      paymentMethod:
-        data.paymentMethod === "cash" ? "cash" : "upi",
+      paymentUTR: typeof data.paymentUTR === "string" ? data.paymentUTR : null,
+      paymentMethod: data.paymentMethod === "cash" ? "cash" : "upi",
       paymentStatus:
         data.paymentStatus === "paid" || data.paymentStatus === "verified"
           ? data.paymentStatus
           : "pending",
       attended: data.attended === true,
-      attendedAt:
-        typeof data.attendedAt === "string" ? data.attendedAt : null,
+      attendedAt: typeof data.attendedAt === "string" ? data.attendedAt : null,
     };
   }
   const pass = readPass();
-  return pass && pass.id === registrationId.trim()
+  const match =
+    pass && pass.id.toUpperCase() === cleanId
+      ? pass
+      : readAdminTeams().find((t) => t.id.toUpperCase() === cleanId) ?? null;
+
+  return match
     ? {
-        ...pass,
-        approved: pass.approved === true,
-        whatsappGroupLink: pass.whatsappGroupLink ?? null,
-        paymentUTR: pass.paymentUTR ?? null,
-        paymentMethod: pass.paymentMethod ?? "upi",
-        paymentStatus: pass.paymentStatus ?? "pending",
-        attended: pass.attended === true,
-        attendedAt: pass.attendedAt ?? null,
+        ...match,
+        approved: match.approved === true,
+        whatsappGroupLink: match.whatsappGroupLink ?? null,
+        paymentUTR: match.paymentUTR ?? null,
+        paymentMethod: match.paymentMethod ?? "upi",
+        paymentStatus: match.paymentStatus ?? "pending",
+        attended: match.attended === true,
+        attendedAt: match.attendedAt ?? null,
       }
     : null;
 }
@@ -245,64 +288,88 @@ export async function fetchTeam(registrationId: string): Promise<TeamPass | null
 export async function addMemberToTeam(
   registrationId: string,
   member: Person
-): Promise<{ ok: boolean; error?: string }> {
+): Promise<DbResult> {
+  const cleanMember: Person = {
+    name: member.name.trim(),
+    email: member.email.trim(),
+    phone: digits(member.phone),
+  };
+
   if (isSupabaseConfigured && supabase) {
     const { data, error } = await supabase.rpc("add_member_by_registration_id", {
-      p_registration_id: registrationId,
-      p_name: member.name,
-      p_email: member.email,
-      p_phone: member.phone,
+      p_registration_id: registrationId.trim().toUpperCase(),
+      p_name: cleanMember.name,
+      p_email: cleanMember.email,
+      p_phone: cleanMember.phone,
     });
     if (error) return { ok: false, error: error.message };
     if (data && data.ok === false) return { ok: false, error: data.error ?? "Could not add member." };
     return { ok: true };
   }
 
-  /* local mode: update the device pass + admin teams + registry */
+  /* local mode: enforce size + duplicate checks */
+  const adminTeams = readAdminTeams();
   const pass = readPass();
+  const target = adminTeams.find((t) => t.id === registrationId) ?? (pass?.id === registrationId ? pass : null);
+  if (!target) return { ok: false, error: "Team not found." };
+  if (target.size >= MAX_TEAM_SIZE) {
+    return { ok: false, error: "Team is full (4 members)." };
+  }
+  const em = norm(cleanMember.email);
+  const ph = cleanMember.phone;
+  if (
+    norm(target.leader.email) === em ||
+    digits(target.leader.phone) === ph ||
+    target.members.some((m) => norm(m.email) === em || digits(m.phone) === ph)
+  ) {
+    return { ok: false, error: "This person is already on your team." };
+  }
+  if (readRegistry().some((r) => r.email === em || r.phone === ph)) {
+    return { ok: false, error: "This person already has a registration." };
+  }
+
   if (pass && pass.id === registrationId) {
     const updated: TeamPass = {
       ...pass,
       size: pass.size + 1,
-      members: [...pass.members, member],
+      members: [...pass.members, cleanMember],
     };
     writeJSON("eyw-team-pass", updated);
   }
-  const adminTeams = readAdminTeams();
   const idx = adminTeams.findIndex((t) => t.id === registrationId);
   if (idx >= 0) {
     const t = adminTeams[idx];
-    adminTeams[idx] = { ...t, size: t.size + 1, members: [...t.members, member] };
+    adminTeams[idx] = { ...t, size: t.size + 1, members: [...t.members, cleanMember] };
     writeJSON("eyw-admin-teams", adminTeams);
   }
   writeJSON("eyw-registrations", [
     ...readRegistry(),
-    { id: registrationId, email: norm(member.email), phone: digits(member.phone), teamName: "" },
+    { id: registrationId, email: em, phone: ph, teamName: norm(target.teamName) },
   ]);
   return { ok: true };
 }
 
 /* ------------------------------ list teams --------------------------- */
-/* Admin: every team visible on this device (Supabase) or stored locally. */
 
-export async function listTeams(): Promise<TeamPass[]> {
+export async function fetchTeamsResult(): Promise<{ teams: TeamPass[]; error?: string }> {
   if (isSupabaseConfigured && supabase) {
-    const { data: teams, error } = await supabase
-      .from("teams")
-      .select("*")
-      .order("created_at", { ascending: true });
-    if (error || !teams) return [];
-    const { data: members } = await supabase
-      .from("members")
-      .select("*")
-      .order("created_at", { ascending: true });
+    const [teamsRes, membersRes] = await Promise.all([
+      supabase.from("teams").select("*").order("created_at", { ascending: false }),
+      supabase.from("members").select("*").order("created_at", { ascending: true }),
+    ]);
+
+    if (teamsRes.error) {
+      return { teams: [], error: teamsRes.error.message || "Could not load teams." };
+    }
+
     const byTeam = new Map<string, Person[]>();
-    (members ?? []).forEach((m) => {
+    (membersRes.data ?? []).forEach((m) => {
       const list = byTeam.get(m.team_id) ?? [];
       list.push({ name: m.name, email: m.email, phone: m.phone });
       byTeam.set(m.team_id, list);
     });
-    return teams.map((t) => ({
+
+    const teams: TeamPass[] = (teamsRes.data ?? []).map((t) => ({
       id: t.registration_id,
       teamName: t.team_name,
       size: t.size,
@@ -319,18 +386,17 @@ export async function listTeams(): Promise<TeamPass[]> {
       approved: t.approved === true,
       whatsappGroupLink:
         typeof t.whatsapp_group_link === "string" ? t.whatsapp_group_link : null,
-      paymentUTR:
-        typeof t.payment_utr === "string" ? t.payment_utr : null,
-      paymentMethod:
-        t.payment_method === "cash" ? "cash" : "upi",
+      paymentUTR: typeof t.payment_utr === "string" ? t.payment_utr : null,
+      paymentMethod: t.payment_method === "cash" ? "cash" : "upi",
       paymentStatus:
         t.payment_status === "paid" || t.payment_status === "verified"
           ? t.payment_status
           : "pending",
       attended: t.attended === true,
-      attendedAt:
-        typeof t.attended_at === "string" ? t.attended_at : null,
+      attendedAt: typeof t.attended_at === "string" ? t.attended_at : null,
     }));
+
+    return { teams };
   }
 
   const map = new Map<string, TeamPass>();
@@ -348,7 +414,16 @@ export async function listTeams(): Promise<TeamPass[]> {
   );
   const pass = readPass();
   if (pass) map.set(pass.id, pass);
-  return Array.from(map.values());
+  return {
+    teams: Array.from(map.values()).sort((a, b) =>
+      (b.createdAt ?? "").localeCompare(a.createdAt ?? "")
+    ),
+  };
+}
+
+export async function listTeams(): Promise<TeamPass[]> {
+  const { teams } = await fetchTeamsResult();
+  return teams;
 }
 
 /* ---------------------- approve team + WhatsApp --------------------- */
@@ -357,7 +432,7 @@ export async function updateTeamApproval(
   registrationId: string,
   approved: boolean,
   whatsappGroupLink: string | null
-): Promise<{ ok: boolean; error?: string }> {
+): Promise<DbResult> {
   if (isSupabaseConfigured && supabase) {
     const { data, error } = await supabase
       .from("teams")
@@ -389,23 +464,49 @@ export async function updateTeamApproval(
   return { ok: true };
 }
 
+/* ----------------------- admin payment verification ------------------- */
+
+export async function updatePaymentStatus(
+  registrationId: string,
+  status: "pending" | "verified"
+): Promise<DbResult> {
+  if (isSupabaseConfigured && supabase) {
+    const { data, error } = await supabase
+      .from("teams")
+      .update({ payment_status: status })
+      .eq("registration_id", registrationId)
+      .select("registration_id")
+      .maybeSingle();
+    if (error) return { ok: false, error: error.message };
+    if (!data) return { ok: false, error: "Team not found or payment status was not saved." };
+  }
+
+  const update = (team: TeamPass): TeamPass =>
+    team.id === registrationId ? { ...team, paymentStatus: status } : team;
+
+  writeJSON("eyw-admin-teams", readAdminTeams().map(update));
+  const pass = readPass();
+  if (pass?.id === registrationId) writeJSON("eyw-team-pass", update(pass));
+  return { ok: true };
+}
+
 /* --------------------------------- set payment UTR -------------------------------- */
 
 export async function setPaymentUTR(
   registrationId: string,
   utr: string | null,
   method: "upi" | "cash" | null = null
-): Promise<{ ok: boolean; error?: string }> {
+): Promise<DbResult> {
   if (isSupabaseConfigured && supabase) {
-    const { error } = await supabase
-      .from("teams")
-      .update({
-        payment_utr: utr ?? null,
-        payment_method: method ?? "upi",
-        payment_status: utr ? "pending" : "pending",
-      })
-      .eq("registration_id", registrationId);
+    const { data, error } = await supabase.rpc("set_payment_utr", {
+      p_registration_id: registrationId.trim().toUpperCase(),
+      p_utr: utr ?? null,
+      p_method: method ?? "upi",
+    });
     if (error) return { ok: false, error: error.message };
+    if (data && data.ok === false) {
+      return { ok: false, error: data.error ?? "Could not update payment details." };
+    }
   }
 
   const update = (team: TeamPass): TeamPass =>
@@ -414,7 +515,7 @@ export async function setPaymentUTR(
           ...team,
           paymentUTR: utr ?? null,
           paymentMethod: method ?? team.paymentMethod,
-          paymentStatus: "pending",
+          paymentStatus: team.paymentStatus === "verified" ? "verified" : "pending",
         }
       : team;
 
@@ -426,57 +527,80 @@ export async function setPaymentUTR(
 
 /* --------------------------------- mark attendance -------------------------------- */
 
-export async function markAttendance(
-  registrationId: string
-): Promise<{ ok: boolean; error?: string }> {
+export async function markAttendance(registrationId: string): Promise<DbResult> {
+  const cleanId = registrationId.trim().toUpperCase();
+  if (!cleanId) return { ok: false, error: "Registration ID is required." };
+
   if (isSupabaseConfigured && supabase) {
     const { data, error } = await supabase.rpc("mark_attendance", {
-      p_registration_id: registrationId.trim(),
+      p_registration_id: cleanId,
     });
     if (error) return { ok: false, error: error.message };
-    if (data && data.ok === false) return { ok: false, error: data.error ?? "Could not mark attendance." };
+    if (data && data.ok === false) {
+      return { ok: false, error: data.error ?? "Could not mark attendance." };
+    }
     return { ok: true };
   }
 
+  const adminTeams = readAdminTeams();
+  const pass = readPass();
+  const exists = adminTeams.some((t) => t.id.toUpperCase() === cleanId) || pass?.id.toUpperCase() === cleanId;
+  if (!exists) return { ok: false, error: "Team not found." };
+
   const update = (team: TeamPass): TeamPass =>
-    team.id === registrationId
-      ? { ...team, attended: true, attendedAt: new Date().toISOString() }
+    team.id.toUpperCase() === cleanId
+      ? { ...team, attended: true, attendedAt: team.attendedAt ?? new Date().toISOString() }
       : team;
 
-  writeJSON("eyw-admin-teams", readAdminTeams().map(update));
-  const pass = readPass();
-  if (pass?.id === registrationId) writeJSON("eyw-team-pass", update(pass));
+  writeJSON("eyw-admin-teams", adminTeams.map(update));
+  if (pass?.id.toUpperCase() === cleanId) writeJSON("eyw-team-pass", update(pass));
   return { ok: true };
 }
 
 /* ---------------------------- delete team ---------------------------- */
 
-export async function deleteTeam(registrationId: string): Promise<void> {
+export async function deleteTeam(registrationId: string): Promise<DbResult> {
   if (isSupabaseConfigured && supabase) {
-    await supabase.from("teams").delete().eq("registration_id", registrationId);
+    const { error } = await supabase
+      .from("teams")
+      .delete()
+      .eq("registration_id", registrationId);
+    if (error) return { ok: false, error: error.message || "Could not delete team." };
   }
   writeJSON("eyw-admin-teams", readAdminTeams().filter((t) => t.id !== registrationId));
   writeJSON("eyw-registrations", readRegistry().filter((r) => r.id !== registrationId));
   const pass = readPass();
   if (pass && pass.id === registrationId) writeJSON("eyw-team-pass", null);
+  return { ok: true };
 }
 
 /* --------------------------- remove member --------------------------- */
 
-export async function removeMember(registrationId: string, email: string): Promise<void> {
+export async function removeMember(registrationId: string, email: string): Promise<DbResult> {
   if (isSupabaseConfigured && supabase) {
-    const { data: team } = await supabase
+    const { data: team, error: findErr } = await supabase
       .from("teams")
       .select("id, size")
       .eq("registration_id", registrationId)
       .single();
-    if (team) {
-      await supabase.from("members").delete().eq("team_id", team.id).eq("email", email);
-      const newSize = Math.max(1, team.size - 1);
-      await supabase
-        .from("teams")
-        .update({ size: newSize, total_fee: newSize * PRICE_PER_HEAD })
-        .eq("id", team.id);
+    if (findErr || !team) {
+      return { ok: false, error: findErr?.message || "Team not found." };
+    }
+    const { error: delErr } = await supabase
+      .from("members")
+      .delete()
+      .eq("team_id", team.id)
+      .eq("email", email);
+    if (delErr) {
+      return { ok: false, error: delErr.message || "Could not remove member." };
+    }
+    const newSize = Math.max(1, team.size - 1);
+    const { error: updErr } = await supabase
+      .from("teams")
+      .update({ size: newSize, total_fee: MAX_TEAM_SIZE * PRICE_PER_HEAD })
+      .eq("id", team.id);
+    if (updErr) {
+      return { ok: false, error: updErr.message || "Could not update team size." };
     }
   }
   const pass = readPass();
@@ -500,15 +624,18 @@ export async function removeMember(registrationId: string, email: string): Promi
     writeJSON("eyw-admin-teams", adminTeams);
   }
   writeJSON("eyw-registrations", readRegistry().filter((r) => r.email !== norm(email)));
+  return { ok: true };
 }
 
 /* ------------------------------ clear all ---------------------------- */
 
-export async function clearAllData(): Promise<void> {
+export async function clearAllData(): Promise<DbResult> {
   if (isSupabaseConfigured && supabase) {
-    await supabase.from("teams").delete().neq("registration_id", "");
+    const { error } = await supabase.from("teams").delete().neq("registration_id", "");
+    if (error) return { ok: false, error: error.message || "Could not clear data." };
   }
   writeJSON("eyw-admin-teams", []);
   writeJSON("eyw-registrations", []);
   writeJSON("eyw-team-pass", null);
+  return { ok: true };
 }

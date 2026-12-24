@@ -65,17 +65,23 @@ create or replace function public.set_payment_utr(
 returns json
 language plpgsql
 security definer
-stable
+volatile
+set search_path = pg_catalog, public, pg_temp
 as $$
 declare
   v_team public.teams%rowtype;
 begin
   select * into v_team
   from public.teams
-  where registration_id = p_registration_id;
+  where registration_id = p_registration_id
+  for update;
 
   if not found then
     return json_build_object('ok', false, 'error', 'Team not found.');
+  end if;
+
+  if v_team.payment_status = 'verified' then
+    return json_build_object('ok', false, 'error', 'Payment is already verified and cannot be modified.');
   end if;
 
   update public.teams
@@ -91,16 +97,21 @@ $$;
 revoke all on function public.set_payment_utr(text, text, text) from public;
 grant execute on function public.set_payment_utr(text, text, text) to anon, authenticated;
 
--- Mark attendance by Registration ID (used by scanners on mobile)
+-- Mark attendance by Registration ID (used by scanners/admins on mobile)
 create or replace function public.mark_attendance(p_registration_id text)
 returns json
 language plpgsql
 security definer
-stable
+volatile
+set search_path = pg_catalog, public, pg_temp
 as $$
 declare
   v_team public.teams%rowtype;
 begin
+  if not (public.am_i_scanner() or public.am_i_admin()) then
+    return json_build_object('ok', false, 'error', 'Not authorized.');
+  end if;
+
   select * into v_team
   from public.teams
   where registration_id = p_registration_id;
@@ -111,18 +122,15 @@ begin
 
   update public.teams
   set attended = true,
-      attended_at = now()
+      attended_at = coalesce(attended_at, now())
   where id = v_team.id;
 
   return json_build_object('ok', true);
 end;
 $$;
 
-revoke all on function public.mark_attendance(text) from public;
-grant execute on function public.mark_attendance(text) to anon, authenticated;
+revoke all on function public.mark_attendance(text) from public, anon;
+grant execute on function public.mark_attendance(text) to authenticated;
 
--- Teams RLS: allow public to update payment_utr (self-service UTR paste)
-create policy if not exists "public can update own payment utr"
-  on public.teams for update to anon, authenticated
-  using (true)
-  with check (true);
+-- NOTE: Self-service payment UTR updates go strictly through set_payment_utr() RPC;
+-- no public UPDATE RLS policy is granted on public.teams.
