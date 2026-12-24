@@ -9,8 +9,13 @@ export default function FinalCTA() {
         <Reveal>
           <div className="relative overflow-hidden rounded-[2rem] border-2 border-ink bg-cream px-6 py-14 text-center sm:px-12 sm:py-20 shadow-[5px_5px_0_#0c2b1b]">
             {/* ambient glows */}
-            <div className="absolute -top-24 left-1/2 h-64 w-[560px] -translate-x-1/2 rounded-full bg-leaf/12 blur-[100px]" />
-            <div className="absolute -bottom-24 right-0 h-48 w-48 rounded-full bg-pink/10 blur-[80px]" />
+            <div
+              className="pointer-events-none absolute inset-0"
+              style={{
+                background:
+                  "radial-gradient(460px 260px at 50% -40px, rgba(4, 92, 44, 0.14), transparent 70%), radial-gradient(320px 240px at 100% 100%, rgba(255, 120, 71, 0.12), transparent 70%)",
+              }}
+            />
 
             <div className="relative">
               <span className="inline-flex items-center gap-2 -rotate-1 sticker px-4 py-2 text-[11px] font-extrabold uppercase tracking-[0.2em] text-ink">

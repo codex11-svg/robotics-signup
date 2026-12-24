@@ -221,20 +221,19 @@ input:-webkit-autofill:focus {
   animation: stripesMove 0.9s linear infinite;
 }
 
-/* ---------- scroll reveal: fade + rise 26px + de-blur, 0.7s expo-out ---------- */
+/* ---------- scroll reveal: GPU-only opacity + transform (no blur filter jank) ---------- */
 .reveal {
   opacity: 0;
-  transform: translateY(26px);
-  filter: blur(6px);
+  transform: translate3d(0, 18px, 0);
   transition:
-    opacity 0.7s cubic-bezier(0.19, 1, 0.22, 1),
-    transform 0.7s cubic-bezier(0.19, 1, 0.22, 1),
-    filter 0.7s cubic-bezier(0.19, 1, 0.22, 1);
+    opacity 0.55s cubic-bezier(0.19, 1, 0.22, 1),
+    transform 0.55s cubic-bezier(0.19, 1, 0.22, 1);
+  will-change: opacity, transform;
 }
 .reveal.is-visible {
   opacity: 1;
-  transform: translateY(0);
-  filter: blur(0);
+  transform: translate3d(0, 0, 0);
+  will-change: auto;
 }
 
 /* ---------- offscreen rendering optimization (below the fold only) ---------- */

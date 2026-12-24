@@ -27,6 +27,13 @@ export default function ScrollProvider({ children }: ScrollProviderProps) {
     const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)");
     if (prefersReduced.matches) return;
 
+    /* Use native OS momentum scrolling on Android, iOS, tablets, and small screens.
+     * Lenis smooth-wheel runs only on desktop fine-pointer devices. */
+    const isDesktopFinePointer =
+      window.matchMedia("(pointer: fine)").matches &&
+      window.matchMedia("(min-width: 1024px)").matches;
+    if (!isDesktopFinePointer) return;
+
     const lenis = new Lenis({
       wrapper: window,
       orientation: "vertical",

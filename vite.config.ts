@@ -76,6 +76,13 @@ export default defineConfig({
           if (id.includes("node_modules/lucide-react")) {
             return "icons-vendor";
           }
+          if (
+            id.includes("node_modules/framer-motion") ||
+            id.includes("node_modules/gsap") ||
+            id.includes("node_modules/lenis")
+          ) {
+            return "motion-vendor";
+          }
           return undefined;
         },
       },

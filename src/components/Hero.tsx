@@ -155,7 +155,13 @@ export default function Hero() {
               onMouseLeave={() => setTilt({ x: 0, y: 0 })}
               className="relative [perspective:1200px]"
             >
-              <div className="absolute inset-0 -z-10 scale-90 rounded-full bg-gradient-to-r from-leaf/20 via-pink/15 to-leaf/15 blur-[70px]" />
+              <div
+                className="pointer-events-none absolute inset-0 -z-10 scale-95 rounded-full"
+                style={{
+                  background:
+                    "radial-gradient(closest-side, rgba(4, 92, 44, 0.18), rgba(255, 120, 71, 0.1) 55%, transparent)",
+                }}
+              />
               <div
                 className="card-elevate relative overflow-hidden rounded-[1.75rem] border-2 border-ink bg-cream shadow-[5px_5px_0_#0c2b1b] transition-transform duration-200 ease-out will-change-transform"
                 style={{ transform: `rotateX(${tilt.x}deg) rotateY(${tilt.y}deg)` }}
