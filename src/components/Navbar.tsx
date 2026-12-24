@@ -49,21 +49,21 @@ export default function Navbar() {
       className={cn(
         "fixed inset-x-0 top-0 z-50 transition-all duration-300",
         scrolled
-          ? "border-b border-white/8 bg-obsidian/85 shadow-[0_8px_40px_rgba(0,0,0,0.45)] backdrop-blur-xl"
-          : "border-b border-transparent bg-transparent"
+          ? "border-b-2 border-b-ink bg-paper/90 shadow-[0_8px_24px_rgba(4,92,44,0.12)] backdrop-blur-md"
+          : "border-b-2 border-b-transparent bg-transparent"
       )}
     >
       <nav className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5 sm:px-8">
         {/* brand */}
         <a href="#overview" className="group flex items-center gap-2">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-accent/25 to-accent/5 ring-1 ring-accent/40 transition-transform duration-300 group-hover:rotate-6">
-            <Cpu className="h-5 w-5 text-accent" />
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-leaf/20 to-leaf/5 ring-1 ring-leaf/40 transition-transform duration-300 group-hover:rotate-6">
+            <Cpu className="h-5 w-5 text-leaf" />
           </span>
           <span className="leading-tight">
-            <span className="block text-[13px] font-bold tracking-[0.18em] text-white">
-              Elite <span className="text-accent">Club</span>
+            <span className="block text-[13px] font-bold tracking-[0.18em] text-ink">
+              Elite <span className="text-leaf">Club</span>
             </span>
-            <span className="hidden sm:block text-[8px] font-semibold uppercase tracking-[0.2em] text-slate-400">
+            <span className="hidden sm:block text-[8px] font-extrabold uppercase tracking-[0.2em] text-ink/50">
               Electronics &amp; Computer Science Engineering
             </span>
           </span>
@@ -77,16 +77,16 @@ export default function Navbar() {
                 href={l.href}
                 aria-current={active === l.id ? "true" : undefined}
                 className={cn(
-                  "relative rounded-lg px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.16em] transition whitespace-nowrap",
+                  "relative rounded-lg px-3 py-1.5 text-[11px] font-extrabold uppercase tracking-[0.16em] transition whitespace-nowrap",
                   active === l.id
-                    ? "text-white"
-                    : "text-slate-400 hover:bg-white/5 hover:text-white"
+                    ? "text-ink"
+                    : "text-ink/60 hover:bg-leaf/10 hover:text-leaf"
                 )}
               >
                 {l.label}
                 <span
                   className={cn(
-                    "absolute inset-x-3 -bottom-0.5 h-px bg-accent transition-transform duration-300",
+                    "absolute inset-x-3 -bottom-1 h-[2px] bg-ink transition-transform duration-300",
                     active === l.id ? "scale-x-100" : "scale-x-0"
                   )}
                 />
@@ -99,7 +99,7 @@ export default function Navbar() {
           {hasTeam ? (
             <a
               href="#register"
-              className="hidden items-center gap-1.5 rounded-full border border-accent/50 px-4 py-2 text-[12px] font-extrabold uppercase tracking-wider text-accent transition hover:bg-accent/10 sm:inline-flex"
+              className="hidden items-center gap-1.5 border-2 border-ink bg-cream px-4 py-2 text-[12px] font-extrabold uppercase tracking-wider text-ink transition hover:-translate-y-1 hover:shadow-[5px_5px_0_#0c2b1b] sm:inline-flex"
             >
               <Ticket className="h-3.5 w-3.5" />
               My Pass
@@ -107,9 +107,9 @@ export default function Navbar() {
           ) : (
             <a
               href="#register"
-              className="btn-shine hidden items-center gap-1.5 rounded-full bg-brand px-4 py-2 text-[12px] font-extrabold uppercase tracking-wider text-obsidian transition hover:bg-brand-soft sm:inline-flex"
+              className="btn-shine hidden items-center gap-1.5 rounded-full bg-pink border-2 border-ink px-4 py-2 text-[12px] font-extrabold uppercase tracking-wider text-ink shadow-[5px_5px_0_#0c2b1b] transition hover:-translate-y-1 hover:shadow-[8px_8px_0_#0c2b1b] sm:inline-flex"
             >
-              <Zap className="h-3.5 w-3.5 fill-obsidian" />
+              <Zap className="h-3.5 w-3.5 fill-ink" />
               Register Team
             </a>
           )}
@@ -117,7 +117,7 @@ export default function Navbar() {
             onClick={() => setOpen((v) => !v)}
             aria-label="Toggle menu"
             aria-expanded={open}
-            className="flex h-10 w-10 items-center justify-center rounded-xl text-white transition hover:bg-white/5 lg:hidden"
+            className="flex h-10 w-10 items-center justify-center rounded-xl text-ink transition hover:bg-ink/10 lg:hidden"
           >
             {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
@@ -127,23 +127,23 @@ export default function Navbar() {
             isAdmin ? (
               <button
                 onClick={() => (window.location.hash = "#admin")}
-                className="flex items-center gap-1.5 rounded-full border border-accent/50 px-4 py-2 text-[11px] font-extrabold uppercase tracking-wider text-accent transition hover:bg-accent/10"
+                className="flex items-center gap-1.5 border-2 border-ink px-4 py-2 text-[11px] font-extrabold uppercase tracking-wider text-leaf transition hover:bg-leaf/10"
               >
-                <ShieldCheck className="h-3.5 w-3.5" />
+                <ShieldCheck className="h-3.5 w-3.5 fill-leaf" />
                 Admin Panel
               </button>
             ) : isScanner ? (
               <button
                 onClick={() => (window.location.hash = "#scanner")}
-                className="flex items-center gap-1.5 rounded-full border border-accent/50 px-4 py-2 text-[11px] font-extrabold uppercase tracking-wider text-accent transition hover:bg-accent/10"
+                className="flex items-center gap-1.5 border-2 border-ink px-4 py-2 text-[11px] font-extrabold uppercase tracking-wider text-leaf transition hover:bg-leaf/10"
               >
-                <Barcode className="h-3.5 w-3.5" />
+                <Barcode className="h-3.5 w-3.5 fill-leaf" />
                 Scanner Panel
               </button>
             ) : (
               <button
                 onClick={() => signOut()}
-                className="flex items-center gap-1.5 rounded-full border border-white/15 px-4 py-2 text-[11px] font-extrabold uppercase tracking-wider text-slate-300 transition hover:bg-white/5 hover:text-white"
+                className="flex items-center gap-1.5 border-2 border-ink/40 px-4 py-2 text-[11px] font-extrabold uppercase tracking-wider text-ink/60 transition hover:bg-ink/10 hover:text-ink"
               >
                 <LogOut className="h-3.5 w-3.5" />
                 Sign Out
@@ -160,20 +160,20 @@ export default function Navbar() {
         )}
       >
         <div className="overflow-hidden">
-          <div className="border-t border-white/8 bg-obsidian/95 px-5 pb-6 pt-3 backdrop-blur-xl">
-            <ul className="divide-y divide-white/6">
+          <div className="border-t-2 border-t-ink bg-paper/95 px-5 pb-6 pt-3 backdrop-blur">
+            <ul className="divide-y divide-ink/20">
               {LINKS.map((l) => (
                 <li key={l.href}>
                   <a
                     href={l.href}
                     onClick={() => setOpen(false)}
                     className={cn(
-                      "flex items-center justify-between py-3 text-[13px] font-semibold uppercase tracking-[0.2em] transition",
-                      active === l.id ? "text-accent" : "text-slate-300 hover:text-white"
+                      "flex items-center justify-between py-3 text-[13px] font-extrabold uppercase tracking-[0.2em] transition",
+                      active === l.id ? "text-leaf" : "text-ink/60 hover:text-ink"
                     )}
                   >
                     {l.label}
-                    {active === l.id && <span className="h-1.5 w-1.5 rounded-full bg-accent" />}
+                    {active === l.id && <span className="h-1.5 w-1.5 rounded-full bg-leaf" />}
                   </a>
                 </li>
               ))}
@@ -183,7 +183,9 @@ export default function Navbar() {
               onClick={() => setOpen(false)}
               className={cn(
                 "mt-4 flex items-center justify-center gap-2 rounded-full px-4 py-3.5 text-[13px] font-extrabold uppercase tracking-wider",
-                hasTeam ? "border border-accent/50 text-accent" : "bg-brand text-obsidian"
+                hasTeam
+                  ? "border-2 border-ink bg-cream text-ink"
+                  : "btn-shine bg-pink border-2 border-ink text-ink shadow-[5px_5px_0_#0c2b1b] hover:-translate-y-1 hover:shadow-[8px_8px_0_#0c2b1b]"
               )}
             >
               {hasTeam ? (
@@ -193,57 +195,49 @@ export default function Navbar() {
                 </>
               ) : (
                 <>
-                  <Zap className="h-4 w-4 fill-obsidian" />
+                  <Zap className="h-4 w-4 fill-ink" />
                   Register Team — Seats Filling Fast
                 </>
               )}
             </a>
+            {/* Organizer / Scanner login (mobile) */}
+            {session && (
+              isAdmin ? (
+                <button
+                  onClick={() => {
+                    setOpen(false);
+                    window.location.hash = "#admin";
+                  }}
+                  className="mt-4 flex items-center justify-center gap-2 rounded-full border-2 border-ink px-4 py-3.5 text-[13px] font-extrabold uppercase tracking-wider text-leaf hover:bg-leaf/10"
+                >
+                  <ShieldCheck className="h-4 w-4 fill-leaf" />
+                  Admin Panel
+                </button>
+              ) : isScanner ? (
+                <button
+                  onClick={() => {
+                    setOpen(false);
+                    window.location.hash = "#scanner";
+                  }}
+                  className="mt-4 flex items-center justify-center gap-2 rounded-full border-2 border-ink px-4 py-3.5 text-[13px] font-extrabold uppercase tracking-wider text-leaf hover:bg-leaf/10"
+                >
+                  <Barcode className="h-4 w-4 fill-leaf" />
+                  Scanner Panel
+                </button>
+              ) : (
+                <button
+                  onClick={async () => {
+                    await signOut();
+                    setOpen(false);
+                  }}
+                  className="mt-4 flex items-center justify-center gap-2 rounded-full border-2 border-ink/40 px-4 py-3.5 text-[13px] font-extrabold uppercase tracking-wider text-ink/60 hover:bg-ink/10 hover:text-ink"
+                >
+                  <LogOut className="h-4 w-4" />
+                  Sign Out
+                </button>
+              )
+            )}
           </div>
-          {/* Organizer / Scanner login (mobile) */}
-          {session && (
-            isAdmin ? (
-              <button
-                onClick={() => {
-                  setOpen(false);
-                  window.location.hash = "#admin";
-                }}
-                className={cn(
-                  "mt-4 flex items-center justify-center gap-2 rounded-full px-4 py-3.5 text-[13px] font-extrabold uppercase tracking-wider",
-                  "border border-accent/50 text-accent"
-                )}
-              >
-                <ShieldCheck className="h-4 w-4" />
-                Admin Panel
-              </button>
-            ) : isScanner ? (
-              <button
-                onClick={() => {
-                  setOpen(false);
-                  window.location.hash = "#scanner";
-                }}
-                className={cn(
-                  "mt-4 flex items-center justify-center gap-2 rounded-full px-4 py-3.5 text-[13px] font-extrabold uppercase tracking-wider",
-                  "border border-accent/50 text-accent"
-                )}
-              >
-                <Barcode className="h-4 w-4" />
-                Scanner Panel
-              </button>
-            ) : (
-              <button
-                onClick={async () => {
-                  await signOut();
-                  setOpen(false);
-                }}
-                className={cn(
-                  "mt-4 flex items-center justify-center gap-2 rounded-full px-4 py-3.5 text-[13px] font-extrabold uppercase tracking-wider",
-                  "bg-white/5 text-slate-300"
-                )}
-              >
-                <LogOut className="h-4 w-4" />
-                Sign Out
-              </button>
-            ))}
         </div>
       </div>
     </header>

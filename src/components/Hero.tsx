@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
   CalendarDays,
@@ -8,10 +8,12 @@ import {
   Trophy,
   Zap,
 } from "lucide-react";
+import { gsap } from "gsap";
+import { animate } from "animejs";
 import { KICKOFF, TOTAL_TEAMS, fmtDate } from "../data/workshop";
 import { useCountdown, useSeats } from "../hooks";
 import { useTeamPassRecord } from "../context/TeamPassProvider";
-import Reveal from "./Reveal";
+import { useReducedMotion } from "../hooks/useReducedMotion";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
@@ -26,8 +28,33 @@ export default function Hero() {
   const { days, hours, mins, secs } = useCountdown(KICKOFF);
   const { claimed } = useSeats();
   const { record: team } = useTeamPassRecord();
+  const reduced = useReducedMotion();
 
-  /* interactive 3D tilt — echoes Egress's floating chromatic logo */
+  /* GSAP timeline entrance for the hero column (above-the-fold content). */
+  const contentRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (reduced || !contentRef.current) return;
+    const children = Array.from(contentRef.current.children).filter(
+      (node): node is HTMLElement => node instanceof HTMLElement
+    );
+    children.forEach((c) => {
+      c.style.opacity = "0";
+      c.style.transform = "translateY(40px)";
+    });
+    const tl = gsap.timeline();
+    tl.to(children, {
+      opacity: 1,
+      y: 0,
+      duration: 0.8,
+      stagger: 0.18,
+      ease: "power3.out",
+    });
+    return () => {
+      tl.kill();
+    };
+  }, [reduced]);
+
+  /* interactive 3D tilt — echoes the floating hero visual */
   const tiltRef = useRef<HTMLDivElement>(null);
   const [tilt, setTilt] = useState({ x: 0, y: 0 });
 
@@ -39,6 +66,24 @@ export default function Hero() {
     setTilt({ x: -py * 9, y: px * 13 });
   };
 
+  /* GSAP scroll parallax on the hero visual */
+  useEffect(() => {
+    if (reduced || !tiltRef.current) return;
+    const ctx = gsap.context(() => {
+      gsap.to(tiltRef.current, {
+        y: 60,
+        ease: "none",
+        scrollTrigger: {
+          trigger: "#overview",
+          start: "top top",
+          end: "bottom top",
+          scrub: true,
+        },
+      });
+    });
+    return () => ctx.revert();
+  }, [reduced]);
+
   const units = [
     { value: pad(days), label: "Days" },
     { value: pad(hours), label: "Hours" },
@@ -46,71 +91,73 @@ export default function Hero() {
     { value: pad(secs), label: "Secs" },
   ];
 
+  const revealStyle = { opacity: reduced ? 1 : 0 };
+
   return (
     <section id="overview" className="relative scroll-mt-24 overflow-hidden pt-32 sm:pt-40">
       <div className="mx-auto max-w-6xl px-5 sm:px-8">
-        <div className="flex flex-col items-center text-center">
-          {/* organizer line — editorial, professional */}
-          <Reveal>
-            <p className="flex items-center gap-4 text-[11px] font-bold uppercase tracking-[0.3em] text-slate-500">
-              <span className="hidden h-px w-10 bg-white/15 sm:block" />
+        <div ref={contentRef} className="flex flex-col items-center text-center">
+          {/* organizer line — editorial, playful */}
+          <div style={revealStyle}>
+            <p className="flex items-center gap-4 text-[11px] font-extrabold uppercase tracking-[0.28em] text-ink/50">
+              <span className="hidden h-px w-10 bg-ink/20 sm:block" />
               Organized by Elite Club • Electronics & Computer Science Engineering • Anjuman Islam Kalsekar Technical Campus
-              <span className="hidden h-px w-10 bg-white/15 sm:block" />
+              <span className="hidden h-px w-10 bg-ink/20 sm:block" />
             </p>
-          </Reveal>
+          </div>
 
           {/* announcement pill */}
-          <Reveal delay={60}>
-            <span className="mt-6 inline-flex items-center gap-2 rounded-full border border-brand/30 bg-brand/10 px-4 py-2 text-[11px] font-bold uppercase tracking-[0.2em] text-brand">
-              <Zap className="h-3.5 w-3.5 fill-brand" />
+          <div style={revealStyle}>
+            <span className="mt-6 inline-flex items-center gap-2 -rotate-1 sticker px-4 py-2 text-[11px] font-extrabold uppercase tracking-[0.2em] text-ink">
+              <Zap className="h-3.5 w-3.5 fill-ink" />
               Limited Batch • Engineer Mode 2.0 Certificate Included
             </span>
-          </Reveal>
+          </div>
 
           {/* headline with serif-italic accent */}
-          <Reveal delay={120}>
-            <h1 className="balance mt-8 max-w-4xl font-display text-[2.75rem] font-bold leading-[1.05] tracking-tight text-white sm:text-6xl lg:text-7xl">
-              <span className="serif-accent bg-gradient-to-r from-accent to-brand bg-clip-text text-transparent">
+          <div style={revealStyle}>
+            <h1 className="balance mt-8 max-w-4xl font-display font-black leading-[1.05] tracking-tight text-ink sm:text-6xl lg:text-7xl">
+              <span className="serif-accent bg-gradient-to-r from-leaf to-pink bg-clip-text text-transparent">
                 Engineer Mode 2.0
               </span>
             </h1>
-          </Reveal>
+          </div>
 
-          <Reveal delay={200}>
-            <p className="mt-6 max-w-2xl text-base leading-relaxed text-slate-400 sm:text-lg">
+          <div style={revealStyle}>
+            <p className="mt-6 max-w-2xl text-base leading-relaxed text-ink/60 sm:text-lg">
               Learn to build - Build to create
             </p>
-          </Reveal>
+          </div>
 
           {/* event meta strip */}
-          <Reveal delay={260}>
-            <div className="mt-7 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-[13px] font-semibold text-slate-300">
+          <div style={revealStyle}>
+            <div className="mt-7 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-[13px] font-semibold text-ink/60">
               <span className="inline-flex items-center gap-2">
-                <CalendarDays className="h-4 w-4 text-accent" />
+                <CalendarDays className="h-4 w-4 text-leaf" />
                 {fmtDate(KICKOFF)} — 3 Days
               </span>
               <span className="inline-flex items-center gap-2">
-                <Clock className="h-4 w-4 text-accent" />
+                <Clock className="h-4 w-4 text-leaf" />
                 9:00 AM – 5:00 PM
               </span>
               <span className="inline-flex items-center gap-2">
-                <MapPin className="h-4 w-4 text-accent" />
+                <MapPin className="h-4 w-4 text-leaf" />
                 Anjuman Islam Kalsekar Technical Campus
               </span>
             </div>
-          </Reveal>
+          </div>
 
           {/* floating visual with 3D tilt */}
-          <Reveal delay={320} className="mt-12 w-full max-w-2xl">
+          <div style={revealStyle} className="mt-12 w-full max-w-2xl">
             <div
               ref={tiltRef}
               onMouseMove={onMove}
               onMouseLeave={() => setTilt({ x: 0, y: 0 })}
               className="relative [perspective:1200px]"
             >
-              <div className="absolute inset-0 -z-10 scale-90 rounded-full bg-gradient-to-r from-accent/20 via-violet-500/15 to-brand/15 blur-[70px]" />
+              <div className="absolute inset-0 -z-10 scale-90 rounded-full bg-gradient-to-r from-leaf/20 via-pink/15 to-leaf/15 blur-[70px]" />
               <div
-                className="relative overflow-hidden rounded-[1.75rem] border border-white/10 shadow-[0_40px_90px_rgba(0,0,0,0.6)] transition-transform duration-200 ease-out will-change-transform"
+                className="card-elevate relative overflow-hidden rounded-[1.75rem] border-2 border-ink bg-cream shadow-[5px_5px_0_#0c2b1b] transition-transform duration-200 ease-out will-change-transform"
                 style={{ transform: `rotateX(${tilt.x}deg) rotateY(${tilt.y}deg)` }}
               >
                 <img
@@ -122,32 +169,32 @@ export default function Hero() {
                   fetchPriority="high"
                   decoding="async"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-obsidian/50 via-transparent to-transparent" />
+                <div className="absolute inset-0 bg-gradient-to-t from-ink/30 via-transparent to-transparent" />
                 <div className="absolute bottom-4 left-4 flex flex-wrap gap-2">
-                  <span className="glass rounded-full px-3 py-1.5 text-[11px] font-bold text-accent">
+                  <span className="sticker -rotate-1 px-3 py-1.5 text-[11px] font-extrabold uppercase text-ink">
                     ESP32 • Soldered by you
                   </span>
-                  <span className="glass rounded-full px-3 py-1.5 text-[11px] font-bold text-brand">
+                  <span className="sticker -rotate-1 px-3 py-1.5 text-[11px] font-extrabold uppercase text-ink">
                     RC Car — Yours to keep
                   </span>
                 </div>
               </div>
 
               {/* floating chips */}
-              <div className="glass absolute -left-2 top-6 hidden animate-float items-center gap-2 rounded-2xl px-3.5 py-2.5 sm:flex">
-                <span className="font-display text-lg font-bold text-white">12+</span>
-                <span className="text-[10px] font-bold uppercase leading-tight tracking-wider text-slate-400">
+              <div className="sticker -rotate-1 animate-float absolute -left-2 top-6 hidden items-center gap-2 px-3.5 py-2.5 sm:flex">
+                <span className="font-display text-lg font-black text-ink">12+</span>
+                <span className="text-[10px] font-extrabold uppercase leading-tight tracking-wider text-ink/60">
                   Components
                   <br />
                   in every kit
                 </span>
               </div>
               <div
-                className="glass absolute -right-2 bottom-14 hidden animate-float items-center gap-2 rounded-2xl px-3.5 py-2.5 sm:flex"
+                className="sticker -rotate-1 animate-float absolute -right-2 bottom-14 hidden items-center gap-2 px-3.5 py-2.5 sm:flex"
                 style={{ animationDelay: "1.4s" }}
               >
-                <Trophy className="h-5 w-5 text-brand" />
-                <span className="text-[10px] font-bold uppercase leading-tight tracking-wider text-slate-300">
+                <Trophy className="h-5 w-5 fill-sun stroke-ink stroke-[1.5px]" />
+                <span className="text-[10px] font-extrabold uppercase leading-tight tracking-wider text-ink/60">
                   Mystery Box
                   <br />
                   trophies
@@ -155,42 +202,42 @@ export default function Hero() {
               </div>
 
               {/* pedestal shadow line */}
-              <div className="mx-auto mt-5 h-px w-2/3 bg-gradient-to-r from-transparent via-accent/40 to-transparent" />
+              <div className="mx-auto mt-5 h-px w-2/3 bg-gradient-to-r from-transparent via-leaf/40 to-transparent" />
             </div>
-          </Reveal>
+          </div>
 
           {/* theme line */}
-          <Reveal delay={360}>
+          <div style={revealStyle}>
             <div className="mt-8 text-center">
-              <h2 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">
-                <span className="serif-accent bg-gradient-to-r from-accent to-brand bg-clip-text text-transparent">
+              <h2 className="font-display text-2xl font-black leading-[1.03] tracking-tight text-ink sm:text-3xl">
+                <span className="serif-accent bg-gradient-to-r from-leaf to-pink bg-clip-text text-transparent">
                   Theme: Mechatronics
                 </span>
               </h2>
-              <p className="mt-2 text-sm text-slate-400 sm:text-base">
+              <p className="mt-2 text-sm text-ink/60 sm:text-base">
                 Build and compete — design, wire and program a real robot.
               </p>
             </div>
-          </Reveal>
+          </div>
 
-          {/* countdown — Egress style DD : HH : MM : SS */}
-          <Reveal delay={400}>
+          {/* countdown — DD : HH : MM : SS */}
+          <div style={revealStyle}>
             <div className="mt-14">
-              <p className="micro-label flex items-center justify-center gap-2 text-slate-500">
-                <CalendarDays className="h-3.5 w-3.5 text-accent" />
+              <p className="micro-label flex items-center justify-center gap-2 text-ink/50">
+                <CalendarDays className="h-3.5 w-3.5 text-leaf" />
                 Kickoff in — {fmtDate(KICKOFF)} • 9:00 AM IST (UTC+05:30)
               </p>
               <div className="mt-5 flex items-start justify-center">
                 {units.map((u, i) => (
                   <div key={u.label} className="flex items-start">
                     <div className="flex flex-col items-center px-2 sm:px-4">
-                      <span className="font-mono text-5xl font-bold tabular-nums tracking-tight text-white sm:text-7xl">
+                      <span className="font-mono font-black tabular-nums tracking-tight text-ink sm:text-7xl">
                         {u.value}
                       </span>
-                      <span className="micro-label mt-3 text-slate-500">{u.label}</span>
+                      <span className="micro-label mt-3 text-ink/50">{u.label}</span>
                     </div>
                     {i < units.length - 1 && (
-                      <span className="mt-1 font-mono text-4xl font-bold text-slate-700 sm:mt-2 sm:text-6xl">
+                      <span className="mt-1 font-mono font-black text-pink sm:mt-2 sm:text-6xl">
                         :
                       </span>
                     )}
@@ -198,77 +245,85 @@ export default function Hero() {
                 ))}
               </div>
             </div>
-          </Reveal>
+          </div>
 
           {/* seat availability — urgency bar + live activity (no counts shown) */}
-          <Reveal delay={480}>
+          <div style={revealStyle}>
             <div className="mt-12 w-full max-w-md">
               <div className="flex items-center justify-between gap-3">
-                <span className="inline-flex items-center gap-2 rounded-full border border-brand/40 bg-brand/10 px-3 py-1.5 text-[11px] font-extrabold uppercase tracking-[0.16em] text-brand">
-                  <span className="h-1.5 w-1.5 rounded-full bg-brand animate-blink" />
+                <span className="inline-flex items-center gap-2 -rotate-1 sticker px-3 py-1.5 text-[11px] font-extrabold uppercase text-ink">
+                  <span className="h-1.5 w-1.5 rounded-full bg-leaf animate-blink" />
                   Filling Fast
                 </span>
-                <span className="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">
+                <span className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-ink/50">
                   Limited spots
                 </span>
               </div>
-              <div className="mt-3 h-2.5 w-full overflow-hidden rounded-full bg-white/10 shadow-[0_0_18px_rgba(255,179,0,0.25)]">
+              <div className="mt-3 h-2.5 w-full overflow-hidden rounded-full border-2 border-ink bg-ink/10 shadow-[3px_3px_0_#0c2b1b]">
                 <div
-                  className="bar-stripes h-full rounded-full bg-brand transition-all duration-1000 ease-out"
+                  className="bar-stripes h-full rounded-full bg-pink"
                   style={{ width: `${(claimed / TOTAL_TEAMS) * 100}%` }}
                 />
               </div>
-              <p className="mt-2.5 text-xs text-slate-400">
-                Only a <span className="font-bold text-brand">few team spots left</span> —
+              <p className="mt-2.5 text-xs text-ink/50">
+                Only a <span className="font-extrabold text-pink">few team spots left</span> —
                 kits are allocated first-come, first-served.
               </p>
             </div>
-          </Reveal>
+          </div>
 
           {/* CTAs */}
-          <Reveal delay={560}>
+          <div style={revealStyle}>
             <div className="mt-10 flex flex-col items-center justify-center gap-4 sm:flex-row">
               {team ? (
                 <a
                   href="#team-pass"
-                  className="group inline-flex items-center gap-2 rounded-full border border-accent/60 px-7 py-4 text-[15px] font-extrabold text-accent transition hover:-translate-y-0.5 hover:bg-accent/10"
+                  className="inline-flex items-center gap-2 border-2 border-ink bg-cream px-7 py-4 text-[15px] font-extrabold text-ink shadow-[5px_5px_0_#0c2b1b] transition hover:-translate-y-1 hover:shadow-[8px_8px_0_#0c2b1b]"
                 >
-                  <Ticket className="h-4.5 w-4.5" />
+                  <Ticket className="h-4.5 w-4.5 fill-ink" />
                   View My Team Pass — {team.teamName}
                 </a>
               ) : (
                 <a
                   href="#register"
-                  className="btn-shine group inline-flex items-center gap-2 rounded-full bg-brand px-7 py-4 text-[15px] font-extrabold text-obsidian transition hover:-translate-y-0.5 hover:bg-brand-soft"
+                  onMouseEnter={(e) => {
+                    const icon = e.currentTarget.querySelector("svg");
+                    if (icon) animate(icon, { translateX: 4, duration: 250 });
+                  }}
+                  onMouseLeave={(e) => {
+                    const icon = e.currentTarget.querySelector("svg");
+                    if (icon) animate(icon, { translateX: 0, duration: 250 });
+                  }}
+                  className="btn-shine group inline-flex items-center gap-2 rounded-full bg-pink border-2 border-ink px-7 py-4 text-[15px] font-extrabold text-ink shadow-[5px_5px_0_#0c2b1b] transition hover:-translate-y-1 hover:shadow-[8px_8px_0_#0c2b1b]"
                 >
                   Register Your Team (₹600 for 4)
-                  <ArrowRight className="h-4.5 w-4.5 transition-transform group-hover:translate-x-1" />
+                  <ArrowRight className="h-4.5 w-4.5 fill-ink" />
                 </a>
               )}
               <a
                 href="#roadmap"
-                className="inline-flex items-center gap-2 rounded-full border border-white/15 px-7 py-4 text-[15px] font-bold text-white transition hover:border-accent/60 hover:text-accent"
+                className="inline-flex items-center gap-2 border-2 border-ink bg-cream px-7 py-4 text-[15px] font-bold text-ink transition hover:border-pink hover:text-pink"
               >
                 Explore the 3-Day Build
               </a>
             </div>
-          </Reveal>
+          </div>
 
           {/* trust strip */}
-          <Reveal delay={640}>
-            <ul className="mt-10 flex flex-wrap items-center justify-center gap-x-3 gap-y-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-slate-500">
+          <div style={revealStyle}>
+            <ul className="mt-10 flex flex-wrap items-center justify-center gap-x-3 gap-y-2 text-[11px] font-extrabold uppercase tracking-[0.2em] text-ink/50">
               {TRUST.map((t, i) => (
                 <li key={t} className="flex items-center gap-3">
-                  {i > 0 && <span className="h-1 w-1 rounded-full bg-slate-700" />}
+                  {i > 0 && <span className="h-1 w-1 rounded-full bg-ink/40" />}
                   {t}
                 </li>
               ))}
             </ul>
-          </Reveal>
+          </div>
 
           {/* organizer line */}
-          <Reveal delay={720}>
-            <div className="mt-8 flex flex-col items-center gap-2 text-sm text-slate-400">
+          <div style={revealStyle}>
+            <div className="mt-8 flex flex-col items-center gap-2 text-sm text-ink/50">
               <p>
                 Elite Club • Electronics & Computer Science Engineering • Anjuman
                 Islam Kalsekar Technical Campus
@@ -277,12 +332,12 @@ export default function Hero() {
                 href="https://soet.aiktc.ac.in/school-of-engineering/electronics-and-computer-science/"
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1.5 text-accent hover:text-brand/80 transition"
+                className="inline-flex items-center gap-1.5 text-leaf hover:text-pink transition"
               >
                 More Info →
               </a>
             </div>
-          </Reveal>
+          </div>
         </div>
       </div>
     </section>

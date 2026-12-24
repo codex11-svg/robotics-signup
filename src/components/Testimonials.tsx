@@ -1,6 +1,7 @@
 import { BadgeCheck, Star } from "lucide-react";
-import Reveal from "./Reveal";
+import { motion } from "framer-motion";
 import SectionHeading from "./SectionHeading";
+import { cardMotionProps } from "../lib/motionHelpers";
 
 const QUOTES = [
   {
@@ -28,35 +29,35 @@ export default function Testimonials() {
     <section className="relative py-20 sm:py-28">
       <div className="mx-auto max-w-6xl px-5 sm:px-8">
         <SectionHeading
-          eyebrow="Student Stories"
+          eyebrow="▼ 07 · Student Stories"
           title="Builders who started exactly where you are"
           sub="No prior experience. No expensive gear. Just a team, a kit, and three days of building."
         />
 
         <div className="mt-14 grid gap-x-12 gap-y-10 md:grid-cols-3">
-          {QUOTES.map((q, i) => (
-            <Reveal key={q.name} delay={i * 120}>
-              <figure className="group border-t border-white/12 pt-7">
+          {QUOTES.map((q) => (
+            <motion.div key={q.name} {...cardMotionProps()}>
+              <figure className="group border-t-2 border-t-ink pt-7">
                 <div className="flex gap-1">
                   {Array.from({ length: 5 }).map((_, s) => (
-                    <Star key={s} className="h-4 w-4 fill-brand text-brand" />
+                    <Star key={s} className="h-4 w-4 fill-sun stroke-ink stroke-[1.5px]" />
                   ))}
                 </div>
-                <blockquote className="mt-4 text-[15px] leading-relaxed text-slate-300">
+                <blockquote className="mt-4 text-[15px] leading-relaxed text-ink/60">
                   “{q.quote}”
                 </blockquote>
                 <figcaption className="mt-5 flex items-center gap-3">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent/10 font-display text-sm font-bold text-accent ring-1 ring-accent/30">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-pink/15 ring-1 ring-pink/40 font-display text-sm font-bold text-ink">
                     {q.name.charAt(0)}
                   </span>
                   <span>
-                    <span className="block text-sm font-bold text-white">{q.name}</span>
-                    <span className="block text-xs text-slate-500">{q.meta}</span>
+                    <span className="block text-sm font-extrabold text-ink">{q.name}</span>
+                    <span className="block text-xs text-ink/50">{q.meta}</span>
                   </span>
-                  <BadgeCheck className="ml-auto h-4 w-4 shrink-0 text-accent" />
+                  <BadgeCheck className="ml-auto h-4 w-4 shrink-0 text-leaf" />
                 </figcaption>
               </figure>
-            </Reveal>
+            </motion.div>
           ))}
         </div>
       </div>

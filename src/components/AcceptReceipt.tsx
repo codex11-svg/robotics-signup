@@ -74,88 +74,88 @@ export default function AcceptReceipt({
       aria-modal="true"
       aria-labelledby="accept-receipt-title"
     >
-      <div className="absolute inset-0 bg-obsidian/80 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative max-h-[92vh] w-full max-w-lg animate-pop overflow-y-auto rounded-t-3xl border border-white/12 bg-ink p-6 sm:rounded-3xl sm:p-8">
+      <div className="absolute inset-0 bg-ink/80 backdrop-blur-sm" onClick={onClose} />
+      <div className="relative max-h-[92vh] w-full max-w-lg animate-pop overflow-y-auto rounded-t-[1.75rem] border-2 border-white/10 bg-ink p-6 sm:rounded-[1.75rem] sm:p-8 shadow-[8px_8px_0_#0c2b1b]">
         <button
           onClick={onClose}
           aria-label="Close join request"
-          className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full border border-white/10 text-slate-400 transition hover:text-white"
+          className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full border-2 border-white/10 text-cream/60 transition hover:text-cream hover:bg-white/10"
         >
-          <X className="h-4.5 w-4.5" />
+          <X className="h-4 w-4 fill-cream" />
         </button>
 
         <div className="flex items-center gap-2.5">
-          <User className="h-5 w-5 text-accent" />
-          <h2 id="accept-receipt-title" className="font-display text-xl font-bold text-white">
+          <User className="h-5 w-5 fill-leaf" />
+          <h2 id="accept-receipt-title" className="font-display text-xl font-black text-cream">
             Join Request
           </h2>
         </div>
-        <p className="mt-2 text-sm text-slate-400">
+        <p className="mt-2 text-sm text-cream/80">
           A friend claimed a seat on team{" "}
-          <span className="font-bold text-white">“{receipt.tn}”</span>. Review their details
+          <span className="font-extrabold text-cream">“{receipt.tn}”</span>. Review their details
           and confirm to add them.
         </p>
 
         {done ? (
           <div className="mt-8 flex flex-col items-center text-center">
-            <span className="flex h-14 w-14 items-center justify-center rounded-full bg-accent/15 ring-1 ring-accent/40">
-              <Check className="h-7 w-7 text-accent" strokeWidth={3} />
+            <span className="flex h-14 w-14 items-center justify-center rounded-full bg-leaf/15 ring-1 ring-leaf/40">
+              <Check className="h-7 w-7 fill-leaf" strokeWidth={3} />
             </span>
-            <p className="mt-4 font-display text-xl font-bold text-white">
+            <p className="mt-4 font-display text-xl font-black text-cream">
               {m.name} added to your team!
             </p>
-            <p className="mt-1.5 text-sm text-slate-400">
+            <p className="mt-1.5 text-sm text-cream/80">
               Your team pass is updated. See you at the lab.
             </p>
           </div>
         ) : !pass ? (
-          <div className="mt-6 flex items-start gap-3 rounded-2xl border border-brand/40 bg-brand/10 p-4">
-            <Smartphone className="mt-0.5 h-5 w-5 shrink-0 text-brand" />
-            <p className="text-sm leading-relaxed text-slate-200">
-              <span className="font-bold text-white">This request belongs to another device.</span>
+          <div className="mt-6 flex items-start gap-3 rounded-[1.75rem] border-2 border-pink bg-pink/10 p-4 shadow-[3px_3px_0_#0c2b1b]">
+            <Smartphone className="mt-0.5 h-5 w-5 shrink-0 text-pink" />
+            <p className="text-sm leading-relaxed text-cream/80">
+              <span className="font-extrabold text-cream">This request belongs to another device.</span>
               <br />
               If you&apos;re the team leader, open this receipt link on the same device where
               you registered your team.
             </p>
           </div>
         ) : check && !check.ok ? (
-          <div className="mt-6 flex items-start gap-3 rounded-2xl border border-red-400/40 bg-red-400/10 p-4">
-            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-red-300" />
-            <p className="text-sm leading-relaxed text-slate-200">{check.error}</p>
+          <div className="mt-6 flex items-start gap-3 rounded-[1.75rem] border-2 border-red-600 bg-red-600/10 p-4 shadow-[3px_3px_0_#0c2b1b]">
+            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-red-600" />
+            <p className="text-sm leading-relaxed text-cream/80">{check.error}</p>
           </div>
         ) : (
           <>
-            <div className="mt-6 rounded-2xl border border-white/10 bg-white/[0.02] p-5">
-              <p className="micro-label text-slate-500">Teammate details</p>
+            <div className="mt-6 rounded-[1.75rem] border-2 border-ink bg-cream p-5 shadow-[5px_5px_0_#0c2b1b]">
+              <p className="micro-label text-ink/50">Teammate details</p>
               <dl className="mt-3 space-y-2.5 text-sm">
                 <div className="flex justify-between gap-4">
-                  <dt className="text-slate-500">Name</dt>
-                  <dd className="font-semibold text-white">{m.name}</dd>
+                  <dt className="text-ink/50">Name</dt>
+                  <dd className="font-extrabold text-ink">{m.name}</dd>
                 </div>
                 <div className="flex justify-between gap-4">
-                  <dt className="text-slate-500">Email</dt>
-                  <dd className="break-all text-right text-slate-200">{m.email}</dd>
+                  <dt className="text-ink/50">Email</dt>
+                  <dd className="break-all text-right font-extrabold text-ink">{m.email}</dd>
                 </div>
                 <div className="flex justify-between gap-4">
-                  <dt className="text-slate-500">Phone</dt>
-                  <dd className="font-mono text-slate-200">{m.phone}</dd>
+                  <dt className="text-ink/50">Phone</dt>
+                  <dd className="font-mono font-bold text-ink">{m.phone}</dd>
                 </div>
                 <div className="flex justify-between gap-4">
-                  <dt className="text-slate-500">College</dt>
-                  <dd className="text-right text-slate-200">{m.college}</dd>
+                  <dt className="text-ink/50">College</dt>
+                  <dd className="text-right font-extrabold text-ink">{m.college}</dd>
                 </div>
                 <div className="flex justify-between gap-4">
-                  <dt className="text-slate-500">Dept / Year</dt>
-                  <dd className="text-slate-200">{m.dept}</dd>
+                  <dt className="text-ink/50">Dept / Year</dt>
+                  <dd className="font-extrabold text-ink">{m.dept}</dd>
                 </div>
               </dl>
-              <p className="mt-4 border-t border-white/8 pt-3 text-xs text-slate-500">
+              <p className="mt-4 border-t-2 border-t-ink pt-3 text-xs text-ink/50">
                 Team will go from {pass.size} to {pass.size + 1} of 4 members.
               </p>
             </div>
 
             {saveError && (
-              <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-red-400/40 bg-red-400/10 p-3.5 text-sm text-red-200">
+              <div className="mt-4 flex items-start gap-2.5 rounded-[1.75rem] border-2 border-red-600 bg-red-600/10 p-3.5 text-sm text-red-600 shadow-[3px_3px_0_#0c2b1b]">
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                 <span>{saveError}</span>
               </div>
@@ -165,14 +165,14 @@ export default function AcceptReceipt({
               <button
                 onClick={() => void confirm()}
                 disabled={busy}
-                className="flex flex-1 items-center justify-center gap-2 rounded-full bg-brand px-4 py-3.5 text-sm font-extrabold text-obsidian transition hover:bg-brand-soft disabled:cursor-wait disabled:opacity-70"
+                className="flex flex-1 items-center justify-center gap-2 rounded-full bg-pink border-2 border-ink px-4 py-3.5 text-sm font-extrabold text-ink shadow-[5px_5px_0_#0c2b1b] transition hover:-translate-y-1 hover:shadow-[8px_8px_0_#0c2b1b] disabled:cursor-wait disabled:opacity-70"
               >
-                <Check className="h-4.5 w-4.5" strokeWidth={3} />
+                <Check className="h-4.5 w-4.5 fill-ink" strokeWidth={3} />
                 {busy ? "Adding…" : "Add to Team"}
               </button>
               <button
                 onClick={onClose}
-                className="rounded-full border border-white/15 px-5 py-3.5 text-sm font-bold text-white transition hover:border-white/30"
+                className="rounded-full border-2 border-ink bg-cream px-5 py-3.5 text-sm font-extrabold text-ink shadow-[3px_3px_0_#0c2b1b] transition hover:-translate-y-1 hover:shadow-[5px_5px_0_#0c2b1b] hover:bg-leaf/10 hover:border-leaf"
               >
                 Decline
               </button>

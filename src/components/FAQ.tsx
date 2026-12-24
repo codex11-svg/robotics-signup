@@ -12,17 +12,17 @@ export default function FAQ() {
     <section id="faq" className="relative scroll-mt-24 py-20 sm:py-28">
       <div className="mx-auto max-w-6xl px-5 sm:px-8">
         <SectionHeading
-          eyebrow="FAQ"
+          eyebrow="▼ 08 · FAQ"
           title="Still thinking about it?"
           sub="The seven questions every student asks — answered straight."
         />
 
         <Reveal delay={120}>
-          <div className="mx-auto mt-14 max-w-2xl border-t border-white/10">
+          <div className="mx-auto mt-14 max-w-2xl border-t-2 border-t-ink">
             {FAQS.map((f, i) => {
               const isOpen = open === i;
               return (
-                <div key={f.q} className="border-b border-white/10">
+                <div key={f.q} className="border-b-2 border-b-ink/30">
                   <button
                     onClick={() => setOpen(isOpen ? null : i)}
                     aria-expanded={isOpen}
@@ -30,8 +30,8 @@ export default function FAQ() {
                   >
                     <span
                       className={cn(
-                        "text-[15px] font-bold transition-colors sm:text-base",
-                        isOpen ? "text-white" : "text-slate-300"
+                        "text-[15px] font-extrabold transition-colors sm:text-base",
+                        isOpen ? "text-ink" : "text-ink/50"
                       )}
                     >
                       {f.q}
@@ -39,7 +39,7 @@ export default function FAQ() {
                     <Plus
                       className={cn(
                         "h-4.5 w-4.5 shrink-0 transition-transform duration-300",
-                        isOpen ? "rotate-45 text-brand" : "text-slate-500"
+                        isOpen ? "text-pink rotate-45" : "text-ink/30"
                       )}
                     />
                   </button>
@@ -50,7 +50,7 @@ export default function FAQ() {
                     )}
                   >
                     <div className="overflow-hidden">
-                      <p className="max-w-xl pb-6 text-sm leading-relaxed text-slate-400 sm:text-[15px]">
+                      <p className="max-w-xl pb-6 text-sm leading-relaxed text-ink/60 sm:text-[15px]">
                         {f.a}
                       </p>
                     </div>

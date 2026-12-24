@@ -36,7 +36,7 @@ export default function Roadmap() {
     <section id="roadmap" className="relative scroll-mt-24 py-20 sm:py-28">
       <div className="mx-auto max-w-6xl px-5 sm:px-8">
         <SectionHeading
-          eyebrow="The Build Journey"
+          eyebrow="▼ 01 · The Build Journey"
           title="From beginner to competing engineer in 3 days"
           sub="A deliberate progression — every day builds on the last, and every skill lands in the final arena."
         />
@@ -44,17 +44,19 @@ export default function Roadmap() {
         <div className="mt-16 grid gap-12 md:grid-cols-3 md:gap-10">
           {STEPS.map((s, i) => (
             <Reveal key={s.num} delay={i * 120}>
-              <article className="group border-t border-white/12 pt-8">
+              <article className="group border-t-2 border-t-ink pt-8">
                 <div className="flex items-center justify-between">
-                  <span className="font-display text-6xl font-bold text-white/10 transition-colors duration-300 group-hover:text-accent/30">
+                  <span className="font-display font-black text-ink/10 transition-colors duration-300 group-hover:text-pink/30">
                     {s.num}
                   </span>
-                  <s.icon className="h-6 w-6 text-accent" />
+                  <div className="p-1.5 rounded-md bg-leaf border-2 border-ink shadow-[2px_2px_0_#0c2b1b] text-leaf icon-square hover:-rotate-6">
+                    <s.icon className="h-5 w-5" />
+                  </div>
                 </div>
-                <p className="micro-label mt-6 text-brand">{s.level}</p>
-                <h3 className="mt-2 font-display text-2xl font-bold text-white">{s.title}</h3>
-                <p className="mt-2 text-sm font-semibold text-accent">{s.desc}</p>
-                <p className="mt-3 text-sm leading-relaxed text-slate-400">{s.detail}</p>
+                <p className="micro-label mt-6 text-leaf">{s.level}</p>
+                <h3 className="mt-2 font-display font-black leading-[1.03] text-ink">{s.title}</h3>
+                <p className="mt-2 text-sm font-extrabold text-pink">{s.desc}</p>
+                <p className="mt-3 text-sm leading-relaxed text-ink/60">{s.detail}</p>
               </article>
             </Reveal>
           ))}

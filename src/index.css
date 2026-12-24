@@ -1,26 +1,28 @@
 @import "tailwindcss";
 
 @theme {
-  --color-obsidian: #090d16;
-  --color-ink: #0b1220;
-  --color-panel: #0e1626;
-  --color-accent: #00e5ff;
-  --color-accent-deep: #00b8d4;
-  --color-brand: #ffb300;
-  --color-brand-soft: #ffca28;
-  --font-display: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
-  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --color-paper: #f6f1e7;
+  --color-cream: #fff9ee;
+  --color-ink: #0c2b1b;
+  --color-leaf: #045c2c;
+  --color-leaf-deep: #034a23;
+  --color-pink: #ff6fa5;
+  --color-pink-soft: #ff8fbf;
+  --color-sun: #ffb800;
+
+  --font-display: "Fraunces", Georgia, serif;
+  --font-sans: "Archivo", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
-  --font-serif: "Instrument Serif", ui-serif, Georgia, serif;
-  --animate-marquee: marquee 30s linear infinite;
-  --animate-float: float 7s ease-in-out infinite;
-  --animate-blink: blink 1.8s ease-in-out infinite;
-  --animate-dash: dash 16s linear infinite;
+  --font-serif: "Fraunces", Georgia, serif;
+
+  --animate-marquee: marquee 20s linear infinite;
+  --animate-float: float 5s ease-in-out infinite;
+  --animate-blink: blink 1.6s ease-in-out infinite;
+  --animate-dash: dash 12s linear infinite;
   --animate-pop: pop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both;
   --animate-slide-in: slideIn 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
-  --animate-pulse-soft: pulseSoft 2.2s ease-in-out infinite;
-  --animate-spin-slow: spin 14s linear infinite;
   --animate-shine: shine 2.8s ease-in-out infinite;
+  --animate-stripes: stripesMove 0.9s linear infinite;
 }
 
 @keyframes marquee {
@@ -28,31 +30,30 @@
   to { transform: translateX(-50%); }
 }
 @keyframes float {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-12px); }
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-10px) rotate(1.5deg); }
 }
 @keyframes blink {
   0%, 100% { opacity: 1; }
-  50% { opacity: 0.2; }
+  50% { opacity: 0.35; }
 }
 @keyframes dash {
   to { stroke-dashoffset: -320; }
 }
 @keyframes pop {
-  0% { opacity: 0; transform: scale(0.94) translateY(14px); }
+  0% { opacity: 0; transform: scale(0.92) translateY(14px); }
   100% { opacity: 1; transform: scale(1) translateY(0); }
 }
 @keyframes slideIn {
-  from { opacity: 0; transform: translateY(-10px); }
+  from { opacity: 0; transform: translateY(10px); }
   to { opacity: 1; transform: translateY(0); }
-}
-@keyframes pulseSoft {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(255, 179, 0, 0.4); }
-  50% { box-shadow: 0 0 0 10px rgba(255, 179, 0, 0); }
 }
 @keyframes shine {
   0% { transform: translateX(-120%) skewX(-18deg); }
   60%, 100% { transform: translateX(240%) skewX(-18deg); }
+}
+@keyframes stripesMove {
+  to { background-position: 28px 0; }
 }
 
 html {
@@ -60,8 +61,8 @@ html {
 }
 
 body {
-  background-color: #090d16;
-  color: #e6eefc;
+  background-color: #f6f1e7;
+  color: #0c2b1b;
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
@@ -69,49 +70,46 @@ body {
 }
 
 ::selection {
-  background: #00e5ff;
-  color: #090d16;
+  background: #ff6fa5;
+  color: #0c2b1b;
 }
 
 ::-webkit-scrollbar { width: 10px; }
-::-webkit-scrollbar-track { background: #0b1220; }
-::-webkit-scrollbar-thumb { background: #1c2a44; border-radius: 8px; }
-::-webkit-scrollbar-thumb:hover { background: #00b8d4; }
+::-webkit-scrollbar-track { background: #f6f1e7; }
+::-webkit-scrollbar-thumb { background: #045c2c; border-radius: 6px; border: 2px solid #f6f1e7; }
+::-webkit-scrollbar-thumb:hover { background: #034a23; }
 
-/* ---------- accessible, beautiful focus states ---------- */
+/* ---------- focus states ---------- */
 :focus-visible {
-  outline: 2px solid #00e5ff;
+  outline: 2px solid #045c2c;
   outline-offset: 3px;
-  border-radius: 6px;
 }
 
-/* ---------- dark autofill fix ---------- */
+/* ---------- autofill fix (light) ---------- */
 input:-webkit-autofill,
 input:-webkit-autofill:hover,
 input:-webkit-autofill:focus {
-  -webkit-text-fill-color: #e6eefc;
-  -webkit-box-shadow: 0 0 0 1000px #0e1626 inset;
+  -webkit-text-fill-color: #0c2b1b;
+  -webkit-box-shadow: 0 0 0 1000px #fff9ee inset;
   transition: background-color 9999s ease-in-out 0s;
-  caret-color: #e6eefc;
+  caret-color: #0c2b1b;
 }
 
 /* ---------- signature surfaces ---------- */
+/* faint green circuit grid on paper */
 .pcb-grid {
   background-image:
-    linear-gradient(rgba(0, 229, 255, 0.05) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(0, 229, 255, 0.05) 1px, transparent 1px);
+    linear-gradient(rgba(4, 92, 44, 0.055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(4, 92, 44, 0.055) 1px, transparent 1px);
   background-size: 46px 46px;
 }
 
-.glass {
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(148, 197, 255, 0.1);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-}
-
-.text-glow {
-  text-shadow: 0 0 26px rgba(0, 229, 255, 0.5);
+/* sticker chip badge: rotated, pink bg, ink border, hard shadow */
+.sticker {
+  rotate: -1deg;
+  background: #ff6fa5;
+  border: 2px solid #0c2b1b;
+  box-shadow: 3px 3px 0 #0c2b1b;
 }
 
 /* film grain */
@@ -119,10 +117,10 @@ input:-webkit-autofill:focus {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
-/* minimal uppercase micro-label */
+/* uppercase micro-eyebrow: Archivo 800, 11px, tracking 0.28em */
 .micro-label {
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 800;
   letter-spacing: 0.28em;
   text-transform: uppercase;
 }
@@ -132,11 +130,11 @@ input:-webkit-autofill:focus {
   text-wrap: balance;
 }
 
-/* serif italic accent */
+/* serif italic headline accent: Fraunces italic 600 */
 .serif-accent {
-  font-family: var(--font-serif);
+  font-family: var(--font-display);
   font-style: italic;
-  font-weight: 400;
+  font-weight: 600;
   letter-spacing: 0;
 }
 
@@ -150,7 +148,7 @@ input:-webkit-autofill:focus {
   position: absolute;
   inset: 0;
   width: 45%;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.45), transparent);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
   animation: shine 2.8s ease-in-out infinite;
   pointer-events: none;
 }
@@ -159,40 +157,37 @@ input:-webkit-autofill:focus {
 .barcode {
   background-image: repeating-linear-gradient(
     90deg,
-    #e6eefc 0 2px,
+    #0c2b1b 0 2px,
     transparent 2px 5px,
-    #e6eefc 5px 6px,
+    #0c2b1b 5px 6px,
     transparent 6px 10px,
-    #e6eefc 10px 13px,
+    #0c2b1b 10px 13px,
     transparent 13px 15px,
-    #e6eefc 15px 16px,
+    #0c2b1b 15px 16px,
     transparent 16px 20px
   );
 }
 
-/* animated urgency stripes for the seat bar */
+/* animated urgency stripes: pink fill with animated diagonal white stripes */
 .bar-stripes {
   background-image: repeating-linear-gradient(
     -45deg,
-    rgba(255, 255, 255, 0.28) 0 10px,
+    rgba(255, 255, 255, 0.5) 0 10px,
     transparent 10px 20px
   );
   background-size: 28px 28px;
   animation: stripesMove 0.9s linear infinite;
 }
-@keyframes stripesMove {
-  to { background-position: 28px 0; }
-}
 
-/* ---------- scroll reveal (premium: fade + rise + de-blur) ---------- */
+/* ---------- scroll reveal: fade + rise 26px + de-blur, 0.7s expo-out ---------- */
 .reveal {
   opacity: 0;
   transform: translateY(26px);
-  filter: blur(5px);
+  filter: blur(6px);
   transition:
-    opacity 0.7s ease,
-    transform 0.7s cubic-bezier(0.22, 1, 0.36, 1),
-    filter 0.7s ease;
+    opacity 0.7s cubic-bezier(0.19, 1, 0.22, 1),
+    transform 0.7s cubic-bezier(0.19, 1, 0.22, 1),
+    filter 0.7s cubic-bezier(0.19, 1, 0.22, 1);
 }
 .reveal.is-visible {
   opacity: 1;
@@ -206,7 +201,7 @@ input:-webkit-autofill:focus {
   contain-intrinsic-size: auto none auto 38rem;
 }
 
-/* ---------- smooth interactive card lift ---------- */
+/* ---------- card lift: hard shadow grows on hover ---------- */
 .card-elevate {
   transition:
     border-color 0.25s ease,
@@ -215,10 +210,16 @@ input:-webkit-autofill:focus {
     box-shadow 0.25s ease;
 }
 .card-elevate:hover {
-  border-color: rgba(0, 229, 255, 0.35);
-  background-color: rgba(255, 255, 255, 0.035);
-  transform: translateY(-2px);
-  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.32);
+  transform: translateY(-6px);
+  box-shadow: 8px 8px 0 #0c2b1b;
+}
+
+/* ---------- icon squares: hover rotate -6deg ---------- */
+.icon-square {
+  transition: transform 0.25s ease;
+}
+.icon-square:hover {
+  transform: rotate(-6deg);
 }
 
 /* ---------- reduced motion: respect user preference ---------- */

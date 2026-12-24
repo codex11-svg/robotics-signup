@@ -15,6 +15,7 @@ import FinalCTA from "./components/FinalCTA";
 import Organizer from "./components/Organizer";
 import Footer from "./components/Footer";
 import MobileCTA from "./components/MobileCTA";
+import ScrollProvider from "./components/ScrollProvider";
 import ScrollTop from "./components/ScrollTop";
 import { AuthProvider, useAuth } from "./lib/auth";
 import { TeamPassProvider } from "./context/TeamPassProvider";
@@ -49,42 +50,44 @@ function OverlayFallback({ label }: { label: string }) {
     <div
       role="status"
       aria-live="polite"
-      className="fixed inset-0 z-[70] flex items-center justify-center bg-obsidian/85 backdrop-blur-sm"
+      className="fixed inset-0 z-[70] flex items-center justify-center bg-ink/80 backdrop-blur-sm"
     >
-      <div className="flex items-center gap-3 rounded-full border border-white/12 bg-ink px-5 py-3 text-sm font-semibold text-slate-200 shadow-2xl">
-        <span className="h-2 w-2 rounded-full bg-accent animate-ping" />
+      <div className="inline-flex items-center gap-3 rounded-full border-2 border-ink bg-pink px-5 py-3 text-xs font-extrabold uppercase text-ink shadow-[3px_3px_0_#0c2b1b]">
+        <span className="h-2 w-2 rounded-full bg-leaf animate-blink" />
         {label}
       </div>
     </div>
   );
 }
 
-function Ticker() {
-  const row = [...TICKER, ...TICKER];
-  return (
-    <div className="relative mt-20 overflow-hidden border-y border-white/8 py-4 sm:mt-24">
-      <div className="flex w-max animate-marquee items-center gap-10 pr-10">
-        {row.map((t, i) => (
-          <span
-            key={i}
-            className="flex items-center gap-10 whitespace-nowrap text-[11px] font-semibold uppercase tracking-[0.3em] text-slate-500"
-          >
-            {t}
-            <Zap className="h-3 w-3 fill-brand/70 text-brand/70" />
-          </span>
-        ))}
+  function Ticker() {
+    const row = [...TICKER, ...TICKER];
+    return (
+      <div className="relative mt-24 overflow-hidden border-2 border-ink bg-leaf py-6 sm:mt-28">
+        <div className="flex w-max animate-marquee items-center gap-12 pr-12">
+          {row.map((t, i) => (
+            <span
+              key={i}
+              className="flex items-center gap-12 whitespace-nowrap text-[11px] font-extrabold uppercase tracking-[0.28em] text-paper"
+            >
+              {t}
+              <Zap className="h-3 w-3 fill-pink-soft text-pink-soft" />
+            </span>
+          ))}
+        </div>
+        <div className="pointer-events-none absolute inset-y-0 left-0 w-24 bg-gradient-to-r from-paper via-paper to-transparent" />
+        <div className="pointer-events-none absolute inset-y-0 right-0 w-24 bg-gradient-to-l from-paper via-paper to-transparent" />
       </div>
-      <div className="pointer-events-none absolute inset-y-0 left-0 w-24 bg-gradient-to-r from-obsidian to-transparent" />
-      <div className="pointer-events-none absolute inset-y-0 right-0 w-24 bg-gradient-to-l from-obsidian to-transparent" />
-    </div>
-  );
-}
+    );
+  }
 
 export default function App() {
   return (
     <AuthProvider>
       <TeamPassProvider>
-        <Site />
+        <ScrollProvider>
+          <Site />
+        </ScrollProvider>
       </TeamPassProvider>
     </AuthProvider>
   );
@@ -124,7 +127,7 @@ function Site() {
   };
 
   return (
-    <div className="relative min-h-screen bg-obsidian font-sans text-slate-100">
+    <div className="relative min-h-screen bg-paper font-sans text-ink">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-full focus:bg-accent focus:px-4 focus:py-2 focus:text-sm focus:font-extrabold focus:text-obsidian"

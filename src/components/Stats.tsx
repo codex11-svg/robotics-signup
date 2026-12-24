@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import Reveal from "./Reveal";
+import ScrollReveal from "./ScrollReveal";
 
 function Counter({
   to,
@@ -60,22 +60,22 @@ export default function Stats() {
   return (
     <section className="relative py-20 sm:py-24">
       <div className="mx-auto max-w-6xl px-5 sm:px-8">
-        <Reveal>
+        <ScrollReveal>
           <div className="grid grid-cols-2 gap-x-8 gap-y-10 lg:grid-cols-4">
             {STATS.map((s, i) => (
-              <div key={s.label} className="border-t border-white/12 pt-6">
+              <div key={s.label} className="border-t-2 border-t-ink pt-6">
                 <div
-                  className={`font-display text-5xl font-bold tracking-tight sm:text-6xl ${
-                    i === 3 ? "text-brand" : "text-white"
+                  className={`font-display font-black tracking-tight sm:text-6xl ${
+                    i === 3 ? "text-pink" : "text-ink"
                   }`}
                 >
                   <Counter to={s.to} prefix={s.prefix ?? ""} suffix={s.suffix} />
                 </div>
-                <p className="micro-label mt-3 text-slate-500">{s.label}</p>
+                <p className="micro-label mt-3 text-ink/50">{s.label}</p>
               </div>
             ))}
           </div>
-        </Reveal>
+        </ScrollReveal>
       </div>
     </section>
   );

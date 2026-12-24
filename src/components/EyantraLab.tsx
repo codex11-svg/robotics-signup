@@ -1,6 +1,8 @@
 import { Certificate, Star, ShieldCheck, Award } from "lucide-react";
+import { motion } from "framer-motion";
 import Reveal from "./Reveal";
 import SectionHeading from "./SectionHeading";
+import { cardMotionProps } from "../lib/motionHelpers";
 
 export default function EyantraLab() {
   return (
@@ -29,8 +31,8 @@ export default function EyantraLab() {
               title: "Mystery Box Recognition",
               desc: "Top-performing teams receive special recognition certificates from the IITB e-Yantra Lab Initiative jury.",
             },
-          ].map((c, i) => (
-            <Reveal key={c.title} delay={i * 100}>
+          ].map((c) => (
+            <motion.div key={c.title} {...cardMotionProps()}>
               <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-6 hover:border-accent/50 transition-colors">
                 <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-accent/10 text-accent mb-4">
                   <c.icon className="h-5 w-5" />
@@ -38,7 +40,7 @@ export default function EyantraLab() {
                 <h3 className="font-display text-lg font-bold text-white mb-2">{c.title}</h3>
                 <p className="text-sm leading-relaxed text-slate-400">{c.desc}</p>
               </div>
-            </Reveal>
+            </motion.div>
           ))}
         </div>
 

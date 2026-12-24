@@ -4,8 +4,10 @@ import {
   Cpu,
   Wrench,
 } from "lucide-react";
+import { motion } from "framer-motion";
 import Reveal from "./Reveal";
 import SectionHeading from "./SectionHeading";
+import { cardMotionProps } from "../lib/motionHelpers";
 
 const PILLARS = [
   {
@@ -18,11 +20,11 @@ const PILLARS = [
     title: "Build-First Learning",
     desc: "The workshop emphasizes practical lab skills, rapid prototyping and real team challenges.",
   },
-    {
-      icon: Handshake,
-      title: "Elite Club (ECS, AIKTC)",
-      desc: "Organized by Elite Club at the Electronics & Computer Science Engineering Department, Anjuman Islam Kalsekar Technical Campus, for students who want to learn, build and create.",
-    },
+  {
+    icon: Handshake,
+    title: "Elite Club (ECS, AIKTC)",
+    desc: "Organized by Elite Club at the Electronics & Computer Science Engineering Department, Anjuman Islam Kalsekar Technical Campus, for students who want to learn, build and create.",
+  },
 ];
 
 export default function Organizer() {
@@ -30,11 +32,11 @@ export default function Organizer() {
     <section className="relative py-20 sm:py-28">
       <div className="mx-auto max-w-6xl px-5 sm:px-8">
         <SectionHeading
-          eyebrow="About the Organizers"
+          eyebrow="▼ 04 · About the Organizers"
           title={
             <>
               Organized by{" "}
-              <span className="serif-accent bg-gradient-to-r from-accent to-brand bg-clip-text text-transparent">
+              <span className="serif-accent bg-gradient-to-r from-leaf to-pink bg-clip-text text-transparent">
                 Elite Club (ECS, AIKTC)
               </span>
             </>
@@ -43,33 +45,35 @@ export default function Organizer() {
         />
 
         <div className="mt-14 grid gap-x-12 gap-y-10 md:grid-cols-3">
-          {PILLARS.map((p, i) => (
-            <Reveal key={p.title} delay={i * 120}>
-              <div className="group border-t border-white/12 pt-7">
-                <p.icon className="h-6 w-6 text-accent transition-transform duration-300 group-hover:-translate-y-1" />
-                <h3 className="mt-4 font-display text-lg font-bold text-white">{p.title}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-slate-400">{p.desc}</p>
+          {PILLARS.map((p) => (
+            <motion.div key={p.title} {...cardMotionProps()}>
+              <div className="group border-t-2 border-t-ink pt-7">
+                <div className="p-1.5 rounded-md bg-leaf border-2 border-ink shadow-[2px_2px_0_#0c2b1b] text-leaf icon-square">
+                  <p.icon className="h-5 w-5" />
+                </div>
+                <h3 className="mt-4 font-display font-black leading-[1.03] text-ink">{p.title}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-ink/60">{p.desc}</p>
               </div>
-            </Reveal>
+            </motion.div>
           ))}
         </div>
 
         <Reveal delay={200}>
-          <div className="mt-14 flex flex-col items-center justify-between gap-5 border-t border-white/10 pt-8 lg:flex-row">
-            <p className="flex items-center gap-2.5 text-sm text-slate-400">
-              <Handshake className="h-4.5 w-4.5 shrink-0 text-accent" />
+          <div className="mt-14 flex flex-col items-center justify-between gap-5 border-t-2 border-t-ink pt-8 lg:flex-row">
+            <p className="flex items-center gap-2.5 text-sm text-ink/50">
+              <Handshake className="h-4.5 w-4.5 shrink-0 text-leaf" />
               <span>
-                <span className="serif-accent text-base text-slate-200">
+                <span className="serif-accent text-base text-ink">
                   “Learn to build - Build to create”
                 </span>
               </span>
             </p>
             <a
               href="#register"
-              className="inline-flex shrink-0 items-center gap-2 rounded-full border border-white/15 px-5 py-2.5 text-[12px] font-bold uppercase tracking-[0.16em] text-slate-200 transition hover:border-accent/60 hover:text-accent"
+              className="inline-flex shrink-0 items-center gap-2 border-2 border-ink bg-cream px-5 py-2.5 text-[12px] font-extrabold uppercase tracking-[0.16em] text-ink shadow-[3px_3px_0_#0c2b1b] transition hover:-translate-y-1 hover:shadow-[5px_5px_0_#0c2b1b] hover:bg-pink"
             >
               Register for Engineer Mode
-              <ExternalLink className="h-3.5 w-3.5" />
+              <ExternalLink className="h-3.5 w-3.5 fill-ink" />
             </a>
           </div>
         </Reveal>

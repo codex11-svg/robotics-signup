@@ -28,23 +28,23 @@ export default function MobileCTA() {
         hide ? "translate-y-full" : "translate-y-0"
       )}
     >
-      <div className="border-t border-white/10 bg-obsidian/90 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur-xl">
+      <div className="border-t-2 border-t-ink bg-cream px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 shadow-[0_-4px_12px_rgba(4,92,44,0.12)]">
         <div className="flex items-center justify-between gap-3">
           <div className="leading-tight">
             {teamId ? (
               <>
-                <p className="font-display text-lg font-bold text-white">You&apos;re in!</p>
-                <p className="flex items-center gap-1 font-mono text-[11px] font-bold text-accent">
+                <p className="font-display text-lg font-bold text-ink">You&apos;re in!</p>
+                <p className="flex items-center gap-1 font-mono text-[11px] font-bold text-leaf">
                   {teamId}
                 </p>
               </>
             ) : (
               <>
-                <p className="font-display text-lg font-bold text-white">
-                  ₹600<span className="text-sm font-semibold text-slate-400">/team</span>
+                <p className="font-display text-lg font-bold text-ink">
+                  ₹600<span className="text-sm font-semibold text-ink/50">/team</span>
                 </p>
-                <p className="flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-brand">
-                  <span className="h-1.5 w-1.5 rounded-full bg-brand animate-blink" />
+                <p className="flex items-center gap-1 text-[11px] font-extrabold uppercase tracking-wider text-pink">
+                  <span className="h-1.5 w-1.5 rounded-full bg-leaf animate-blink" />
                   Limited Seats
                 </p>
               </>
@@ -55,18 +55,18 @@ export default function MobileCTA() {
             className={cn(
               "inline-flex items-center gap-2 rounded-full px-5 py-3.5 text-sm font-extrabold transition active:scale-95",
               teamId
-                ? "border border-accent/60 text-accent"
-                : "bg-brand text-obsidian shadow-[0_8px_28px_rgba(255,179,0,0.45)]"
+                ? "border-2 border-ink text-ink bg-cream shadow-[3px_3px_0_#0c2b1b] hover:-translate-y-1 hover:shadow-[5px_5px_0_#0c2b1b]"
+                : "bg-pink border-2 border-ink text-ink shadow-[5px_5px_0_#0c2b1b] hover:-translate-y-1 hover:shadow-[8px_8px_0_#0c2b1b]"
             )}
           >
             {teamId ? (
               <>
-                <Ticket className="h-4 w-4" />
+                <Ticket className="h-4 w-4 fill-ink" />
                 View My Pass
               </>
             ) : (
               <>
-                <Zap className="h-4 w-4 fill-obsidian" />
+                <Zap className="h-4 w-4 fill-ink" />
                 Claim Your Spot
               </>
             )}

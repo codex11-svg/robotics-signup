@@ -29,6 +29,14 @@ import { cn } from "../utils/cn";
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const digits = (v: string) => v.replace(/\D/g, "");
 
+const inputCls = (err?: string) =>
+  cn(
+    "w-full rounded-xl border-2 border-ink/20 bg-cream px-4 py-3.5 text-[15px] text-ink placeholder:text-ink/40 transition focus:outline-none focus:ring-2",
+    err
+      ? "border-red-600/70 focus:border-red-600 focus:ring-red-600/20"
+      : "border-ink focus:border-leaf focus:ring-leaf/15"
+  );
+
 function Field({
   label,
   icon: Icon,
@@ -42,23 +50,15 @@ function Field({
 }) {
   return (
     <label className="block">
-      <span className="mb-2 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-slate-500">
-        <Icon className="h-3.5 w-3.5 text-accent" />
+      <span className="mb-2 flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.18em] text-ink/50">
+        <Icon className="h-3.5 w-3.5 fill-leaf" />
         {label}
       </span>
       {children}
-      {error && <span className="mt-1.5 block text-xs font-medium text-red-300">{error}</span>}
+      {error && <span className="mt-1.5 block text-xs font-extrabold text-red-600">{error}</span>}
     </label>
   );
 }
-
-const inputCls = (err?: string) =>
-  cn(
-    "w-full rounded-xl border bg-white/[0.03] px-4 py-3.5 text-[15px] text-white placeholder:text-slate-600 transition focus:outline-none focus:ring-2",
-    err
-      ? "border-red-400/70 focus:border-red-400 focus:ring-red-400/20"
-      : "border-white/10 focus:border-accent/60 focus:ring-accent/15"
-  );
 
 export default function JoinTeam({
   invite,
@@ -190,72 +190,72 @@ export default function JoinTeam({
       aria-modal="true"
       aria-labelledby="join-team-title"
     >
-      <div className="absolute inset-0 bg-obsidian/80 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative max-h-[92vh] w-full max-w-lg animate-pop overflow-y-auto rounded-t-3xl border border-white/12 bg-ink p-6 sm:rounded-3xl sm:p-8">
+      <div className="absolute inset-0 bg-ink/80 backdrop-blur-sm" onClick={onClose} />
+      <div className="relative max-h-[92vh] w-full max-w-lg animate-pop overflow-y-auto rounded-t-[1.75rem] border-2 border-white/10 bg-ink p-6 sm:rounded-[1.75rem] sm:p-8 shadow-[8px_8px_0_#0c2b1b]">
         <button
           onClick={onClose}
           aria-label="Close join team dialog"
-          className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full border border-white/10 text-slate-400 transition hover:text-white"
+          className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full border-2 border-white/10 text-cream/60 transition hover:text-cream hover:bg-white/10"
         >
-          <X className="h-4.5 w-4.5" />
+          <X className="h-4.5 w-4.5 fill-cream" />
         </button>
 
         {/* header */}
         <div className="flex items-center gap-2.5">
-          <Ticket className="h-5 w-5 text-accent" />
-          <h2 id="join-team-title" className="font-display text-xl font-bold text-white">
+          <Ticket className="h-5 w-5 fill-leaf" />
+          <h2 id="join-team-title" className="font-display text-xl font-black text-cream">
             Join Team
           </h2>
-          <span className="ml-auto mr-8 inline-flex items-center gap-1.5 rounded-full border border-accent/30 bg-accent/5 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-accent">
-            <ShieldCheck className="h-3 w-3" />
+          <span className="ml-auto mr-8 -rotate-1 sticker px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-ink">
+            <ShieldCheck className="h-3 w-3 fill-ink" />
             Secure Invite
           </span>
         </div>
 
         {/* team card */}
-        <div className="mt-5 rounded-2xl border border-white/10 bg-white/[0.02] p-5">
-          <p className="micro-label text-slate-500">You&apos;re joining</p>
-          <p className="mt-1.5 font-display text-2xl font-bold text-white">{invite.tn}</p>
-          <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 text-xs font-semibold text-slate-400">
+        <div className="mt-5 rounded-[1.75rem] border-2 border-ink bg-cream p-5 shadow-[5px_5px_0_#0c2b1b]">
+          <p className="micro-label text-ink/50">You&apos;re joining</p>
+          <p className="mt-1.5 font-display text-2xl font-black text-ink">{invite.tn}</p>
+          <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 text-xs font-extrabold text-ink/50">
             <span className="inline-flex items-center gap-1.5">
-              <Users className="h-3.5 w-3.5 text-accent" />
+              <Users className="h-3.5 w-3.5 fill-leaf" />
               {invite.sz} of 4 seats taken
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <ShieldCheck className="h-3.5 w-3.5 text-accent" />
+              <ShieldCheck className="h-3.5 w-3.5 fill-leaf" />
               Link expires in {timeLeft(invite.exp)}
             </span>
           </div>
-          <p className="mt-3 text-xs leading-relaxed text-slate-500">
+          <p className="mt-3 text-xs leading-relaxed text-ink/50">
             Elite Club • ECS, AIKTC. Your details go only to the team leader — your seat is
             confirmed once they accept your receipt.
           </p>
         </div>
 
         {expired ? (
-          <div className="mt-6 flex items-start gap-3 rounded-2xl border border-brand/40 bg-brand/10 p-4">
-            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-brand" />
-            <p className="text-sm leading-relaxed text-slate-200">
-              <span className="font-bold text-white">This invite link has expired.</span>
+          <div className="mt-6 flex items-start gap-3 rounded-[1.75rem] border-2 border-pink bg-pink/10 p-4 shadow-[3px_3px_0_#0c2b1b]">
+            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-pink" />
+            <p className="text-sm leading-relaxed text-ink/60">
+              <span className="font-extrabold text-ink">This invite link has expired.</span>
               <br />
               Ask your team leader to generate a fresh link — it takes a few seconds.
             </p>
           </div>
         ) : existingPass ? (
-          <div className="mt-6 flex items-start gap-3 rounded-2xl border border-brand/40 bg-brand/10 p-4">
-            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-brand" />
-            <p className="text-sm leading-relaxed text-slate-200">
-              <span className="font-bold text-white">You already registered a team on this device.</span>
+          <div className="mt-6 flex items-start gap-3 rounded-[1.75rem] border-2 border-pink bg-pink/10 p-4 shadow-[3px_3px_0_#0c2b1b]">
+            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-pink" />
+            <p className="text-sm leading-relaxed text-ink/60">
+              <span className="font-extrabold text-ink">You already registered a team on this device.</span>
               <br />
               One registration per person — you can&apos;t join another team. Contact the
               organizing team if you need to switch.
             </p>
           </div>
         ) : joinedOther ? (
-          <div className="mt-6 flex items-start gap-3 rounded-2xl border border-brand/40 bg-brand/10 p-4">
-            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-brand" />
-            <p className="text-sm leading-relaxed text-slate-200">
-              <span className="font-bold text-white">You&apos;re already on team “{joined.teamName}”.</span>
+          <div className="mt-6 flex items-start gap-3 rounded-[1.75rem] border-2 border-pink bg-pink/10 p-4 shadow-[3px_3px_0_#0c2b1b]">
+            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-pink" />
+            <p className="text-sm leading-relaxed text-ink/60">
+              <span className="font-extrabold text-ink">You&apos;re already on team “{joined.teamName}”.</span>
               <br />
               One team per person — you can&apos;t join a second one.
             </p>
@@ -263,31 +263,31 @@ export default function JoinTeam({
         ) : receiptLink ? (
           <div className="mt-6">
             <div className="flex items-center gap-3">
-              <span className="flex h-11 w-11 items-center justify-center rounded-full bg-accent/15 ring-1 ring-accent/40">
-                <Check className="h-5 w-5 text-accent" strokeWidth={3} />
+              <span className="flex h-11 w-11 items-center justify-center rounded-full bg-leaf/15 ring-1 ring-leaf/40">
+                <Check className="h-5 w-5 fill-leaf" strokeWidth={3} />
               </span>
               <div>
-                <p className="font-display text-lg font-bold text-white">Seat request ready!</p>
-                <p className="text-xs text-slate-400">
+                <p className="font-display text-lg font-black text-ink">Seat request ready!</p>
+                <p className="text-xs text-ink/50">
                   Send this receipt to your team leader to confirm your seat.
                 </p>
               </div>
             </div>
 
             <div className="mt-5 flex items-center gap-2">
-              <code className="min-w-0 flex-1 truncate rounded-xl border border-white/12 bg-white/[0.03] px-3.5 py-3 font-mono text-xs text-accent">
+              <code className="min-w-0 flex-1 truncate rounded-xl border-2 border-ink bg-cream px-3.5 py-3 font-mono font-bold text-xs tracking-wider text-leaf shadow-[2px_2px_0_#0c2b1b]">
                 {receiptLink}
               </code>
               <button
                 onClick={copyLink}
                 className={cn(
-                  "inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-3 text-sm font-bold transition",
+                  "inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-3 text-sm font-extrabold transition shadow-[3px_3px_0_#0c2b1b]",
                   copied
-                    ? "bg-accent text-obsidian"
-                    : "border border-white/15 text-white hover:border-accent/50 hover:text-accent"
+                    ? "bg-leaf text-ink hover:bg-leaf/80"
+                    : "border-2 border-ink bg-cream text-ink hover:bg-leaf/10 hover:border-leaf"
                 )}
               >
-                {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+                {copied ? <Check className="h-4 w-4 fill-ink" /> : <Copy className="h-4 w-4 fill-ink" />}
                 {copied ? "Copied" : "Copy"}
               </button>
             </div>
@@ -296,17 +296,17 @@ export default function JoinTeam({
               onClick={sendReceipt}
               className="mt-4 flex w-full items-center justify-center gap-2 rounded-full bg-[#25D366] px-4 py-3.5 text-sm font-extrabold text-[#062b16] transition hover:brightness-110"
             >
-              <MessageCircle className="h-4.5 w-4.5" />
+              <MessageCircle className="h-4.5 w-4.5 fill-[#062b16]" />
               Send Receipt to Team Leader
             </button>
             <button
               onClick={viewPass}
-              className="mt-2.5 flex w-full items-center justify-center gap-2 rounded-full border border-white/15 px-4 py-3.5 text-sm font-bold text-white transition hover:border-accent/50 hover:text-accent"
+              className="mt-2.5 flex w-full items-center justify-center gap-2 rounded-full border-2 border-ink bg-cream px-4 py-3.5 text-sm font-extrabold text-ink shadow-[3px_3px_0_#0c2b1b] transition hover:-translate-y-1 hover:shadow-[5px_5px_0_#0c2b1b] hover:bg-leaf/10 hover:border-leaf"
             >
-              <Ticket className="h-4 w-4" />
+              <Ticket className="h-4 w-4 fill-ink" />
               View My Team Pass
             </button>
-            <p className="mt-4 text-center text-xs leading-relaxed text-slate-500">
+            <p className="mt-4 text-center text-xs leading-relaxed text-ink/50">
               Your seat is confirmed once your leader accepts the receipt. Show your
               Registration ID at check-in.
             </p>
@@ -314,21 +314,21 @@ export default function JoinTeam({
         ) : alreadyJoined ? (
           <div className="mt-6">
             <div className="flex items-center gap-3">
-              <span className="flex h-11 w-11 items-center justify-center rounded-full bg-accent/15 ring-1 ring-accent/40">
-                <Check className="h-5 w-5 text-accent" strokeWidth={3} />
+              <span className="flex h-11 w-11 items-center justify-center rounded-full bg-leaf/15 ring-1 ring-leaf/40">
+                <Check className="h-5 w-5 fill-leaf" strokeWidth={3} />
               </span>
               <div>
-                <p className="font-display text-lg font-bold text-white">You&apos;re on this team!</p>
-                <p className="text-xs text-slate-400">
+                <p className="font-display text-lg font-black text-ink">You&apos;re on this team!</p>
+                <p className="text-xs text-ink/50">
                   Your seat request is saved on this device.
                 </p>
               </div>
             </div>
             <button
               onClick={viewPass}
-              className="mt-5 flex w-full items-center justify-center gap-2 rounded-full bg-brand px-4 py-3.5 text-sm font-extrabold text-obsidian transition hover:bg-brand-soft"
+              className="mt-5 flex w-full items-center justify-center gap-2 rounded-full bg-pink border-2 border-ink px-4 py-3.5 text-sm font-extrabold text-ink shadow-[5px_5px_0_#0c2b1b] transition hover:-translate-y-1 hover:shadow-[8px_8px_0_#0c2b1b]"
             >
-              <Ticket className="h-4 w-4" />
+              <Ticket className="h-4 w-4 fill-ink" />
               View My Team Pass
             </button>
           </div>
@@ -395,11 +395,11 @@ export default function JoinTeam({
             <button
               type="submit"
               disabled={busy}
-              className="flex w-full items-center justify-center gap-2 rounded-full bg-brand px-6 py-4 text-[15px] font-extrabold text-obsidian transition hover:bg-brand-soft disabled:cursor-wait disabled:opacity-70"
+              className="flex w-full items-center justify-center gap-2 rounded-full bg-pink border-2 border-ink px-6 py-4 text-[15px] font-extrabold text-ink shadow-[5px_5px_0_#0c2b1b] transition hover:-translate-y-1 hover:shadow-[8px_8px_0_#0c2b1b] disabled:cursor-wait disabled:opacity-70"
             >
               {busy ? "Claiming your seat…" : "Claim My Seat"}
             </button>
-            <p className="text-center text-xs text-slate-500">
+            <p className="text-center text-xs text-ink/50">
               ₹600 per team of 4 (₹150 per head, paid by your team leader). Your leader confirms
               your seat.
             </p>

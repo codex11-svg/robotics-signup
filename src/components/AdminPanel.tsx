@@ -38,8 +38,13 @@ const EMPTY: Person = { name: "", email: "", phone: "" };
 
 type FilterKey = "all" | "pending" | "approved" | "verified" | "cash" | "attended";
 
-const inputCls =
-  "w-full rounded-xl border border-white/10 bg-white/[0.03] px-3.5 py-2.5 text-sm text-white placeholder:text-slate-600 transition focus:border-accent/60 focus:outline-none focus:ring-2 focus:ring-accent/15";
+const inputCls = (err?: string) =>
+  cn(
+    "w-full rounded-xl border-2 border-ink/20 bg-cream px-4 py-3.5 text-[15px] text-ink placeholder:text-ink/40 transition focus:outline-none focus:ring-2",
+    err
+      ? "border-red-600/70 focus:border-red-600 focus:ring-red-600/20"
+      : "border-ink focus:border-leaf focus:ring-leaf/15"
+  );
 
 const fmtIST = (iso: string | null) =>
   iso
@@ -471,7 +476,7 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
   };
 
   const errText = (k: string) =>
-    createErrors[k] ? <p className="mt-1 text-xs text-red-300">{createErrors[k]}</p> : null;
+    createErrors[k] ? <p className="mt-1 text-xs font-extrabold text-red-600">{createErrors[k]}</p> : null;
 
   const filters: { key: FilterKey; label: string; count: number }[] = [
     { key: "all", label: "All", count: teams.length },
@@ -482,6 +487,12 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
     { key: "attended", label: "Attended", count: stats.attendedCount },
   ];
 
+  const btnCls = (active: boolean) =>
+    cn(
+      "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider transition",
+      active ? "border-leaf bg-leaf/15 text-leaf" : "border-ink/30 text-ink/40 hover:border-ink/50 hover:text-ink"
+    );
+
   return (
     <div
       className="fixed inset-0 z-[70] flex items-end justify-center sm:items-center sm:p-4"
@@ -489,23 +500,23 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
       aria-modal="true"
       aria-labelledby="admin-panel-title"
     >
-      <div className="absolute inset-0 bg-obsidian/85 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative max-h-[92vh] w-full max-w-3xl animate-pop overflow-y-auto rounded-t-3xl border border-white/12 bg-ink p-5 sm:rounded-3xl sm:p-7">
+      <div className="absolute inset-0 bg-ink/85 backdrop-blur-sm" onClick={onClose} />
+      <div className="relative max-h-[92vh] w-full max-w-3xl animate-pop overflow-y-auto rounded-t-[1.75rem] border-2 border-white/10 bg-ink p-6 sm:rounded-[1.75rem] sm:p-8 shadow-[8px_8px_0_#0c2b1b]">
         <button
           onClick={onClose}
           aria-label="Close admin panel"
-          className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full border border-white/10 text-slate-400 transition hover:border-white/25 hover:text-white"
+          className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full border-2 border-white/10 text-cream/60 transition hover:text-cream hover:bg-white/10"
         >
-          <X className="h-4.5 w-4.5" />
+          <X className="h-4 w-4 fill-cream" />
         </button>
 
         {/* header */}
         <div className="flex flex-wrap items-center gap-2.5 pr-10">
-          <ShieldCheck className="h-5 w-5 text-accent" />
-          <h2 id="admin-panel-title" className="font-display text-xl font-bold text-white">
+          <ShieldCheck className="h-5 w-5 fill-leaf" />
+          <h2 id="admin-panel-title" className="font-display text-xl font-black text-cream">
             Admin Console
           </h2>
-          <span className="rounded-full border border-brand/40 bg-brand/10 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-brand">
+          <span className="-rotate-1 sticker px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-ink">
             Organizer
           </span>
           <div className="ml-auto flex items-center gap-2">
@@ -513,96 +524,88 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
               type="button"
               onClick={() => void refresh(true)}
               disabled={refreshing}
-              className="inline-flex items-center gap-1.5 rounded-full border border-white/12 px-3 py-1.5 text-xs font-bold text-slate-200 transition hover:border-accent/50 hover:text-accent disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 rounded-full border-2 border-white/10 px-3 py-1.5 text-xs font-extrabold text-cream/60 transition hover:border-cream/30 hover:text-cream disabled:opacity-60"
             >
-              <RefreshCw className={cn("h-3.5 w-3.5", refreshing && "animate-spin")} />
+              <RefreshCw className={cn("h-3.5 w-3.5 fill-cream", refreshing && "animate-spin")} />
               Refresh
             </button>
             <button
               type="button"
               onClick={() => (window.location.hash = "#scanner")}
-              className="inline-flex items-center gap-1.5 rounded-full border border-white/12 px-3 py-1.5 text-xs font-bold text-slate-200 transition hover:border-accent/50 hover:text-accent"
+              className="inline-flex items-center gap-1.5 rounded-full border-2 border-white/10 px-3 py-1.5 text-xs font-extrabold text-cream/60 transition hover:border-cream/30 hover:text-cream"
             >
-              <Barcode className="h-3.5 w-3.5" />
+              <Barcode className="h-3.5 w-3.5 fill-cream" />
               Scanner
             </button>
           </div>
         </div>
-        <p className="mt-1.5 text-xs text-slate-400">
+        <p className="mt-1.5 text-xs text-ink/50">
           {isSupabaseConfigured
             ? `Signed in as ${user?.email ?? "admin"} • Synced with Supabase`
             : "Local demo mode • Data stored on this device only"}
         </p>
 
         {loadError && (
-          <div className="mt-4 flex items-start gap-2.5 rounded-2xl border border-red-400/40 bg-red-400/10 p-4 text-sm text-red-200">
-            <AlertCircle className="mt-0.5 h-4.5 w-4.5 shrink-0" />
+          <div className="mt-4 flex items-start gap-2.5 rounded-[1.75rem] border-2 border-red-600 bg-red-600/10 p-4 text-sm text-red-600 shadow-[3px_3px_0_#0c2b1b]">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 fill-red-600" />
             <span>{loadError}</span>
           </div>
         )}
 
         {loading ? (
-          <div className="mt-12 flex flex-col items-center justify-center gap-3 pb-8 text-sm text-slate-400">
-            <RefreshCw className="h-5 w-5 animate-spin text-accent" />
+          <div className="mt-12 flex flex-col items-center justify-center gap-3 pb-8 text-sm text-ink/50">
+            <RefreshCw className="h-5 w-5 animate-spin fill-leaf" />
             Loading registrations…
           </div>
         ) : (
           <>
             {/* KPI stats */}
             <div className="mt-5 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-              <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-3.5">
-                <p className="micro-label text-slate-500">Teams</p>
-                <p className="mt-1 font-display text-2xl font-bold text-white">{teams.length}</p>
-                <p className="text-[11px] text-slate-400">{stats.totalMembers} members</p>
+              <div className="rounded-[1.75rem] border-2 border-ink bg-cream/10 p-4 shadow-[3px_3px_0_#0c2b1b]">
+                <p className="micro-label text-ink/50">Teams</p>
+                <p className="mt-1 font-display text-2xl font-black text-cream">{teams.length}</p>
+                <p className="text-[11px] text-ink/40">{stats.totalMembers} members</p>
               </div>
-              <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-3.5">
-                <p className="micro-label text-slate-500">Approved</p>
-                <p className="mt-1 font-display text-2xl font-bold text-accent">
-                  {stats.approvedCount}
-                </p>
-                <p className="text-[11px] text-slate-400">
-                  {teams.length - stats.approvedCount} pending
-                </p>
+              <div className="rounded-[1.75rem] border-2 border-ink bg-cream/10 p-4 shadow-[3px_3px_0_#0c2b1b]">
+                <p className="micro-label text-ink/50">Approved</p>
+                <p className="mt-1 font-display text-2xl font-black text-leaf">{stats.approvedCount}</p>
+                <p className="text-[11px] text-ink/40">{teams.length - stats.approvedCount} pending</p>
               </div>
-              <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-3.5">
-                <p className="micro-label text-slate-500">Verified</p>
-                <p className="mt-1 font-display text-2xl font-bold text-brand">
-                  ₹{stats.verifiedFees}
-                </p>
-                <p className="text-[11px] text-slate-400">of ₹{stats.totalFees}</p>
+              <div className="rounded-[1.75rem] border-2 border-ink bg-cream/10 p-4 shadow-[3px_3px_0_#0c2b1b]">
+                <p className="micro-label text-ink/50">Verified</p>
+                <p className="mt-1 font-display text-2xl font-black text-pink">₹{stats.verifiedFees}</p>
+                <p className="text-[11px] text-ink/40">of ₹{stats.totalFees}</p>
               </div>
-              <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-3.5">
-                <p className="micro-label text-slate-500">Checked In</p>
-                <p className="mt-1 font-display text-2xl font-bold text-white">
-                  {stats.attendedCount}
-                </p>
-                <p className="text-[11px] text-slate-400">of {teams.length} teams</p>
+              <div className="rounded-[1.75rem] border-2 border-ink bg-cream/10 p-4 shadow-[3px_3px_0_#0c2b1b]">
+                <p className="micro-label text-ink/50">Checked In</p>
+                <p className="mt-1 font-display text-2xl font-black text-cream">{stats.attendedCount}</p>
+                <p className="text-[11px] text-ink/40">of {teams.length} teams</p>
               </div>
             </div>
 
             {/* toolbar: search + create toggle */}
             <div className="mt-6 flex flex-col gap-3 sm:flex-row">
               <div className="relative flex-1">
-                <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+                <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink/40" />
                 <input
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder="Search team, ID, name, phone, email or UTR…"
                   aria-label="Search teams"
-                  className={cn(inputCls, "pl-10")}
+                  className={cn(inputCls(), "pl-10")}
                 />
               </div>
               <button
                 type="button"
                 onClick={() => setShowCreate((v) => !v)}
                 className={cn(
-                  "inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-bold transition",
+                  "inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border-2 border-ink px-4 py-2.5 text-sm font-extrabold transition shadow-[3px_3px_0_#0c2b1b]",
                   showCreate
-                    ? "border-accent/60 bg-accent/10 text-accent"
-                    : "border-white/12 text-white hover:border-accent/50 hover:text-accent"
+                    ? "border-leaf bg-leaf/15 text-leaf hover:bg-leaf/25"
+                    : "border-ink/30 text-ink/40 hover:border-ink hover:text-cream hover:bg-cream/10"
                 )}
               >
-                <UserPlus className="h-4 w-4" />
+                <UserPlus className="h-4 w-4 fill-ink" />
                 {showCreate ? "Hide Form" : "New Team"}
               </button>
             </div>
@@ -614,12 +617,7 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
                   key={f.key}
                   type="button"
                   onClick={() => setFilter(f.key)}
-                  className={cn(
-                    "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-bold transition",
-                    filter === f.key
-                      ? "border-accent bg-accent/15 text-accent"
-                      : "border-white/10 text-slate-400 hover:border-white/25 hover:text-white"
-                  )}
+                  className={btnCls(filter === f.key)}
                 >
                   {f.label}
                   <span className="opacity-70">{f.count}</span>
@@ -632,10 +630,10 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
               <form
                 onSubmit={handleCreate}
                 noValidate
-                className="mt-5 rounded-2xl border border-accent/25 bg-accent/[0.03] p-5"
+                className="mt-5 rounded-[1.75rem] border-2 border-ink bg-cream/10 p-5 shadow-[3px_3px_0_#0c2b1b]"
               >
-                <h3 className="flex items-center gap-2 font-display text-base font-bold text-white">
-                  <UserPlus className="h-4.5 w-4.5 text-accent" />
+                <h3 className="flex items-center gap-2 font-display text-base font-black text-cream">
+                  <UserPlus className="h-4.5 w-4.5 fill-leaf" />
                   Create a Walk-In Team
                 </h3>
 
@@ -645,7 +643,7 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
                       value={teamName}
                       onChange={(e) => setTeamName(e.target.value)}
                       placeholder="Team name"
-                      className={inputCls}
+                      className={inputCls("teamName")}
                     />
                     {errText("teamName")}
                   </div>
@@ -656,7 +654,7 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
                         value={leader.name}
                         onChange={(e) => setLeader({ ...leader, name: e.target.value })}
                         placeholder="Leader full name"
-                        className={inputCls}
+                        className={inputCls("lname")}
                       />
                       {errText("lname")}
                     </div>
@@ -665,7 +663,7 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
                         value={leader.email}
                         onChange={(e) => setLeader({ ...leader, email: e.target.value })}
                         placeholder="Leader email"
-                        className={inputCls}
+                        className={inputCls("lemail")}
                       />
                       {errText("lemail")}
                     </div>
@@ -677,7 +675,7 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
                         }
                         placeholder="Leader phone (10-digit)"
                         inputMode="numeric"
-                        className={inputCls}
+                        className={inputCls("lphone")}
                       />
                       {errText("lphone")}
                     </div>
@@ -686,7 +684,7 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
                         value={leader.college}
                         onChange={(e) => setLeader({ ...leader, college: e.target.value })}
                         placeholder="College / institution"
-                        className={inputCls}
+                        className={inputCls("lcollege")}
                       />
                       {errText("lcollege")}
                     </div>
@@ -695,7 +693,7 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
                         value={leader.dept}
                         onChange={(e) => setLeader({ ...leader, dept: e.target.value })}
                         placeholder="Department / year"
-                        className={inputCls}
+                        className={inputCls("ldept")}
                       />
                       {errText("ldept")}
                     </div>
@@ -703,9 +701,7 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
 
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div>
-                      <p className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-slate-500">
-                        Payment Method
-                      </p>
+                      <p className="mb-1.5 micro-label text-ink/50">Payment Method</p>
                       <div className="flex gap-2">
                         {(["cash", "upi"] as const).map((m) => (
                           <button
@@ -713,10 +709,10 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
                             type="button"
                             onClick={() => setCreatePayMethod(m)}
                             className={cn(
-                              "flex-1 rounded-xl border py-2 text-xs font-bold uppercase tracking-wider transition",
+                              "flex-1 rounded-xl border-2 py-2 text-[11px] font-extrabold uppercase tracking-wider transition shadow-[2px_2px_0_#0c2b1b]",
                               createPayMethod === m
-                                ? "border-brand bg-brand/15 text-brand"
-                                : "border-white/10 text-slate-400 hover:border-white/25"
+                                ? "border-leaf bg-leaf/15 text-leaf hover:bg-leaf/25"
+                                : "border-ink/30 text-ink/40 hover:border-ink hover:text-cream"
                             )}
                           >
                             {m}
@@ -726,23 +722,19 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
                     </div>
                     {createPayMethod === "upi" && (
                       <div>
-                        <p className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-slate-500">
-                          UTR (optional)
-                        </p>
+                        <p className="mb-1.5 micro-label text-ink/50">UTR (optional)</p>
                         <input
                           value={createUtr}
                           onChange={(e) => setCreateUtr(e.target.value)}
                           placeholder="UPI Transaction Ref"
-                          className={inputCls}
+                          className={inputCls()}
                         />
                       </div>
                     )}
                   </div>
 
                   <div>
-                    <p className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-slate-500">
-                      Extra members
-                    </p>
+                    <p className="mb-1.5 micro-label text-ink/50">Extra members</p>
                     <div className="flex gap-2">
                       {[0, 1, 2, 3].map((n) => (
                         <button
@@ -750,10 +742,10 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
                           type="button"
                           onClick={() => setMemberCount(n)}
                           className={cn(
-                            "h-9 w-11 rounded-xl border font-display text-sm font-bold transition",
+                            "h-9 w-11 rounded-xl border-2 font-display text-sm font-extrabold transition shadow-[2px_2px_0_#0c2b1b]",
                             memberCount === n
-                              ? "border-brand bg-brand text-obsidian"
-                              : "border-white/10 text-slate-300 hover:border-white/25"
+                              ? "border-leaf bg-leaf/15 text-leaf hover:bg-leaf/25"
+                              : "border-ink/30 text-ink/40 hover:border-ink hover:text-cream"
                           )}
                         >
                           {n}
@@ -773,7 +765,7 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
                             )
                           }
                           placeholder={`Member ${i + 2} name`}
-                          className={inputCls}
+                          className={inputCls(`m${i}n`)}
                         />
                         {errText(`m${i}n`)}
                       </div>
@@ -786,7 +778,7 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
                             )
                           }
                           placeholder={`Member ${i + 2} email`}
-                          className={inputCls}
+                          className={inputCls(`m${i}e`)}
                         />
                         {errText(`m${i}e`)}
                       </div>
@@ -802,7 +794,7 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
                           }
                           placeholder={`Member ${i + 2} phone`}
                           inputMode="numeric"
-                          className={inputCls}
+                          className={inputCls(`m${i}p`)}
                         />
                         {errText(`m${i}p`)}
                       </div>
@@ -810,8 +802,8 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
                   ))}
 
                   {createErrors.dup && (
-                    <p className="flex items-start gap-2 text-sm text-red-300">
-                      <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                    <p className="flex items-start gap-2 text-sm font-extrabold text-red-600">
+                      <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 fill-red-600" />
                       {createErrors.dup}
                     </p>
                   )}
@@ -819,9 +811,9 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
                   <button
                     type="submit"
                     disabled={creating}
-                    className="flex w-full items-center justify-center gap-2 rounded-full bg-brand px-4 py-3 text-sm font-extrabold text-obsidian transition hover:bg-brand-soft disabled:cursor-wait disabled:opacity-70"
+                    className="flex w-full items-center justify-center gap-2 rounded-full bg-pink border-2 border-ink px-6 py-4 text-[15px] font-extrabold text-ink shadow-[5px_5px_0_#0c2b1b] transition hover:-translate-y-1 hover:shadow-[8px_8px_0_#0c2b1b] disabled:cursor-wait disabled:opacity-70"
                   >
-                    <Check className="h-4 w-4" strokeWidth={3} />
+                    <Check className="h-4 w-4 fill-ink" strokeWidth={3} />
                     {creating ? "Creating…" : "Create Team"}
                   </button>
                 </div>
@@ -831,15 +823,15 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
             {/* --------------------------- team list -------------------------- */}
             <div className="mt-6">
               <div className="flex items-center justify-between">
-                <h3 className="flex items-center gap-2 font-display text-base font-bold text-white">
-                  <Users className="h-4.5 w-4.5 text-accent" />
+                <h3 className="flex items-center gap-2 font-display text-base font-black text-cream">
+                  <Users className="h-4.5 w-4.5 fill-leaf" />
                   Teams ({filteredTeams.length}
                   {filteredTeams.length !== teams.length ? ` of ${teams.length}` : ""})
                 </h3>
               </div>
 
               {filteredTeams.length === 0 ? (
-                <p className="mt-4 rounded-2xl border border-white/10 bg-white/[0.02] p-6 text-center text-sm text-slate-400">
+                <p className="mt-4 rounded-[1.75rem] border-2 border-ink bg-cream/10 p-6 text-center text-sm text-ink/50 shadow-[3px_3px_0_#0c2b1b]">
                   {teams.length === 0
                     ? "No teams yet. Registrations will appear here automatically."
                     : "No teams match your search or filter."}
@@ -852,33 +844,33 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
                     return (
                       <div
                         key={t.id}
-                        className="rounded-2xl border border-white/10 bg-white/[0.02] p-4 transition hover:border-white/20 sm:p-5"
+                        className="rounded-[1.75rem] border-2 border-ink bg-cream/10 p-4 transition hover:border-leaf shadow-[3px_3px_0_#0c2b1b] sm:p-5"
                       >
                         <div className="flex flex-wrap items-start justify-between gap-3">
                           <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-2">
-                              <p className="font-display text-base font-bold text-white">
+                              <p className="font-display text-base font-black text-cream">
                                 {t.teamName}
                               </p>
                               <span
                                 className={cn(
                                   "rounded-full px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider",
                                   t.approved
-                                    ? "bg-emerald-400/15 text-emerald-300"
-                                    : "bg-white/5 text-slate-400"
+                                    ? "border-leaf bg-leaf/15 text-leaf"
+                                    : "border-ink/30 text-ink/40"
                                 )}
                               >
                                 {t.approved ? "Approved" : "Pending"}
                               </span>
                               {t.attended && (
-                                <span className="rounded-full bg-accent/15 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-accent">
+                                <span className="rounded-full border-2 border-pink bg-pink/15 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-pink">
                                   Checked In
                                 </span>
                               )}
                             </div>
-                            <p className="mt-0.5 font-mono text-[11px] text-accent">
+                            <p className="mt-0.5 font-mono text-[11px] text-leaf">
                               {t.id}
-                              <span className="ml-2 font-sans text-slate-500">
+                              <span className="ml-2 text-ink/40">
                                 {t.size}/{MAX_TEAM_SIZE} seats • ₹{t.total} •{" "}
                                 {(t.paymentMethod ?? "upi").toUpperCase()}
                               </span>
@@ -890,7 +882,7 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
                                 type="button"
                                 onClick={() => void handleMarkAttendance(t)}
                                 disabled={actionBusy[`att-${t.id}`]}
-                                className="rounded-full border border-white/12 px-2.5 py-1 text-[11px] font-bold text-slate-200 transition hover:border-accent/50 hover:text-accent disabled:opacity-60"
+                                className="rounded-full border-2 border-ink px-2.5 py-1 text-[11px] font-extrabold text-ink/40 transition hover:border-leaf hover:text-leaf disabled:opacity-60"
                               >
                                 Check In
                               </button>
@@ -899,31 +891,31 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
                               type="button"
                               onClick={() => void handleDeleteTeam(t.id, t.teamName)}
                               aria-label={`Delete team ${t.teamName}`}
-                              className="flex h-8 w-8 items-center justify-center rounded-full border border-white/10 text-slate-500 transition hover:border-red-400/50 hover:text-red-300"
+                              className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-ink/30 text-ink/40 transition hover:border-red-600 hover:text-red-600"
                             >
-                              <Trash2 className="h-3.5 w-3.5" />
+                              <Trash2 className="h-3.5 w-3.5 fill-ink" />
                             </button>
                           </div>
                         </div>
 
                         <ul className="mt-4 space-y-1.5 text-sm">
-                          <li className="flex flex-wrap items-center gap-2 text-slate-200">
-                            <span className="rounded bg-accent/10 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-accent">
+                          <li className="flex flex-wrap items-center gap-2">
+                            <span className="rounded-full border-2 border-ink px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-ink/40">
                               Leader
                             </span>
-                            <span className="min-w-0 flex-1 break-all">
+                            <span className="min-w-0 flex-1 break-all text-ink/60">
                               {t.leader.name} • {t.leader.email} • {t.leader.phone}
                             </span>
                           </li>
-                          <li className="pl-14 text-xs text-slate-500">
+                          <li className="pl-14 text-xs text-ink/40">
                             {t.leader.college} • {t.leader.dept}
                           </li>
                           {t.members.map((m, i) => (
-                            <li key={`${m.email}-${i}`} className="flex items-center gap-2 text-slate-400">
-                              <span className="rounded bg-white/5 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
+                            <li key={`${m.email}-${i}`} className="flex items-center gap-2 text-ink/40">
+                              <span className="rounded-full border-2 border-ink px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-ink/40">
                                 M{i + 2}
                               </span>
-                              <span className="min-w-0 flex-1 truncate">
+                              <span className="min-w-0 flex-1 truncate text-ink/60">
                                 {m.name} • {m.email} • {m.phone}
                               </span>
                               <button
@@ -931,26 +923,26 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
                                 onClick={() => void handleRemoveMember(t.id, m.email, m.name)}
                                 disabled={actionBusy[`rm-${t.id}-${m.email}`]}
                                 aria-label={`Remove ${m.name}`}
-                                className="shrink-0 text-slate-600 transition hover:text-red-300 disabled:opacity-50"
+                                className="shrink-0 text-ink/40 transition hover:text-red-600 disabled:opacity-50"
                               >
-                                <X className="h-4 w-4" />
+                                <X className="h-4 w-4 fill-ink" />
                               </button>
                             </li>
                           ))}
                         </ul>
 
                         {/* payment + approval */}
-                        <div className="mt-4 border-t border-white/8 pt-4">
+                        <div className="mt-4 border-t-2 border-t-ink pt-4">
                           <div className="flex flex-wrap items-center justify-between gap-2">
-                            <div className="text-xs text-slate-300">
-                              <span className="font-bold text-white">Payment: </span>
+                            <div className="text-xs text-ink/50">
+                              <span className="font-extrabold text-ink">Payment: </span>
                               {t.paymentMethod === "cash"
                                 ? "Cash at venue"
                                 : t.paymentUTR
                                 ? `UTR ${t.paymentUTR}`
                                 : "No UTR submitted"}
                               {t.attended && t.attendedAt && (
-                                <span className="ml-2 text-slate-500">
+                                <span className="ml-2 text-ink/40">
                                   • Checked in {fmtIST(t.attendedAt)}
                                 </span>
                               )}
@@ -960,10 +952,10 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
                               onClick={() => void handlePaymentToggle(t)}
                               disabled={actionBusy[`pay-${t.id}`]}
                               className={cn(
-                                "rounded-full border px-3 py-1 text-[11px] font-bold transition disabled:opacity-60",
+                                "rounded-full border-2 px-3 py-1 text-[11px] font-extrabold transition disabled:opacity-60",
                                 t.paymentStatus === "verified"
-                                  ? "border-brand/40 bg-brand/15 text-brand hover:border-white/25 hover:text-slate-200"
-                                  : "border-white/15 text-slate-300 hover:border-brand/50 hover:text-brand"
+                                  ? "border-leaf bg-leaf/15 text-leaf hover:bg-leaf/25"
+                                  : "border-ink/30 text-ink/40 hover:border-leaf hover:text-leaf"
                               )}
                             >
                               {t.paymentStatus === "verified" ? "Payment Verified" : "Mark Verified"}
@@ -981,17 +973,17 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
                             }
                             placeholder="https://chat.whatsapp.com/..."
                             aria-label={`WhatsApp group invite for ${t.teamName}`}
-                            className={`${inputCls} mt-3`}
+                            className={`${inputCls()} mt-3`}
                           />
                           {approvalErrors[t.id] && (
-                            <p className="mt-1.5 text-xs text-red-300">{approvalErrors[t.id]}</p>
+                            <p className="mt-1.5 text-xs font-extrabold text-red-600">{approvalErrors[t.id]}</p>
                           )}
                           <div className="mt-3 flex flex-wrap gap-2">
                             <button
                               type="button"
                               onClick={() => void handleApproveTeam(t)}
                               disabled={approvalBusy[t.id]}
-                              className="rounded-full bg-brand px-4 py-2 text-xs font-extrabold text-obsidian transition hover:bg-brand-soft disabled:cursor-wait disabled:opacity-60"
+                              className="rounded-full bg-pink border-2 border-ink px-4 py-2 text-[11px] font-extrabold text-ink shadow-[3px_3px_0_#0c2b1b] transition hover:-translate-y-1 hover:shadow-[5px_5px_0_#0c2b1b] disabled:cursor-wait disabled:opacity-70"
                             >
                               {approvalBusy[t.id]
                                 ? "Saving…"
@@ -1004,7 +996,7 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
                                 type="button"
                                 onClick={() => void handleRevokeApproval(t)}
                                 disabled={approvalBusy[t.id]}
-                                className="rounded-full border border-white/15 px-4 py-2 text-xs font-bold text-slate-300 transition hover:border-red-400/50 hover:text-red-300 disabled:opacity-60"
+                                className="rounded-full border-2 border-ink px-4 py-2 text-[11px] font-extrabold text-ink shadow-[3px_3px_0_#0c2b1b] transition hover:-translate-y-1 hover:shadow-[5px_5px_0_#0c2b1b] hover:bg-leaf/10 hover:border-leaf disabled:opacity-70"
                               >
                                 Revoke Approval
                               </button>
@@ -1013,7 +1005,7 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
                         </div>
 
                         {!full && (
-                          <div className="mt-4 border-t border-white/8 pt-4">
+                          <div className="mt-4 border-t-2 border-t-ink pt-4">
                             <div className="grid gap-2 sm:grid-cols-3">
                               <input
                                 value={form.name}
@@ -1021,7 +1013,7 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
                                   setAddForms({ ...addForms, [t.id]: { ...form, name: e.target.value } })
                                 }
                                 placeholder="New member name"
-                                className={inputCls}
+                                className={inputCls()}
                               />
                               <input
                                 value={form.email}
@@ -1029,7 +1021,7 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
                                   setAddForms({ ...addForms, [t.id]: { ...form, email: e.target.value } })
                                 }
                                 placeholder="Email"
-                                className={inputCls}
+                                className={inputCls()}
                               />
                               <input
                                 value={form.phone}
@@ -1041,19 +1033,19 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
                                 }
                                 placeholder="Phone (10-digit)"
                                 inputMode="numeric"
-                                className={inputCls}
+                                className={inputCls()}
                               />
                             </div>
                             {addErrors[t.id] && (
-                              <p className="mt-1.5 text-xs text-red-300">{addErrors[t.id]}</p>
+                              <p className="mt-1.5 text-xs font-extrabold text-red-600">{addErrors[t.id]}</p>
                             )}
                             <button
                               type="button"
                               onClick={() => void handleAddMember(t.id)}
                               disabled={actionBusy[`add-${t.id}`]}
-                              className="mt-2.5 inline-flex items-center gap-2 rounded-full border border-white/15 px-4 py-2 text-xs font-bold text-white transition hover:border-accent/50 hover:text-accent disabled:opacity-60"
+                              className="mt-2.5 inline-flex items-center gap-2 rounded-full border-2 border-ink px-4 py-2 text-xs font-extrabold text-ink shadow-[3px_3px_0_#0c2b1b] transition hover:-translate-y-1 hover:shadow-[5px_5px_0_#0c2b1b] hover:bg-leaf/10 hover:border-leaf disabled:opacity-70"
                             >
-                              <UserPlus className="h-3.5 w-3.5" />
+                              <UserPlus className="h-3.5 w-3.5 fill-ink" />
                               Add Member
                             </button>
                           </div>
@@ -1066,23 +1058,23 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
             </div>
 
             {/* ----------------------------- footer actions ----------------------------- */}
-            <div className="mt-8 flex flex-col gap-2.5 border-t border-white/10 pt-5 sm:flex-row">
+            <div className="mt-8 flex flex-col gap-2.5 border-t-2 border-t-ink pt-5 sm:flex-row">
               <button
                 type="button"
                 onClick={exportCSV}
                 disabled={teams.length === 0}
-                className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-brand px-4 py-3 text-sm font-extrabold text-obsidian transition hover:bg-brand-soft disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-pink border-2 border-ink px-4 py-3 text-sm font-extrabold text-ink shadow-[5px_5px_0_#0c2b1b] transition hover:-translate-y-1 hover:shadow-[8px_8px_0_#0c2b1b] disabled:cursor-not-allowed disabled:opacity-50"
               >
-                <Download className="h-4 w-4" />
+                <Download className="h-4 w-4 fill-ink" />
                 Export Full CSV
               </button>
               <button
                 type="button"
                 onClick={() => void handleClearAll()}
                 disabled={teams.length === 0}
-                className="inline-flex items-center justify-center gap-2 rounded-full border border-red-400/30 px-4 py-3 text-sm font-bold text-red-300 transition hover:bg-red-400/10 disabled:opacity-40"
+                className="inline-flex items-center justify-center gap-2 rounded-full border-2 border-red-600 px-4 py-3 text-sm font-extrabold text-red-600 shadow-[3px_3px_0_#0c2b1b] transition hover:-translate-y-1 hover:shadow-[5px_5px_0_#0c2b1b] disabled:opacity-40"
               >
-                <Trash2 className="h-4 w-4" />
+                <Trash2 className="h-4 w-4 fill-red-600" />
                 Clear All
               </button>
               {isSupabaseConfigured && (
@@ -1092,9 +1084,9 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
                     await signOut();
                     onClose();
                   }}
-                  className="inline-flex items-center justify-center gap-2 rounded-full border border-white/15 px-4 py-3 text-sm font-bold text-white transition hover:border-white/30"
+                  className="inline-flex items-center justify-center gap-2 rounded-full border-2 border-ink px-4 py-3 text-sm font-extrabold text-cream shadow-[3px_3px_0_#0c2b1b] transition hover:-translate-y-1 hover:shadow-[5px_5px_0_#0c2b1b] hover:bg-leaf/10 hover:border-leaf"
                 >
-                  <LogOut className="h-4 w-4" />
+                  <LogOut className="h-4 w-4 fill-cream" />
                   Sign Out
                 </button>
               )}
@@ -1106,14 +1098,14 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
           <div className="pointer-events-none fixed bottom-6 left-1/2 z-[80] -translate-x-1/2">
             <div
               className={cn(
-                "flex items-center gap-2 rounded-full border bg-obsidian/95 px-4 py-2.5 text-sm font-semibold text-white shadow-[0_0_30px_rgba(0,0,0,0.5)] backdrop-blur",
-                toastError ? "border-red-400/50" : "border-accent/40"
+                "flex items-center gap-2 rounded-full border-2 border-ink bg-ink/95 px-4 py-2.5 text-sm font-extrabold text-cream shadow-[0_0_30px_rgba(0,0,0,0.5)] backdrop-blur-sm",
+                toastError ? "border-red-600 text-red-200" : "border-leaf text-leaf"
               )}
             >
               {toastError ? (
-                <AlertCircle className="h-4 w-4 text-red-300" />
+                <AlertCircle className="h-4 w-4 fill-red-600" />
               ) : (
-                <Check className="h-4 w-4 text-accent" />
+                <Check className="h-4 w-4 fill-leaf" />
               )}
               {toast}
             </div>

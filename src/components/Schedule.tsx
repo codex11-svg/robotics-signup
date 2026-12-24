@@ -18,7 +18,7 @@ export default function Schedule() {
     <section id="schedule" className="relative scroll-mt-24 py-20 sm:py-28">
       <div className="mx-auto max-w-6xl px-5 sm:px-8">
         <SectionHeading
-          eyebrow="Detailed Schedule"
+          eyebrow="▼ 02 · Detailed Schedule"
           title="Your 3 days, hour by hour"
           sub="Two focused sessions a day, with refreshments and mentor support between them. Lock the dates in now — future you will thank present you."
         />
@@ -26,7 +26,7 @@ export default function Schedule() {
         <Reveal delay={120}>
           {/* minimal underline tabs */}
           <div className="mt-14 flex flex-col items-center gap-8">
-            <div className="flex flex-wrap justify-center gap-x-8 gap-y-3 border-b border-white/10" role="tablist" aria-label="Workshop days">
+            <div className="flex flex-wrap justify-center gap-x-8 gap-y-3 border-b-2 border-b-ink" role="tablist" aria-label="Workshop days">
               {SCHEDULE.map((d, i) => {
                 const selected = day === i;
                 return (
@@ -54,18 +54,18 @@ export default function Schedule() {
                     }}
                     className={cn(
                       "relative pb-3.5 text-left transition-colors duration-300",
-                      selected ? "text-white" : "text-slate-500 hover:text-slate-300"
+                      selected ? "text-ink font-extrabold" : "text-ink/50 hover:text-ink"
                     )}
                   >
                     <span className="micro-label block">
                       Day {i + 1} • {fmtShort(DAY_DATES[i])}
                     </span>
-                    <span className="mt-1 block font-display text-base font-bold sm:text-lg">
+                    <span className="mt-1 block font-display font-bold text-base sm:text-lg">
                       {d.title}
                     </span>
                     <span
                       className={cn(
-                        "absolute inset-x-0 -bottom-px h-[2px] bg-brand transition-transform duration-300",
+                        "absolute inset-x-0 -bottom-[2px] h-[2px] bg-pink transition-transform duration-300",
                         selected ? "scale-x-100" : "scale-x-0"
                       )}
                     />
@@ -76,9 +76,9 @@ export default function Schedule() {
 
             <button
               onClick={addToCalendar}
-              className="inline-flex items-center gap-2 rounded-full border border-white/15 px-5 py-2.5 text-[12px] font-bold uppercase tracking-[0.18em] text-slate-200 transition hover:border-accent/60 hover:text-accent"
+              className="inline-flex items-center gap-2 border-2 border-ink bg-cream px-5 py-2.5 text-[12px] font-extrabold uppercase tracking-[0.18em] text-ink shadow-[3px_3px_0_#0c2b1b] transition hover:-translate-y-1 hover:shadow-[5px_5px_0_#0c2b1b]"
             >
-              <CalendarPlus className="h-4 w-4" />
+              <CalendarPlus className="h-4 w-4 fill-ink" />
               Add to Calendar (.ics)
             </button>
           </div>
@@ -92,46 +92,46 @@ export default function Schedule() {
             tabIndex={0}
             className="mx-auto mt-12 max-w-4xl animate-slide-in outline-none"
           >
-            <div className="flex flex-wrap items-end justify-between gap-4 border-b border-white/12 pb-7">
+            <div className="flex flex-wrap items-end justify-between gap-4 border-b-2 border-b-ink pb-7">
               <div>
-                <h3 className="font-display text-2xl font-bold text-white sm:text-3xl">
+                <h3 className="font-display font-black leading-[1.03] text-ink sm:text-3xl">
                   Day {day + 1} — {plan.title}
                 </h3>
-                <p className="mt-1.5 text-sm text-slate-400">{plan.tagline}</p>
+                <p className="mt-1.5 text-sm text-ink/60">{plan.tagline}</p>
               </div>
-              <div className="flex flex-col items-start gap-1.5 text-xs font-semibold text-slate-400 sm:items-end">
+              <div className="flex flex-col items-start gap-1.5 text-xs font-extrabold text-ink/50 sm:items-end">
                 <span className="inline-flex items-center gap-1.5">
-                  <Clock className="h-3.5 w-3.5 text-accent" /> 9:00 AM – 5:00 PM
+                  <Clock className="h-3.5 w-3.5 text-leaf" /> 9:00 AM – 5:00 PM
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <MapPin className="h-3.5 w-3.5 text-accent" /> {fmtDate(DAY_DATES[day])}
+                  <MapPin className="h-3.5 w-3.5 text-leaf" /> {fmtDate(DAY_DATES[day])}
                 </span>
               </div>
             </div>
 
             <div className="grid gap-x-12 md:grid-cols-2">
               {plan.sessions.map((s) => (
-                <div key={s.name} className="border-b border-white/8 py-7">
+                <div key={s.name} className="border-b-2 border-b-ink/20 py-7">
                   <div className="flex items-baseline justify-between gap-3">
-                    <h4 className="font-display text-lg font-bold text-white">{s.name}</h4>
-                    <span className="shrink-0 font-mono text-[11px] font-bold text-accent">
+                    <h4 className="font-display font-bold leading-[1.03] text-ink">{s.name}</h4>
+                    <span className="shrink-0 font-mono text-[11px] font-bold text-leaf">
                       {s.time}
                     </span>
                   </div>
                   <ul className="mt-5 space-y-4">
                     {s.items.map((item) => (
                       <li key={item.title} className="flex gap-3">
-                        <span className="mt-[7px] h-1 w-1 shrink-0 rounded-full bg-brand" />
+                        <span className="mt-[7px] h-1 w-1 shrink-0 rounded-full bg-pink" />
                         <span>
-                          <span className="flex flex-wrap items-baseline justify-between gap-x-3">
-                            <span className="block text-[15px] font-bold text-slate-100">
+                          <span className="block flex flex-wrap items-baseline justify-between gap-x-3">
+                            <span className="block text-[15px] font-extrabold text-ink">
                               {item.title}
                             </span>
-                            <span className="shrink-0 font-mono text-[11px] font-bold text-accent">
+                            <span className="shrink-0 font-mono text-[11px] font-bold text-leaf">
                               {item.time}
                             </span>
                           </span>
-                          <span className="mt-0.5 block text-sm leading-snug text-slate-400">
+                          <span className="mt-0.5 block text-sm leading-snug text-ink/60">
                             {item.desc}
                           </span>
                         </span>
