@@ -52,7 +52,7 @@ export default function Footer() {
           {/* brand */}
           <div>
             <a href="#overview" className="flex items-center gap-2.5">
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl border-2 border-ink bg-cream p-1 shadow-[2px_2px_0_rgba(255,111,165,0.6)]">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl border-2 border-ink bg-cream p-1 shadow-[2px_2px_0_rgba(255,159,28,0.6)]">
                 <img src={logo} alt="e-Yantra Lab logo" className="h-full w-full object-contain" />
               </span>
               <span className="leading-tight">
@@ -132,7 +132,7 @@ export default function Footer() {
 
         {/* creator credit */}
         <div className="mt-14 flex justify-center">
-          <div className="relative w-full max-w-2xl overflow-hidden rounded-[1.75rem] border-2 border-cream bg-paper px-6 py-6 text-center text-ink shadow-[6px_6px_0_#ff6fa5] sm:px-10">
+          <div className="relative w-full max-w-2xl overflow-hidden rounded-[1.75rem] border-2 border-cream bg-paper px-6 py-6 text-center text-ink shadow-[6px_6px_0_#ff9f1c] sm:px-10">
             <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-ink bg-pink px-3.5 py-1 text-[10px] font-extrabold uppercase tracking-[0.2em] text-ink shadow-[2px_2px_0_#0c2b1b]">
               <Code2 className="h-3.5 w-3.5" />
               Website Created By

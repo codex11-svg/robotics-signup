@@ -6,8 +6,8 @@
   --color-ink: #0c2b1b;
   --color-leaf: #045c2c;
   --color-leaf-deep: #034a23;
-  --color-pink: #ff6fa5;
-  --color-pink-soft: #ff8fbf;
+  --color-pink: #ff9f1c;
+  --color-pink-soft: #ffbe55;
   --color-sun: #ffb800;
 
   /* semantic aliases (for components from duplicate UI) */
@@ -15,8 +15,8 @@
   --color-panel: #fff9ee;
   --color-accent: #045c2c;
   --color-accent-deep: #034a23;
-  --color-brand: #ff6fa5;
-  --color-brand-soft: #ff8fbf;
+  --color-brand: #ff9f1c;
+  --color-brand-soft: #ffbe55;
 
   --font-display: "Fraunces", Georgia, serif;
   --font-sans: "Archivo", ui-sans-serif, system-ui, sans-serif;
@@ -75,7 +75,7 @@
 }
 @keyframes pulseSoft {
   0%, 100% { box-shadow: 5px 5px 0 0 rgba(12, 43, 27, 0.9); }
-  50% { box-shadow: 5px 5px 0 0 rgba(12, 43, 27, 0.9), 0 0 0 8px rgba(255, 111, 165, 0.25); }
+  50% { box-shadow: 5px 5px 0 0 rgba(12, 43, 27, 0.9), 0 0 0 8px rgba(255, 159, 28, 0.25); }
 }
 @keyframes wiggle {
   0%, 100% { transform: rotate(0deg); }
@@ -112,7 +112,7 @@ body {
 }
 
 ::selection {
-  background: #ff6fa5;
+  background: #ff9f1c;
   color: #0c2b1b;
 }
 
@@ -146,10 +146,10 @@ input:-webkit-autofill:focus {
   background-size: 46px 46px;
 }
 
-/* sticker chip badge: rotated, pink bg, ink border, hard shadow */
+/* sticker chip badge: rotated, amber bg, ink border, hard shadow */
 .sticker {
   rotate: -1deg;
-  background: #ff6fa5;
+  background: #ff9f1c;
   border: 2px solid #0c2b1b;
   box-shadow: 3px 3px 0 #0c2b1b;
 }
@@ -210,7 +210,7 @@ input:-webkit-autofill:focus {
   );
 }
 
-/* animated urgency stripes: pink fill with animated diagonal white stripes */
+/* animated urgency stripes: amber fill with animated diagonal white stripes */
 .bar-stripes {
   background-image: repeating-linear-gradient(
     -45deg,

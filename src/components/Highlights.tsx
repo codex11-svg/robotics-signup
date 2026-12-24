@@ -69,7 +69,7 @@ export default function Highlights() {
                 className={cn(
                   "group relative flex w-[82vw] max-w-[340px] shrink-0 snap-start flex-col overflow-hidden rounded-[1.75rem] border-2 border-ink card-elevate",
                   isGreen
-                    ? "bg-leaf text-cream shadow-[6px_6px_0_#ff6fa5]"
+                    ? "bg-leaf text-cream shadow-[6px_6px_0_#ff9f1c]"
                     : "bg-pink text-ink shadow-[6px_6px_0_#045c2c]"
                 )}
               >
