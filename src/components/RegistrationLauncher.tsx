@@ -147,14 +147,17 @@ export default function RegistrationLauncher() {
           role="dialog"
           aria-modal="true"
           aria-label={hasTeam ? "Team Pass" : "Workshop Registration Form"}
-          className="fixed inset-0 z-[80] flex flex-col items-stretch justify-end bg-ink/80 backdrop-blur-sm sm:items-center sm:justify-center sm:p-6"
+          className="fixed inset-0 z-[100] flex flex-col items-stretch justify-end bg-ink/80 sm:items-center sm:justify-center sm:p-6"
           onClick={(e) => {
             if (e.target === e.currentTarget) closeModal();
           }}
         >
-          <div className="relative flex h-[100dvh] w-full max-w-4xl flex-col overflow-hidden bg-paper sm:h-auto sm:max-h-[92dvh] sm:rounded-[2rem] sm:border-2 sm:border-ink sm:shadow-[10px_10px_0_#0c2b1b]">
-            {/* Sticky modal header */}
-            <div className="flex shrink-0 items-center justify-between gap-3 border-b-2 border-ink bg-cream px-4 py-3.5 sm:px-6 sm:py-4">
+          <div className="relative flex h-full max-h-[100dvh] w-full max-w-4xl flex-col overflow-hidden bg-paper sm:h-auto sm:max-h-[90dvh] sm:rounded-[2rem] sm:border-2 sm:border-ink sm:shadow-[10px_10px_0_#0c2b1b]">
+            {/* Sticky modal header with iOS/Android safe-area inset */}
+            <div
+              className="relative z-20 flex shrink-0 items-center justify-between gap-3 border-b-2 border-ink bg-cream px-4 pb-3 sm:px-6 sm:py-4"
+              style={{ paddingTop: "max(0.75rem, env(safe-area-inset-top))" }}
+            >
               <div className="flex min-w-0 items-center gap-2.5">
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border-2 border-ink bg-cream p-1 shadow-[2px_2px_0_#0c2b1b]">
                   <img src={logo} alt="Elite Club logo" className="h-full w-full object-contain" />
@@ -163,27 +166,37 @@ export default function RegistrationLauncher() {
                   <p className="truncate font-display text-base font-black leading-none text-ink sm:text-lg">
                     {hasTeam ? "Your Team Pass" : "Team Registration"}
                   </p>
-                  <p className="mt-0.5 truncate text-[10px] font-bold uppercase tracking-[0.14em] text-ink/55 sm:text-[11px]">
-                    Engineer Mode 2.0 • Tap X or press Esc
+                  <p className="mt-0.5 hidden truncate text-[11px] font-bold uppercase tracking-[0.14em] text-ink/55 sm:block">
+                    Engineer Mode 2.0 • Press Esc to close
+                  </p>
+                  <p className="mt-0.5 truncate text-[10px] font-bold uppercase tracking-[0.12em] text-ink/55 sm:hidden">
+                    Engineer Mode 2.0
                   </p>
                 </div>
               </div>
 
               <button
                 type="button"
-                onClick={closeModal}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  closeModal();
+                }}
                 aria-label="Close registration form"
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-ink bg-paper text-ink shadow-[2px_2px_0_#0c2b1b] transition hover:-translate-y-0.5 hover:bg-pink"
+                className="inline-flex h-11 min-w-[44px] shrink-0 cursor-pointer touch-manipulation items-center justify-center gap-1.5 rounded-full border-2 border-ink bg-paper px-3.5 text-xs font-extrabold uppercase tracking-wider text-ink shadow-[2px_2px_0_#0c2b1b] transition hover:-translate-y-0.5 hover:bg-pink active:translate-y-0 active:bg-pink"
               >
-                <X className="h-5 w-5" />
+                <span>Close</span>
+                <X className="h-5 w-5 shrink-0" strokeWidth={2.5} />
               </button>
             </div>
 
-            {/* Single scrollable body with Lenis scroll isolation */}
+            {/* Single scrollable body with Lenis scroll isolation and safe-area bottom padding */}
             <div
               data-lenis-prevent
-              className="flex-1 overflow-y-auto overscroll-contain px-2 pb-10 pt-2 sm:px-4 [&>section]:!py-6 sm:[&>section]:!py-8"
-              style={{ WebkitOverflowScrolling: "touch" }}
+              className="flex-1 overflow-y-auto overscroll-contain px-2 pt-2 sm:px-4 [&>section]:!py-6 sm:[&>section]:!py-8"
+              style={{
+                WebkitOverflowScrolling: "touch",
+                paddingBottom: "max(2.5rem, env(safe-area-inset-bottom))",
+              }}
             >
               <Suspense
                 fallback={
