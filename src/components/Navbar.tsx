@@ -65,7 +65,7 @@ export default function Navbar() {
             <span className="block text-[13px] font-bold tracking-[0.18em] text-ink">
               Elite <span className="text-leaf">Club</span>
             </span>
-            <span className="hidden sm:block text-[8px] font-extrabold uppercase tracking-[0.2em] text-ink/50">
+            <span className="hidden xl:block whitespace-nowrap text-[8px] font-extrabold uppercase tracking-[0.2em] text-ink/50">
               Electronics &amp; Computer Science Engineering
             </span>
           </span>
@@ -101,17 +101,17 @@ export default function Navbar() {
           {hasTeam ? (
             <a
               href="#register"
-              className="hidden items-center gap-1.5 border-2 border-ink bg-cream px-4 py-2 text-[12px] font-extrabold uppercase tracking-wider text-ink transition hover:-translate-y-1 hover:shadow-[5px_5px_0_#0c2b1b] sm:inline-flex"
+              className="hidden shrink-0 whitespace-nowrap items-center gap-1.5 border-2 border-ink bg-cream px-4 py-2 text-[12px] font-extrabold uppercase tracking-wider text-ink transition hover:-translate-y-1 hover:shadow-[5px_5px_0_#0c2b1b] sm:inline-flex"
             >
-              <Ticket className="h-3.5 w-3.5" />
+              <Ticket className="h-3.5 w-3.5 shrink-0" />
               My Pass
             </a>
           ) : (
             <a
               href="#register"
-              className="btn-shine hidden items-center gap-1.5 rounded-full bg-pink border-2 border-ink px-4 py-2 text-[12px] font-extrabold uppercase tracking-wider text-ink shadow-[5px_5px_0_#0c2b1b] transition hover:-translate-y-1 hover:shadow-[8px_8px_0_#0c2b1b] sm:inline-flex"
+              className="btn-shine hidden shrink-0 whitespace-nowrap items-center gap-1.5 rounded-full bg-pink border-2 border-ink px-4 py-2 text-[12px] font-extrabold uppercase tracking-wider text-ink shadow-[5px_5px_0_#0c2b1b] transition hover:-translate-y-1 hover:shadow-[8px_8px_0_#0c2b1b] sm:inline-flex"
             >
-              <Zap className="h-3.5 w-3.5 fill-ink" />
+              <Zap className="h-3.5 w-3.5 shrink-0 fill-ink" />
               Register Team
             </a>
           )}
