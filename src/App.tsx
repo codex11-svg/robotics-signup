@@ -3,13 +3,18 @@ import { Zap } from "lucide-react";
 import PCBBackground from "./components/PCBBackground";
 import Navbar from "./components/Navbar";
 import Hero from "./components/Hero";
+import Manifesto from "./components/Manifesto";
+import Stats from "./components/Stats";
 import Roadmap from "./components/Roadmap";
 import Schedule from "./components/Schedule";
 import Highlights from "./components/Highlights";
+import GalleryMarquee from "./components/GalleryMarquee";
+import Visit from "./components/Visit";
 import PrepHub from "./components/PrepHub";
 import Pricing from "./components/Pricing";
 import EyantraLab from "./components/EyantraLab";
-import Registration from "./components/Registration";
+import JoinPaths from "./components/JoinPaths";
+import RegistrationLauncher from "./components/RegistrationLauncher";
 import FAQ from "./components/FAQ";
 import FinalCTA from "./components/FinalCTA";
 import Organizer from "./components/Organizer";
@@ -17,6 +22,8 @@ import Footer from "./components/Footer";
 import MobileCTA from "./components/MobileCTA";
 import ScrollProvider from "./components/ScrollProvider";
 import ScrollTop from "./components/ScrollTop";
+import CircleReveal from "./components/CircleReveal";
+import CustomCursor from "./components/CustomCursor";
 import { AuthProvider, useAuth } from "./lib/auth";
 import { TeamPassProvider } from "./context/TeamPassProvider";
 import { isSupabaseConfigured } from "./lib/supabase";
@@ -135,12 +142,19 @@ function Site() {
         Skip to content
       </a>
 
+      <CircleReveal />
       <PCBBackground />
       <Navbar />
 
       <main id="main-content" className="relative z-10">
         <Hero />
         <Ticker />
+        <div className="section-defer">
+          <Manifesto />
+        </div>
+        <div className="section-defer">
+          <Stats />
+        </div>
         <div className="section-defer">
           <Roadmap />
         </div>
@@ -149,6 +163,12 @@ function Site() {
         </div>
         <div className="section-defer">
           <Highlights />
+        </div>
+        <div className="section-defer">
+          <GalleryMarquee />
+        </div>
+        <div className="section-defer">
+          <Visit />
         </div>
         <div className="section-defer">
           <Organizer />
@@ -162,7 +182,10 @@ function Site() {
         <div className="section-defer">
           <EyantraLab />
         </div>
-        <Registration />
+        <div className="section-defer">
+          <JoinPaths />
+        </div>
+        <RegistrationLauncher />
         <div className="section-defer">
           <FAQ />
         </div>
@@ -177,6 +200,7 @@ function Site() {
 
       <MobileCTA />
       <ScrollTop />
+      <CustomCursor />
 
       {joinInvite && (
         <Suspense fallback={<OverlayFallback label="Loading team invite…" />}>

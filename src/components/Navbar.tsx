@@ -1,14 +1,16 @@
 import { useEffect, useState } from "react";
-import { Cpu, LogOut, Menu, Ticket, X, Zap, ShieldCheck, Barcode } from "lucide-react";
+import { LogOut, Menu, Ticket, X, Zap, ShieldCheck, Barcode } from "lucide-react";
 import { useJoinedTeam, useTeamPass } from "../hooks";
 import { useAuth } from "../lib/auth";
 import { cn } from "../utils/cn";
+import logo from "../assets/logo.png";
 
 const LINKS = [
   { label: "Overview", href: "#overview", id: "overview" },
   { label: "Roadmap", href: "#roadmap", id: "roadmap" },
   { label: "Schedule", href: "#schedule", id: "schedule" },
   { label: "Hardware Kit", href: "#kit", id: "kit" },
+  { label: "Visit", href: "#visit", id: "visit" },
   { label: "Prep Hub", href: "#prep", id: "prep" },
   { label: "FAQ", href: "#faq", id: "faq" },
 ];
@@ -56,8 +58,8 @@ export default function Navbar() {
       <nav className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5 sm:px-8">
         {/* brand */}
         <a href="#overview" className="group flex items-center gap-2">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-leaf/20 to-leaf/5 ring-1 ring-leaf/40 transition-transform duration-300 group-hover:rotate-6">
-            <Cpu className="h-5 w-5 text-leaf" />
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl border-2 border-ink bg-cream p-1 shadow-[2px_2px_0_#0c2b1b] transition-transform duration-300 group-hover:rotate-6">
+            <img src={logo} alt="e-Yantra Lab logo" className="h-full w-full object-contain" />
           </span>
           <span className="leading-tight">
             <span className="block text-[13px] font-bold tracking-[0.18em] text-ink">
@@ -70,14 +72,14 @@ export default function Navbar() {
         </a>
 
         {/* desktop links */}
-        <ul className="hidden items-center gap-2 lg:flex">
+        <ul className="hidden items-center gap-0.5 lg:flex xl:gap-2">
           {LINKS.map((l) => (
             <li key={l.href}>
               <a
                 href={l.href}
                 aria-current={active === l.id ? "true" : undefined}
                 className={cn(
-                  "relative rounded-lg px-3 py-1.5 text-[11px] font-extrabold uppercase tracking-[0.16em] transition whitespace-nowrap",
+                  "relative rounded-lg px-2.5 py-1.5 text-[11px] font-extrabold uppercase tracking-[0.14em] transition whitespace-nowrap xl:px-3 xl:tracking-[0.16em]",
                   active === l.id
                     ? "text-ink"
                     : "text-ink/60 hover:bg-leaf/10 hover:text-leaf"

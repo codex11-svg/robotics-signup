@@ -10,6 +10,14 @@
   --color-pink-soft: #ff8fbf;
   --color-sun: #ffb800;
 
+  /* semantic aliases (for components from duplicate UI) */
+  --color-obsidian: #f6f1e7;
+  --color-panel: #fff9ee;
+  --color-accent: #045c2c;
+  --color-accent-deep: #034a23;
+  --color-brand: #ff6fa5;
+  --color-brand-soft: #ff8fbf;
+
   --font-display: "Fraunces", Georgia, serif;
   --font-sans: "Archivo", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
@@ -21,8 +29,15 @@
   --animate-dash: dash 12s linear infinite;
   --animate-pop: pop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both;
   --animate-slide-in: slideIn 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-pulse-soft: pulseSoft 2.2s ease-in-out infinite;
+  --animate-spin-slow: spin 14s linear infinite;
   --animate-shine: shine 2.8s ease-in-out infinite;
   --animate-stripes: stripesMove 0.9s linear infinite;
+  --animate-wiggle: wiggle 0.45s ease-in-out;
+  --animate-bounce-soft: bounceSoft 2.4s ease-in-out infinite;
+  --animate-trail-pop: trailPop 0.95s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-word-up: wordUp 0.85s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-spin-slower: spinSlow 22s linear infinite;
 }
 
 @keyframes marquee {
@@ -55,9 +70,36 @@
 @keyframes stripesMove {
   to { background-position: 28px 0; }
 }
+@keyframes spinSlow {
+  to { transform: rotate(360deg); }
+}
+@keyframes pulseSoft {
+  0%, 100% { box-shadow: 5px 5px 0 0 rgba(12, 43, 27, 0.9); }
+  50% { box-shadow: 5px 5px 0 0 rgba(12, 43, 27, 0.9), 0 0 0 8px rgba(255, 111, 165, 0.25); }
+}
+@keyframes wiggle {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(-3deg); }
+  75% { transform: rotate(3deg); }
+}
+@keyframes bounceSoft {
+  0%, 100% { transform: translateY(0) rotate(-2deg); }
+  50% { transform: translateY(-8px) rotate(-2deg); }
+}
+@keyframes trailPop {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.5) rotate(var(--rot, 0deg)); }
+  14% { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(var(--rot, 0deg)); }
+  65% { opacity: 1; transform: translate(-50%, -56%) scale(0.96) rotate(var(--rot, 0deg)); }
+  100% { opacity: 0; transform: translate(-50%, -68%) scale(0.8) rotate(var(--rot, 0deg)); }
+}
+@keyframes wordUp {
+  from { transform: translateY(115%); }
+  to { transform: translateY(0); }
+}
 
 html {
   scroll-behavior: smooth;
+  overflow-x: clip;
 }
 
 body {
@@ -66,7 +108,7 @@ body {
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 ::selection {
@@ -254,4 +296,11 @@ input:-webkit-autofill:focus {
     height: fit-content;
     box-shadow: none !important;
   }
+}
+
+/* ---------- registration modal: always show nested Reveal blocks ---------- */
+[data-registration-modal] .reveal {
+  opacity: 1 !important;
+  transform: none !important;
+  filter: none !important;
 }

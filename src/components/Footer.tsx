@@ -1,10 +1,32 @@
-import { Cpu, ExternalLink, Mail, MapPin, MessageCircle, Ticket, Zap } from "lucide-react";
+import { Code2, ExternalLink, Mail, MapPin, Sparkles, Ticket, Zap } from "lucide-react";
+
+function InstagramIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <rect width="20" height="20" x="2" y="2" rx="5" ry="5" />
+      <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
+      <line x1="17.5" x2="17.51" y1="6.5" y2="6.5" />
+    </svg>
+  );
+}
+import logo from "../assets/logo.png";
 
 const EXPLORE = [
   { label: "Overview", href: "#overview" },
   { label: "Roadmap", href: "#roadmap" },
   { label: "Schedule", href: "#schedule" },
   { label: "Hardware Kit", href: "#kit" },
+  { label: "Visit", href: "#visit" },
   { label: "Prep Hub", href: "#prep" },
   { label: "Register", href: "#register" },
   { label: "FAQ", href: "#faq" },
@@ -12,13 +34,13 @@ const EXPLORE = [
 ];
 
 const ORGANIZER = [
-  { label: "Elite Club • Electronics & Computer Science Engineering • Anjuman Islam Kalsekar Technical Campus", href: "#overview" },
+  { label: "Elite Club • Electronics & Computer Science Engineering • Anjuman-I-Islam's Kalsekar Technical Campus", href: "#overview" },
 ];
 
 const SOCIALS = [
   { icon: Ticket, label: "Register / My Pass", href: "#register", aria: "Register or view your team pass" },
-  { icon: MessageCircle, label: "WhatsApp Support", href: "https://wa.me/?text=Engineer%20Mode%202.0%20support", aria: "WhatsApp support", external: true },
-  { icon: MapPin, label: "Location / Overview", href: "#overview", aria: "Location and overview" },
+  { icon: InstagramIcon, label: "Instagram", href: "https://www.instagram.com/eliteclub_aiktc/", aria: "Follow Elite Club on Instagram", external: true },
+  { icon: MapPin, label: "Visit Campus", href: "#visit", aria: "Campus directions and visit details" },
   { icon: Mail, label: "Email", href: "mailto:engineermode@aiktc.ac.in", aria: "Email the organizing team" },
 ];
 
@@ -30,8 +52,8 @@ export default function Footer() {
           {/* brand */}
           <div>
             <a href="#overview" className="flex items-center gap-2.5">
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-leaf/20 ring-1 ring-leaf/40">
-                <Cpu className="h-5 w-5 text-leaf" />
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl border-2 border-ink bg-cream p-1 shadow-[2px_2px_0_rgba(255,111,165,0.6)]">
+                <img src={logo} alt="e-Yantra Lab logo" className="h-full w-full object-contain" />
               </span>
               <span className="leading-tight">
                 <span className="block text-[13px] font-bold tracking-[0.18em] text-cream">
@@ -43,13 +65,13 @@ export default function Footer() {
               </span>
             </a>
             <p className="mt-4 max-w-xs text-sm leading-relaxed text-cream/80">
-              Engineer Mode 2.0 is the hands-on mechatronics community of Elite Club •
-              Electronics & Computer Science Engineering • Anjuman Islam Kalsekar Technical
-              Campus for learning, building and creating real hardware.
+              Engineer Mode 2.0 is a 3-day hands-on robotics &amp; mechatronics workshop
+              hosted by Elite Club, Department of Electronics &amp; Computer Science
+              Engineering, Anjuman-I-Islam&apos;s Kalsekar Technical Campus.
             </p>
-            <p className="mt-4 inline-flex items-center gap-1.5 text-xs font-extrabold text-cream/70">
+            <p className="mt-4 inline-flex items-center gap-1.5 text-xs font-extrabold text-cream/80">
               <Zap className="h-3.5 w-3.5 text-pink" />
-              Built for builders. Zero prerequisites.
+              Learn to build. Build to compete. Zero prerequisites.
             </p>
           </div>
 
@@ -108,10 +130,35 @@ export default function Footer() {
           </div>
         </div>
 
+        {/* creator credit */}
+        <div className="mt-14 flex justify-center">
+          <div className="relative w-full max-w-2xl overflow-hidden rounded-[1.75rem] border-2 border-cream bg-paper px-6 py-6 text-center text-ink shadow-[6px_6px_0_#ff6fa5] sm:px-10">
+            <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-ink bg-pink px-3.5 py-1 text-[10px] font-extrabold uppercase tracking-[0.2em] text-ink shadow-[2px_2px_0_#0c2b1b]">
+              <Code2 className="h-3.5 w-3.5" />
+              Website Created By
+              <Sparkles className="h-3 w-3" />
+            </span>
+            <p className="mt-3 font-display text-2xl font-black tracking-tight text-ink sm:text-3xl">
+              Nihal Asif <span className="serif-accent text-leaf">Mujawar</span>
+            </p>
+            <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+              <span className="rounded-full border-2 border-ink bg-sun px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-ink shadow-[2px_2px_0_#0c2b1b]">
+                3rd Year
+              </span>
+              <span className="rounded-full border-2 border-ink bg-cream px-3 py-1 text-[11px] font-extrabold text-ink shadow-[2px_2px_0_#0c2b1b]">
+                Student, AIKTC ECS Department
+              </span>
+              <span className="rounded-full border-2 border-ink bg-leaf px-3 py-1 text-[11px] font-extrabold text-cream shadow-[2px_2px_0_#0c2b1b]">
+                Technical Head, Elite Club
+              </span>
+            </div>
+          </div>
+        </div>
+
         {/* bottom row */}
-        <div className="mt-14 flex flex-col items-center justify-between gap-3 border-t-2 border-t-white/10 pt-6 text-[11px] font-extrabold uppercase tracking-[0.18em] text-cream/60 sm:flex-row">
-          <p>© 2026–2027 Engineer Mode 2.0 • Elite Club • Electronics &amp; Computer Science Engineering • Anjuman Islam Kalsekar Technical Campus</p>
-          <p>Learn to build - Build to create</p>
+        <div className="mt-14 flex flex-col items-center justify-between gap-3 border-t-2 border-t-white/10 pt-6 text-center text-[11px] font-extrabold uppercase tracking-[0.16em] text-cream/60 sm:flex-row sm:text-left">
+          <p>© 2026–2027 Engineer Mode 2.0 • Elite Club • Electronics &amp; Computer Science Engineering • Anjuman-I-Islam's Kalsekar Technical Campus</p>
+          <p>Learn to build • Build to create</p>
         </div>
       </div>
     </footer>

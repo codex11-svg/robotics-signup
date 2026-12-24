@@ -64,7 +64,7 @@ export default function Organizer() {
               <Handshake className="h-4.5 w-4.5 shrink-0 text-leaf" />
               <span>
                 <span className="serif-accent text-base text-ink">
-                  “Learn to build - Build to create”
+                  “Learn to build • Build to create”
                 </span>
               </span>
             </p>

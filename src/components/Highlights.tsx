@@ -3,47 +3,49 @@ import { motion } from "framer-motion";
 import SectionHeading from "./SectionHeading";
 import { cardMotionProps } from "../lib/motionHelpers";
 import { cn } from "../utils/cn";
+import { IMG } from "../assets/images";
 
+/* Color rotation: Green, Pink, Pink, Green, Pink */
 const KIT_CARDS = [
   {
     icon: Car,
-    image: "/images/hero-rc-car.webp",
-    alt: "RC car built during the workshop",
+    image: IMG.arena,
+    alt: "RC car racing arena during the workshop",
     title: "Take-Home RC Car",
     desc: "Build it, drive it, and take every component home.",
-    accent: "text-leaf",
+    tone: "green" as const,
   },
   {
     icon: BadgeCheck,
-    image: "/images/hero-rc-car.webp",
-    alt: "Certificate recognition for workshop completion",
+    image: IMG.mentor,
+    alt: "Mentors guiding teams for certified workshop completion",
     title: "IITB e-Yantra Lab Initiative Certificate",
     desc: "Verified recognition for completing the Engineer Mode 2.0 build.",
-    accent: "text-pink",
+    tone: "pink" as const,
   },
   {
     icon: Cuboid,
-    image: "/images/soldering.webp",
-    alt: "3D modelling session in progress",
+    image: IMG.multimeter,
+    alt: "Electronics testing and circuit benchwork in progress",
     title: "Onshape CAD Modelling",
     desc: "Design your RC car chassis in industry-leading cloud CAD.",
-    accent: "text-pink",
+    tone: "pink" as const,
   },
   {
     icon: Trophy,
-    image: "/images/hero-rc-car.webp",
-    alt: "Teams competing in the Mystery Box challenge",
+    image: IMG.trophy,
+    alt: "Trophies for teams competing in the Mystery Box challenge",
     title: "Mystery Box Trophies",
     desc: "Compete for podium recognition at the Test & Challenge.",
-    accent: "text-leaf",
+    tone: "green" as const,
   },
   {
     icon: Cpu,
-    image: "/images/soldering.webp",
-    alt: "Hardware prompting with AI components",
+    image: IMG.robotArm,
+    alt: "Hardware prompting with AI and robotic arm components",
     title: "Hardware Prompting",
     desc: "Use AI to design and interface real hardware components.",
-    accent: "text-pink",
+    tone: "pink" as const,
   },
 ];
 
@@ -57,38 +59,73 @@ export default function Highlights() {
           sub="Your fixed ₹600 team fee covers the Engineer Mode 2.0 experience for 4 members."
         />
 
-        <div className="mt-14 flex snap-x snap-mandatory gap-4 overflow-x-auto pb-4">
-          {KIT_CARDS.map((item, i) => (
-            <motion.article
-              key={item.title}
-              {...cardMotionProps()}
-              className="relative h-72 w-[82vw] max-w-[360px] shrink-0 snap-start overflow-hidden rounded-[1.75rem] border-2 border-ink bg-cream shadow-[5px_5px_0_#0c2b1b] card-elevate"
-            >
-              <img
-                src={item.image}
-                alt={item.alt}
-                className="absolute inset-0 h-full w-full object-cover opacity-40"
-                loading="lazy"
-                decoding="async"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-cream via-cream/60 to-cream/0" />
-              <div className="relative z-10 flex h-full flex-col justify-between p-6">
-                <div className={cn(
-                  "p-2 rounded-lg border-2 border-ink shadow-[2px_2px_0_#0c2b1b] text-ink icon-square",
-                  item.accent === "text-leaf" ? "bg-leaf" : "bg-pink"
-                )}>
-                  <item.icon className="h-9 w-9" />
+        <div className="mt-14 flex snap-x snap-mandatory gap-5 overflow-x-auto pb-4">
+          {KIT_CARDS.map((item, i) => {
+            const isGreen = item.tone === "green";
+            return (
+              <motion.article
+                key={item.title}
+                {...cardMotionProps()}
+                className={cn(
+                  "group relative flex w-[82vw] max-w-[340px] shrink-0 snap-start flex-col overflow-hidden rounded-[1.75rem] border-2 border-ink card-elevate",
+                  isGreen
+                    ? "bg-leaf text-cream shadow-[6px_6px_0_#ff6fa5]"
+                    : "bg-pink text-ink shadow-[6px_6px_0_#045c2c]"
+                )}
+              >
+                <div className="relative h-44 w-full overflow-hidden border-b-2 border-ink">
+                  <img
+                    src={item.image}
+                    alt={item.alt}
+                    className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                    loading="lazy"
+                    decoding="async"
+                  />
+                  <div
+                    className={cn(
+                      "pointer-events-none absolute inset-0 bg-gradient-to-t to-transparent",
+                      isGreen ? "from-leaf/45" : "from-pink/40"
+                    )}
+                  />
+                  <div
+                    className={cn(
+                      "absolute left-4 top-4 flex h-11 w-11 items-center justify-center rounded-xl border-2 border-ink shadow-[3px_3px_0_#0c2b1b] icon-square",
+                      isGreen ? "bg-pink text-ink" : "bg-leaf text-cream"
+                    )}
+                  >
+                    <item.icon className="h-6 w-6" />
+                  </div>
+                  <span
+                    className={cn(
+                      "absolute bottom-3 right-3 rounded-full border-2 border-ink px-3 py-0.5 text-[10px] font-extrabold uppercase tracking-[0.2em] shadow-[2px_2px_0_#0c2b1b]",
+                      isGreen ? "bg-pink text-ink" : "bg-leaf text-cream"
+                    )}
+                  >
+                    Kit {i + 1} of 5
+                  </span>
                 </div>
-                <div>
-                  <p className="micro-label text-leaf">Kit {i + 1} of 5</p>
-                  <h3 className="mt-2 font-display font-black leading-[1.03] text-ink">
+
+                <div className="flex flex-1 flex-col justify-between p-5">
+                  <h3
+                    className={cn(
+                      "font-display text-xl font-black leading-[1.08]",
+                      isGreen ? "text-cream" : "text-ink"
+                    )}
+                  >
                     {item.title}
                   </h3>
-                  <p className="mt-2 text-sm text-ink/60">{item.desc}</p>
+                  <p
+                    className={cn(
+                      "mt-2 text-sm leading-relaxed",
+                      isGreen ? "text-cream/90" : "text-ink/85"
+                    )}
+                  >
+                    {item.desc}
+                  </p>
                 </div>
-              </div>
-            </motion.article>
-          ))}
+              </motion.article>
+            );
+          })}
         </div>
       </div>
     </section>

@@ -116,7 +116,7 @@ export default function Hero() {
 
           {/* headline with serif-italic accent */}
           <div style={revealStyle}>
-            <h1 className="balance mt-8 max-w-4xl font-display font-black leading-[1.05] tracking-tight text-ink sm:text-6xl lg:text-7xl">
+            <h1 className="balance mt-8 max-w-4xl font-display text-4xl font-black leading-[1.05] tracking-tight text-ink sm:text-6xl lg:text-7xl">
               <span className="serif-accent bg-gradient-to-r from-leaf to-pink bg-clip-text text-transparent">
                 Engineer Mode 2.0
               </span>
@@ -125,7 +125,7 @@ export default function Hero() {
 
           <div style={revealStyle}>
             <p className="mt-6 max-w-2xl text-base leading-relaxed text-ink/60 sm:text-lg">
-              Learn to build - Build to create
+              Learn to build • Build to create
             </p>
           </div>
 
@@ -231,13 +231,13 @@ export default function Hero() {
                 {units.map((u, i) => (
                   <div key={u.label} className="flex items-start">
                     <div className="flex flex-col items-center px-2 sm:px-4">
-                      <span className="font-mono font-black tabular-nums tracking-tight text-ink sm:text-7xl">
+                      <span className="font-mono text-4xl font-black tabular-nums tracking-tight text-ink sm:text-7xl">
                         {u.value}
                       </span>
                       <span className="micro-label mt-3 text-ink/50">{u.label}</span>
                     </div>
                     {i < units.length - 1 && (
-                      <span className="mt-1 font-mono font-black text-pink sm:mt-2 sm:text-6xl">
+                      <span className="mt-1 font-mono text-3xl font-black text-pink sm:mt-2 sm:text-6xl">
                         :
                       </span>
                     )}
@@ -328,14 +328,23 @@ export default function Hero() {
                 Elite Club • Electronics & Computer Science Engineering • Anjuman
                 Islam Kalsekar Technical Campus
               </p>
-              <a
-                href="https://soet.aiktc.ac.in/school-of-engineering/electronics-and-computer-science/"
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1.5 text-leaf hover:text-pink transition"
-              >
-                More Info →
-              </a>
+              <div className="flex flex-wrap items-center justify-center gap-4">
+                <a
+                  href="#visit"
+                  className="inline-flex items-center gap-1.5 font-extrabold text-leaf hover:text-pink transition"
+                >
+                  Plan Your Visit →
+                </a>
+                <span className="h-1 w-1 rounded-full bg-ink/30" />
+                <a
+                  href="https://soet.aiktc.ac.in/school-of-engineering/electronics-and-computer-science/"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 font-semibold text-ink/60 hover:text-leaf transition"
+                >
+                  Department Info →
+                </a>
+              </div>
             </div>
           </div>
         </div>

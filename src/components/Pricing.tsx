@@ -2,11 +2,12 @@ import { ArrowRight, Check } from "lucide-react";
 import { PRICE_PER_HEAD } from "../data/workshop";
 import Reveal from "./Reveal";
 import SectionHeading from "./SectionHeading";
+import SnacksBadge from "./SnacksBadge";
 
 const INCLUDED = [
   "Full kit + take-home DIY RC car",
   "Engineer Mode 2.0 workshop certificate",
-  "Workshop snacks",
+  "Workshop snacks (no lunch)",
   "Mystery Box competition entry",
 ];
 
@@ -59,7 +60,11 @@ export default function Pricing() {
               ))}
             </ul>
 
-            <div className="mt-12">
+            <div className="mt-8 flex justify-center">
+              <SnacksBadge />
+            </div>
+
+            <div className="mt-10">
               <a
                 href="#register"
                 className="group inline-flex items-center gap-2 rounded-full bg-pink border-2 border-ink px-8 py-4 text-[15px] font-extrabold text-ink shadow-[5px_5px_0_#0c2b1b] transition hover:-translate-y-1 hover:shadow-[8px_8px_0_#0c2b1b]"

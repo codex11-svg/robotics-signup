@@ -165,26 +165,26 @@ function TeamPassStatusBanner({
   return (
     <div
       role="alert"
-      className="rounded-2xl border border-brand/40 bg-brand/10 p-5 sm:p-6"
+      className="rounded-2xl border-2 border-ink bg-sun/25 p-5 shadow-[4px_4px_0_#0c2b1b] sm:p-6"
     >
       <div className="flex items-start gap-3">
         <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-brand" />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <p className="font-display text-base font-bold text-white">
+            <p className="font-display text-base font-black text-ink">
               {notFound ? "Registration not found" : APPROVAL_FALLBACK_MESSAGE}
             </p>
             <span className="rounded-full border border-brand/40 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-brand">
               Saved on this device
             </span>
           </div>
-          <p className="mt-1.5 text-sm leading-relaxed text-slate-300">
+          <p className="mt-1.5 text-sm leading-relaxed text-ink/80">
             {notFound
               ? NOT_FOUND_MESSAGE
               : error ??
                 "We couldn't refresh the live approval status. Your last saved status is still shown below."}
           </p>
-          <p className="mt-1 text-xs text-slate-400">
+          <p className="mt-1 text-xs font-semibold text-ink/60">
             Last checked: {formatCheckedAt(record.lastCheckedAt)} • Team{" "}
             {record.registrationId}
           </p>
@@ -194,7 +194,7 @@ function TeamPassStatusBanner({
               type="button"
               onClick={onRefresh}
               disabled={isChecking}
-              className="inline-flex items-center gap-2 rounded-full border border-white/15 px-4 py-2.5 text-xs font-extrabold text-white transition hover:border-accent/50 hover:text-accent disabled:cursor-wait disabled:opacity-60"
+              className="inline-flex items-center gap-2 rounded-full border-2 border-ink bg-cream px-4 py-2.5 text-xs font-extrabold text-ink shadow-[2px_2px_0_#0c2b1b] transition hover:bg-pink disabled:cursor-wait disabled:opacity-60"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${isChecking ? "animate-spin" : ""}`} />
               {isChecking ? "Checking…" : "Retry status check"}
@@ -212,7 +212,7 @@ function TeamPassStatusBanner({
               href={`mailto:${ORGANIZER_EMAIL}?subject=${encodeURIComponent(
                 `Team pass status — ${record.registrationId}`
               )}`}
-              className="inline-flex items-center gap-2 rounded-full border border-white/15 px-4 py-2.5 text-xs font-bold text-white transition hover:border-accent/50 hover:text-accent"
+              className="inline-flex items-center gap-2 rounded-full border-2 border-ink bg-cream px-4 py-2.5 text-xs font-bold text-ink shadow-[2px_2px_0_#0c2b1b] transition hover:bg-pink"
             >
               Email organizer
             </a>
@@ -301,7 +301,7 @@ function TeamQR({ value }: { value: string }) {
     if (!dataUrl) {
     return (
       <div
-        className="flex h-full w-full items-center justify-center bg-ink text-[10px] font-mono font-bold text-ink/40"
+        className="flex h-full w-full items-center justify-center bg-cream text-[10px] font-mono font-bold text-ink/60"
         aria-label={`QR code for ${value}`}
       >
         Loading QR…
@@ -1112,7 +1112,7 @@ const showToast = (msg: string) => {
                             <span
                               className={cn(
                                 "-rotate-1 sticker rounded-full px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider",
-                                isLeader ? "bg-leaf text-ink" : "bg-ink/10 text-ink/50"
+                                isLeader ? "bg-leaf text-cream" : "bg-ink/10 text-ink/70"
                               )}
                             >
                               {isLeader ? "Leader" : "Member"}
@@ -1372,7 +1372,7 @@ const showToast = (msg: string) => {
               role="dialog"
               aria-modal="true"
               aria-labelledby="registration-success-title"
-              className="relative w-full max-w-md rounded-[1.75rem] border-2 border-ink bg-ink p-6 shadow-[8px_8px_0_#0c2b1b] sm:p-8"
+              className="relative w-full max-w-md rounded-[1.75rem] border-2 border-ink bg-cream p-6 shadow-[8px_8px_0_#0c2b1b] sm:p-8"
             >
               <button
                 type="button"
@@ -1446,7 +1446,7 @@ const showToast = (msg: string) => {
             <p className="mt-1 text-xs text-ink/50">
               Enter your Registration ID to view your team pass on this device.
             </p>
-            <div className="mt-3 flex gap-2">
+            <div className="mt-3 flex flex-col gap-2 sm:flex-row">
               <input
                 value={findId}
                 onChange={(e) => setFindId(e.target.value.toUpperCase())}
@@ -1466,7 +1466,7 @@ const showToast = (msg: string) => {
           </div>
 
           {/* how it works — 3 steps */}
-          <div className="mx-auto mt-12 grid max-w-2xl grid-cols-3 gap-3">
+          <div className="mx-auto mt-10 grid max-w-2xl grid-cols-1 gap-3 sm:mt-12 sm:grid-cols-3">
             {[
               { n: "1", t: "Fill the form", d: "Takes 2 minutes" },
               { n: "2", t: "Get your pass", d: "Instant Registration ID" },
@@ -1558,7 +1558,7 @@ const showToast = (msg: string) => {
                     className={cn(
                       "h-10 w-12 rounded-xl border-2 border-ink font-display text-sm font-extrabold transition shadow-[2px_2px_0_#0c2b1b]",
                       memberCount === n
-                        ? "border-leaf bg-leaf text-ink hover:bg-leaf/80"
+                        ? "border-ink bg-leaf text-cream hover:bg-leaf-deep"
                         : "border-ink/30 text-ink/50 hover:border-ink hover:bg-ink/5"
                     )}
                   >
@@ -1767,7 +1767,7 @@ const showToast = (msg: string) => {
                 Total fee: ₹{total} (covers up to 4 seats = ₹150 per head). Choose how you
                 want to pay.
               </p>
-              <div className="mt-4 flex gap-3">
+              <div className="mt-4 flex flex-wrap gap-3">
                 <label className="flex items-center gap-2 cursor-pointer rounded-xl border-2 border-ink/20 px-3 py-2 text-sm transition shadow-[2px_2px_0_#0c2b1b] hover:bg-ink/5">
                   <input
                     type="radio"
