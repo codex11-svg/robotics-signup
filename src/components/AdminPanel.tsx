@@ -32,6 +32,7 @@ import { useAuth } from "../lib/auth";
 import { isSupabaseConfigured } from "../lib/supabase";
 import { downloadText } from "../hooks";
 import { cn } from "../utils/cn";
+import { buildCsv, excelText, fmtCsvDateIST, type CsvCell } from "../utils/csv";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const digits = (v: string) => v.replace(/\D/g, "");
@@ -183,6 +184,10 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
     if (!/^\d{10}$/.test(digits(leader.phone))) errs.lphone = "Enter a 10-digit phone number.";
     if (leader.college.trim().length < 2) errs.lcollege = "College is required.";
     if (leader.dept.trim().length < 2) errs.ldept = "Department / year is required.";
+
+    if (createPayMethod === "upi" && createUtr.trim() && !/^\d{12}$/.test(digits(createUtr))) {
+      errs.createUtr = "UTR must be exactly 12 digits.";
+    }
 
     const active = members.slice(0, memberCount);
     active.forEach((m, i) => {
@@ -355,10 +360,10 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
       }));
       return;
     }
-    if (team.paymentMethod === "upi" && !team.paymentUTR) {
+    if (team.paymentMethod === "upi" && !/^\d{12}$/.test(digits(team.paymentUTR ?? ""))) {
       setApprovalErrors((errors) => ({
         ...errors,
-        [team.id]: "Collect the UPI payment UTR before approving this team.",
+        [team.id]: "Collect a valid 12-digit UPI UTR before approving this team.",
       }));
       return;
     }
@@ -410,58 +415,68 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
   /* ------------------------------ export ------------------------------ */
 
   const exportCSV = () => {
-    const rows: string[][] = [
-      [
-        "Team ID",
-        "Team Name",
-        "Role",
-        "Name",
-        "Email",
-        "Phone",
-        "College",
-        "Dept",
-        "Team Size",
-        "Total Fee (INR)",
-        "Payment Method",
-        "Payment UTR",
-        "Payment Status",
-        "Approved",
-        "WhatsApp Link",
-        "Attended",
-        "Attended At",
-      ],
+    const headers = [
+      "Team ID",
+      "Team Name",
+      "Registered At (IST)",
+      "Role",
+      "Participant Name",
+      "Email",
+      "Phone",
+      "College",
+      "Department / Year",
+      "Team Size",
+      "Total Fee (INR)",
+      "Payment Method",
+      "Payment UTR (12-digit)",
+      "Payment Status",
+      "Approved",
+      "WhatsApp Group Link",
+      "Attended",
+      "Checked In At (IST)",
     ];
+    const rows: CsvCell[][] = [];
     teams.forEach((t) => {
-      const common = [
-        String(t.size),
-        String(t.total),
-        t.paymentMethod ?? "upi",
-        t.paymentUTR ?? "",
-        t.paymentStatus,
+      const common: CsvCell[] = [
+        t.size,
+        t.total,
+        (t.paymentMethod ?? "upi").toUpperCase(),
+        excelText(t.paymentUTR),
+        t.paymentStatus.toUpperCase(),
         t.approved ? "Yes" : "No",
         t.whatsappGroupLink ?? "",
         t.attended ? "Yes" : "No",
-        t.attendedAt ?? "",
+        fmtCsvDateIST(t.attendedAt),
       ];
       rows.push([
         t.id,
         t.teamName,
+        fmtCsvDateIST(t.createdAt),
         "Leader",
         t.leader.name,
         t.leader.email,
-        t.leader.phone,
+        excelText(t.leader.phone),
         t.leader.college,
         t.leader.dept,
         ...common,
       ]);
       t.members.forEach((m, i) =>
-        rows.push([t.id, t.teamName, `Member ${i + 2}`, m.name, m.email, m.phone, "", "", ...common])
+        rows.push([
+          t.id,
+          t.teamName,
+          fmtCsvDateIST(t.createdAt),
+          `Member ${i + 2}`,
+          m.name,
+          m.email,
+          excelText(m.phone),
+          t.leader.college,
+          "",
+          ...common,
+        ])
       );
     });
-    const csv = rows
-      .map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(","))
-      .join("\n");
-    downloadText("engineer-mode-registrations.csv", csv, "text/csv");
+    const csv = buildCsv(headers, rows);
+    downloadText("engineer-mode-registrations.csv", csv, "text/csv;charset=utf-8");
     showToast("Registrations exported as CSV");
   };
 
@@ -747,13 +762,22 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
                       </div>
                       {createPayMethod === "upi" && (
                         <div>
-                          <p className="mb-1.5 micro-label text-ink/60">UTR (optional)</p>
+                          <p className="mb-1.5 micro-label text-ink/60">
+                            UTR — 12 Digits (optional, {digits(createUtr).length}/12)
+                          </p>
                           <input
+                            type="text"
+                            inputMode="numeric"
+                            maxLength={12}
+                            pattern="[0-9]{12}"
                             value={createUtr}
-                            onChange={(e) => setCreateUtr(e.target.value)}
-                            placeholder="UPI Transaction Ref"
-                            className={inputCls()}
+                            onChange={(e) =>
+                              setCreateUtr(digits(e.target.value).slice(0, 12))
+                            }
+                            placeholder="12-digit UTR number"
+                            className={cn(inputCls(createErrors.createUtr), "font-mono tracking-wider")}
                           />
+                          {errText("createUtr")}
                         </div>
                       )}
                     </div>

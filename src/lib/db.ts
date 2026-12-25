@@ -146,7 +146,11 @@ export async function createTeam(
   const total = MAX_TEAM_SIZE * PRICE_PER_HEAD;
   const id = genId();
   const method = data.paymentMethod === "cash" ? "cash" : "upi";
-  const utr = method === "upi" ? data.paymentUTR?.trim() || null : null;
+  const rawUtr = method === "upi" ? digits(data.paymentUTR ?? "") : "";
+  if (rawUtr && rawUtr.length !== 12) {
+    return { ok: false, error: "UPI UTR must be exactly 12 digits." };
+  }
+  const utr = rawUtr || null;
 
   if (isSupabaseConfigured && supabase) {
     const { error } = await supabase.rpc("register_team", {
@@ -497,10 +501,15 @@ export async function setPaymentUTR(
   utr: string | null,
   method: "upi" | "cash" | null = null
 ): Promise<DbResult> {
+  const cleanUtr = method === "cash" ? "" : digits(utr ?? "");
+  if (cleanUtr && cleanUtr.length !== 12) {
+    return { ok: false, error: "UPI UTR must be exactly 12 digits." };
+  }
+  const finalUtr = cleanUtr || null;
   if (isSupabaseConfigured && supabase) {
     const { data, error } = await supabase.rpc("set_payment_utr", {
       p_registration_id: registrationId.trim().toUpperCase(),
-      p_utr: utr ?? null,
+      p_utr: finalUtr,
       p_method: method ?? "upi",
     });
     if (error) return { ok: false, error: error.message };
@@ -513,7 +522,7 @@ export async function setPaymentUTR(
     team.id === registrationId
       ? {
           ...team,
-          paymentUTR: utr ?? null,
+          paymentUTR: finalUtr,
           paymentMethod: method ?? team.paymentMethod,
           paymentStatus: team.paymentStatus === "verified" ? "verified" : "pending",
         }

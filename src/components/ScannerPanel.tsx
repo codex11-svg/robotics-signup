@@ -22,6 +22,7 @@ import { useAuth } from "../lib/auth";
 import { isSupabaseConfigured } from "../lib/supabase";
 import { downloadText } from "../hooks";
 import { cn } from "../utils/cn";
+import { buildCsv, excelText, fmtCsvDateIST, type CsvCell } from "../utils/csv";
 
 type FilterMode = "all" | "pending" | "attended";
 
@@ -256,36 +257,34 @@ export default function ScannerPanel({ onClose }: { onClose: () => void }) {
   }, [teams, filter, search]);
 
   const exportAttendanceCSV = () => {
-    const rows: string[][] = [
-      [
-        "Registration ID",
-        "Team Name",
-        "Leader",
-        "Size",
-        "Payment Method",
-        "Payment Status",
-        "Approved",
-        "Attended",
-        "Attended At",
-      ],
+    const headers = [
+      "Registration ID",
+      "Team Name",
+      "Leader Name",
+      "Leader Phone",
+      "Team Size",
+      "Payment Method",
+      "Payment UTR (12-digit)",
+      "Payment Status",
+      "Approved",
+      "Attended",
+      "Checked In At (IST)",
     ];
-    teams.forEach((t) => {
-      rows.push([
-        t.id,
-        t.teamName,
-        t.leader.name,
-        String(t.size),
-        t.paymentMethod ?? "upi",
-        t.paymentStatus,
-        t.approved ? "Yes" : "No",
-        t.attended ? "Yes" : "No",
-        t.attendedAt ?? "",
-      ]);
-    });
-    const csv = rows
-      .map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(","))
-      .join("\n");
-    downloadText("engineer-mode-attendance.csv", csv, "text/csv");
+    const rows: CsvCell[][] = teams.map((t) => [
+      t.id,
+      t.teamName,
+      t.leader.name,
+      excelText(t.leader.phone),
+      t.size,
+      (t.paymentMethod ?? "upi").toUpperCase(),
+      excelText(t.paymentUTR),
+      t.paymentStatus.toUpperCase(),
+      t.approved ? "Yes" : "No",
+      t.attended ? "Yes" : "No",
+      fmtCsvDateIST(t.attendedAt),
+    ]);
+    const csv = buildCsv(headers, rows);
+    downloadText("engineer-mode-attendance.csv", csv, "text/csv;charset=utf-8");
     showToast("Attendance exported as CSV");
   };
 

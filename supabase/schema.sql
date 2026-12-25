@@ -302,6 +302,10 @@ begin
     return json_build_object('ok', false, 'error', 'Payment is already verified and cannot be modified.');
   end if;
 
+  if nullif(btrim(p_utr), '') is not null and btrim(p_utr) !~ '^[0-9]{12}$' then
+    return json_build_object('ok', false, 'error', 'UPI UTR must be exactly 12 digits.');
+  end if;
+
   update public.teams
   set payment_utr    = nullif(btrim(p_utr), ''),
       payment_method = v_method,

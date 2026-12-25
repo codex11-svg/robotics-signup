@@ -592,8 +592,8 @@ const showToast = (msg: string) => {
     if (!agree) e.agree = "Please confirm the checkbox to continue.";
 
     /* ---- payment requirement ---- */
-    if (paymentMethod === "upi" && !upiUtr.trim()) {
-      e.utr = "Please paste your UPI transaction reference (UTR) to continue.";
+    if (paymentMethod === "upi" && !/^\d{12}$/.test(digits(upiUtr))) {
+      e.utr = "Enter a valid 12-digit UPI transaction reference (UTR).";
     }
     if (paymentMethod === "cash" && !agree) {
       e.agree = "Please confirm the checkbox to continue.";
@@ -1994,19 +1994,34 @@ const showToast = (msg: string) => {
                     </div>
                   )}
                   <Field
-                    label="UPI Transaction Reference (UTR)"
+                    label={`UPI Transaction Reference — 12 Digits (${digits(upiUtr).length}/12)`}
                     icon={Lock}
                     error={errors.utr}
+                    valid={/^\d{12}$/.test(digits(upiUtr))}
                   >
                     <input
                       data-field="utr"
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={12}
+                      pattern="[0-9]{12}"
                       value={upiUtr}
                       onChange={(e) => {
-                        setUpiUtr(e.target.value);
+                        const clean = digits(e.target.value).slice(0, 12);
+                        setUpiUtr(clean);
                         setErrors((er) => ({ ...er, utr: "" }));
                       }}
-                      placeholder="Paste UTR after payment"
-                      className={inputCls(errors.utr)}
+                      onBlur={() => {
+                        if (upiUtr && upiUtr.length !== 12) {
+                          setErrors((er) => ({
+                            ...er,
+                            utr: "UTR must be exactly 12 digits.",
+                          }));
+                        }
+                      }}
+                      placeholder="12-digit UTR number (e.g. 432156789012)"
+                      aria-invalid={!!errors.utr}
+                      className={cn(inputCls(errors.utr), "font-mono tracking-wider")}
                     />
                   </Field>
                 </>
@@ -2051,7 +2066,7 @@ const showToast = (msg: string) => {
               type="submit"
               disabled={
                 submitting ||
-                (paymentMethod === "upi" && upiUtr.trim().length === 0)
+                (paymentMethod === "upi" && !/^\d{12}$/.test(digits(upiUtr)))
               }
               className="btn-shine mt-8 flex w-full items-center justify-center gap-2 rounded-full bg-pink border-2 border-ink px-6 py-4.5 text-[15px] font-extrabold text-ink shadow-[5px_5px_0_#0c2b1b] transition hover:-translate-y-1 hover:shadow-[8px_8px_0_#0c2b1b] disabled:cursor-wait disabled:opacity-70"
             >
@@ -2059,8 +2074,8 @@ const showToast = (msg: string) => {
               {submitting ? "Locking in your spot…" : `Lock In Team Spot — ₹${total}`}
             </button>
             <p className="mt-4 text-center text-xs text-ink/50">
-              {paymentMethod === "upi" && !upiUtr.trim()
-                ? "Paste your UPI UTR above to unlock registration."
+              {paymentMethod === "upi" && !/^\d{12}$/.test(digits(upiUtr))
+                ? "Enter your 12-digit UPI UTR above to unlock registration."
                 : paymentMethod === "cash"
                 ? `Bring ₹${total} in cash and connect with the Technical Head of Elite Club for payment and team approval.`
                 : `Pay by UPI above and paste the UTR. Your Registration ID is generated instantly; the admin verifies payment and approves your team.`}
