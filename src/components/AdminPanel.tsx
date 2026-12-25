@@ -549,7 +549,6 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
             <button
               type="button"
               onClick={() => {
-                onClose();
                 window.location.hash = "#scanner";
               }}
               className="inline-flex h-10 items-center gap-1.5 rounded-full border-2 border-ink bg-paper px-3.5 text-xs font-extrabold text-ink shadow-[2px_2px_0_#0c2b1b] transition hover:bg-leaf/10"

@@ -12,6 +12,7 @@ import {
   RefreshCw,
   RotateCcw,
   Search,
+  ShieldCheck,
   User,
   VideoOff,
   X,
@@ -334,14 +335,30 @@ export default function ScannerPanel({ onClose }: { onClose: () => void }) {
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close scanner panel"
-            className="inline-flex h-10 min-w-[40px] shrink-0 items-center justify-center rounded-full border-2 border-ink bg-cream text-ink shadow-[2px_2px_0_#0c2b1b] transition hover:bg-pink"
-          >
-            <X className="h-5 w-5" strokeWidth={2.5} />
-          </button>
+          <div className="flex shrink-0 items-center gap-2">
+            {(!isSupabaseConfigured || isAdmin) && (
+              <button
+                type="button"
+                onClick={async () => {
+                  await stopCamera();
+                  window.location.hash = "#admin";
+                }}
+                aria-label="Back to Admin Console"
+                className="inline-flex h-10 items-center gap-1.5 rounded-full border-2 border-ink bg-paper px-3 text-xs font-extrabold text-ink shadow-[2px_2px_0_#0c2b1b] transition hover:bg-leaf/15"
+              >
+                <ShieldCheck className="h-4 w-4 text-leaf" />
+                <span className="hidden sm:inline">Admin</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close scanner panel"
+              className="inline-flex h-10 min-w-[40px] shrink-0 items-center justify-center rounded-full border-2 border-ink bg-cream text-ink shadow-[2px_2px_0_#0c2b1b] transition hover:bg-pink"
+            >
+              <X className="h-5 w-5" strokeWidth={2.5} />
+            </button>
+          </div>
         </div>
 
         {/* Scrollable body */}
