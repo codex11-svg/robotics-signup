@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   AlertCircle,
   Barcode,
@@ -40,10 +41,10 @@ type FilterKey = "all" | "pending" | "approved" | "verified" | "cash" | "attende
 
 const inputCls = (err?: string) =>
   cn(
-    "w-full rounded-xl border-2 border-ink/20 bg-cream px-4 py-3.5 text-[15px] text-ink placeholder:text-ink/40 transition focus:outline-none focus:ring-2",
+    "w-full rounded-xl border-2 bg-paper px-4 py-3 text-[15px] text-ink placeholder:text-ink/40 transition focus:outline-none focus:ring-2",
     err
-      ? "border-red-600/70 focus:border-red-600 focus:ring-red-600/20"
-      : "border-ink focus:border-leaf focus:ring-leaf/15"
+      ? "border-red-600 focus:border-red-600 focus:ring-red-600/20"
+      : "border-ink/25 focus:border-leaf focus:ring-leaf/20"
   );
 
 const fmtIST = (iso: string | null) =>
@@ -476,7 +477,9 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
   };
 
   const errText = (k: string) =>
-    createErrors[k] ? <p className="mt-1 text-xs font-extrabold text-red-600">{createErrors[k]}</p> : null;
+    createErrors[k] ? (
+      <p className="mt-1 text-xs font-extrabold text-red-700">{createErrors[k]}</p>
+    ) : null;
 
   const filters: { key: FilterKey; label: string; count: number }[] = [
     { key: "all", label: "All", count: teams.length },
@@ -487,625 +490,671 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
     { key: "attended", label: "Attended", count: stats.attendedCount },
   ];
 
-  const btnCls = (active: boolean) =>
+  const filterBtnCls = (active: boolean) =>
     cn(
-      "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider transition",
-      active ? "border-leaf bg-leaf/15 text-leaf" : "border-ink/30 text-ink/40 hover:border-ink/50 hover:text-ink"
+      "inline-flex items-center gap-1.5 rounded-full border-2 px-3 py-1.5 text-[11px] font-extrabold uppercase tracking-wider transition",
+      active
+        ? "border-ink bg-leaf text-cream shadow-[2px_2px_0_#0c2b1b]"
+        : "border-ink/25 bg-paper text-ink/75 hover:border-ink hover:text-ink"
     );
 
-  return (
+  const modal = (
     <div
-      className="fixed inset-0 z-[70] flex items-end justify-center sm:items-center sm:p-4"
+      className="fixed inset-0 z-[100] flex items-end justify-center sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="admin-panel-title"
     >
-      <div className="absolute inset-0 bg-ink/85 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative max-h-[92vh] w-full max-w-3xl animate-pop overflow-y-auto rounded-t-[1.75rem] border-2 border-white/10 bg-ink p-6 sm:rounded-[1.75rem] sm:p-8 shadow-[8px_8px_0_#0c2b1b]">
-        <button
-          onClick={onClose}
-          aria-label="Close admin panel"
-          className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full border-2 border-white/10 text-cream/60 transition hover:text-cream hover:bg-white/10"
-        >
-          <X className="h-4 w-4 fill-cream" />
-        </button>
+      <div className="absolute inset-0 bg-ink/80" onClick={onClose} />
+      <div className="relative flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-t-[1.75rem] border-2 border-ink bg-cream text-ink shadow-[8px_8px_0_#0c2b1b] sm:rounded-[1.75rem]">
+        {/* sticky header */}
+        <div className="flex shrink-0 flex-wrap items-center gap-2.5 border-b-2 border-ink bg-cream px-5 py-4 sm:px-7">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border-2 border-ink bg-leaf/15 text-leaf">
+              <ShieldCheck className="h-5 w-5" />
+            </span>
+            <h2 id="admin-panel-title" className="font-display text-lg font-black text-ink sm:text-xl">
+              Admin Console
+            </h2>
+            <span className="hidden -rotate-1 sticker px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-ink sm:inline-flex">
+              Organizer
+            </span>
+          </div>
 
-        {/* header */}
-        <div className="flex flex-wrap items-center gap-2.5 pr-10">
-          <ShieldCheck className="h-5 w-5 fill-leaf" />
-          <h2 id="admin-panel-title" className="font-display text-xl font-black text-cream">
-            Admin Console
-          </h2>
-          <span className="-rotate-1 sticker px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-ink">
-            Organizer
-          </span>
           <div className="ml-auto flex items-center gap-2">
             <button
               type="button"
               onClick={() => void refresh(true)}
               disabled={refreshing}
-              className="inline-flex items-center gap-1.5 rounded-full border-2 border-white/10 px-3 py-1.5 text-xs font-extrabold text-cream/60 transition hover:border-cream/30 hover:text-cream disabled:opacity-60"
+              className="inline-flex h-10 items-center gap-1.5 rounded-full border-2 border-ink bg-paper px-3.5 text-xs font-extrabold text-ink shadow-[2px_2px_0_#0c2b1b] transition hover:bg-leaf/10 disabled:opacity-60"
             >
-              <RefreshCw className={cn("h-3.5 w-3.5 fill-cream", refreshing && "animate-spin")} />
-              Refresh
+              <RefreshCw className={cn("h-3.5 w-3.5", refreshing && "animate-spin")} />
+              <span className="hidden sm:inline">Refresh</span>
             </button>
             <button
               type="button"
-              onClick={() => (window.location.hash = "#scanner")}
-              className="inline-flex items-center gap-1.5 rounded-full border-2 border-white/10 px-3 py-1.5 text-xs font-extrabold text-cream/60 transition hover:border-cream/30 hover:text-cream"
+              onClick={() => {
+                onClose();
+                window.location.hash = "#scanner";
+              }}
+              className="inline-flex h-10 items-center gap-1.5 rounded-full border-2 border-ink bg-paper px-3.5 text-xs font-extrabold text-ink shadow-[2px_2px_0_#0c2b1b] transition hover:bg-leaf/10"
             >
-              <Barcode className="h-3.5 w-3.5 fill-cream" />
-              Scanner
+              <Barcode className="h-4 w-4" />
+              <span className="hidden sm:inline">Scanner</span>
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close admin panel"
+              className="inline-flex h-11 min-w-[44px] items-center justify-center gap-1.5 rounded-full border-2 border-ink bg-paper px-3.5 text-xs font-extrabold text-ink shadow-[2px_2px_0_#0c2b1b] transition hover:bg-pink"
+            >
+              <span className="hidden sm:inline">Close</span>
+              <X className="h-4 w-4" strokeWidth={2.5} />
             </button>
           </div>
         </div>
-        <p className="mt-1.5 text-xs text-ink/50">
-          {isSupabaseConfigured
-            ? `Signed in as ${user?.email ?? "admin"} • Synced with Supabase`
-            : "Local demo mode • Data stored on this device only"}
-        </p>
 
-        {loadError && (
-          <div className="mt-4 flex items-start gap-2.5 rounded-[1.75rem] border-2 border-red-600 bg-red-600/10 p-4 text-sm text-red-600 shadow-[3px_3px_0_#0c2b1b]">
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 fill-red-600" />
-            <span>{loadError}</span>
-          </div>
-        )}
+        {/* scrollable body */}
+        <div className="flex-1 overflow-y-auto px-5 py-5 sm:px-7 sm:py-6">
+          <p className="text-xs font-semibold text-ink/65">
+            {isSupabaseConfigured
+              ? `Signed in as ${user?.email ?? "admin"} • Synced with Supabase`
+              : "Local demo mode • Data stored on this device only"}
+          </p>
 
-        {loading ? (
-          <div className="mt-12 flex flex-col items-center justify-center gap-3 pb-8 text-sm text-ink/50">
-            <RefreshCw className="h-5 w-5 animate-spin fill-leaf" />
-            Loading registrations…
-          </div>
-        ) : (
-          <>
-            {/* KPI stats */}
-            <div className="mt-5 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-              <div className="rounded-[1.75rem] border-2 border-ink bg-cream/10 p-4 shadow-[3px_3px_0_#0c2b1b]">
-                <p className="micro-label text-ink/50">Teams</p>
-                <p className="mt-1 font-display text-2xl font-black text-cream">{teams.length}</p>
-                <p className="text-[11px] text-ink/40">{stats.totalMembers} members</p>
-              </div>
-              <div className="rounded-[1.75rem] border-2 border-ink bg-cream/10 p-4 shadow-[3px_3px_0_#0c2b1b]">
-                <p className="micro-label text-ink/50">Approved</p>
-                <p className="mt-1 font-display text-2xl font-black text-leaf">{stats.approvedCount}</p>
-                <p className="text-[11px] text-ink/40">{teams.length - stats.approvedCount} pending</p>
-              </div>
-              <div className="rounded-[1.75rem] border-2 border-ink bg-cream/10 p-4 shadow-[3px_3px_0_#0c2b1b]">
-                <p className="micro-label text-ink/50">Verified</p>
-                <p className="mt-1 font-display text-2xl font-black text-pink">₹{stats.verifiedFees}</p>
-                <p className="text-[11px] text-ink/40">of ₹{stats.totalFees}</p>
-              </div>
-              <div className="rounded-[1.75rem] border-2 border-ink bg-cream/10 p-4 shadow-[3px_3px_0_#0c2b1b]">
-                <p className="micro-label text-ink/50">Checked In</p>
-                <p className="mt-1 font-display text-2xl font-black text-cream">{stats.attendedCount}</p>
-                <p className="text-[11px] text-ink/40">of {teams.length} teams</p>
-              </div>
+          {loadError && (
+            <div className="mt-4 flex items-start gap-2.5 rounded-2xl border-2 border-red-600 bg-red-50 p-4 text-sm font-semibold text-red-800 shadow-[3px_3px_0_#0c2b1b]">
+              <AlertCircle className="mt-0.5 h-4.5 w-4.5 shrink-0 text-red-600" />
+              <span>{loadError}</span>
             </div>
+          )}
 
-            {/* toolbar: search + create toggle */}
-            <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-              <div className="relative flex-1">
-                <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink/40" />
-                <input
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Search team, ID, name, phone, email or UTR…"
-                  aria-label="Search teams"
-                  className={cn(inputCls(), "pl-10")}
-                />
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowCreate((v) => !v)}
-                className={cn(
-                  "inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border-2 border-ink px-4 py-2.5 text-sm font-extrabold transition shadow-[3px_3px_0_#0c2b1b]",
-                  showCreate
-                    ? "border-leaf bg-leaf/15 text-leaf hover:bg-leaf/25"
-                    : "border-ink/30 text-ink/40 hover:border-ink hover:text-cream hover:bg-cream/10"
-                )}
-              >
-                <UserPlus className="h-4 w-4 fill-ink" />
-                {showCreate ? "Hide Form" : "New Team"}
-              </button>
+          {loading ? (
+            <div className="mt-12 flex flex-col items-center justify-center gap-3 pb-10 text-sm font-semibold text-ink/65">
+              <RefreshCw className="h-5 w-5 animate-spin text-leaf" />
+              Loading registrations…
             </div>
+          ) : (
+            <>
+              {/* KPI stats */}
+              <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <div className="rounded-2xl border-2 border-ink bg-paper p-4 shadow-[3px_3px_0_#0c2b1b]">
+                  <p className="micro-label text-ink/60">Teams</p>
+                  <p className="mt-1 font-display text-2xl font-black text-ink">{teams.length}</p>
+                  <p className="text-xs font-medium text-ink/60">{stats.totalMembers} members</p>
+                </div>
+                <div className="rounded-2xl border-2 border-ink bg-paper p-4 shadow-[3px_3px_0_#0c2b1b]">
+                  <p className="micro-label text-ink/60">Approved</p>
+                  <p className="mt-1 font-display text-2xl font-black text-leaf">
+                    {stats.approvedCount}
+                  </p>
+                  <p className="text-xs font-medium text-ink/60">
+                    {teams.length - stats.approvedCount} pending
+                  </p>
+                </div>
+                <div className="rounded-2xl border-2 border-ink bg-paper p-4 shadow-[3px_3px_0_#0c2b1b]">
+                  <p className="micro-label text-ink/60">Verified</p>
+                  <p className="mt-1 font-display text-2xl font-black text-ink">
+                    ₹{stats.verifiedFees}
+                  </p>
+                  <p className="text-xs font-medium text-ink/60">of ₹{stats.totalFees}</p>
+                </div>
+                <div className="rounded-2xl border-2 border-ink bg-paper p-4 shadow-[3px_3px_0_#0c2b1b]">
+                  <p className="micro-label text-ink/60">Checked In</p>
+                  <p className="mt-1 font-display text-2xl font-black text-ink">
+                    {stats.attendedCount}
+                  </p>
+                  <p className="text-xs font-medium text-ink/60">of {teams.length} teams</p>
+                </div>
+              </div>
 
-            {/* filter pills */}
-            <div className="mt-3 flex flex-wrap gap-1.5">
-              {filters.map((f) => (
+              {/* toolbar: search + create toggle */}
+              <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+                <div className="relative flex-1">
+                  <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink/45" />
+                  <input
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    placeholder="Search team, ID, name, phone, email or UTR…"
+                    aria-label="Search teams"
+                    className={cn(inputCls(), "pl-10")}
+                  />
+                </div>
                 <button
-                  key={f.key}
                   type="button"
-                  onClick={() => setFilter(f.key)}
-                  className={btnCls(filter === f.key)}
+                  onClick={() => setShowCreate((v) => !v)}
+                  className={cn(
+                    "inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border-2 border-ink px-4 py-2.5 text-sm font-extrabold shadow-[3px_3px_0_#0c2b1b] transition",
+                    showCreate
+                      ? "bg-leaf text-cream hover:bg-leaf-deep"
+                      : "bg-paper text-ink hover:bg-pink"
+                  )}
                 >
-                  {f.label}
-                  <span className="opacity-70">{f.count}</span>
+                  <UserPlus className="h-4 w-4" />
+                  {showCreate ? "Hide Form" : "New Team"}
                 </button>
-              ))}
-            </div>
+              </div>
 
-            {/* ------------------------- create team ------------------------- */}
-            {showCreate && (
-              <form
-                onSubmit={handleCreate}
-                noValidate
-                className="mt-5 rounded-[1.75rem] border-2 border-ink bg-cream/10 p-5 shadow-[3px_3px_0_#0c2b1b]"
-              >
-                <h3 className="flex items-center gap-2 font-display text-base font-black text-cream">
-                  <UserPlus className="h-4.5 w-4.5 fill-leaf" />
-                  Create a Walk-In Team
-                </h3>
+              {/* filter pills */}
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                {filters.map((f) => (
+                  <button
+                    key={f.key}
+                    type="button"
+                    onClick={() => setFilter(f.key)}
+                    className={filterBtnCls(filter === f.key)}
+                  >
+                    {f.label}
+                    <span className="opacity-75">{f.count}</span>
+                  </button>
+                ))}
+              </div>
 
-                <div className="mt-4 space-y-3">
-                  <div>
-                    <input
-                      value={teamName}
-                      onChange={(e) => setTeamName(e.target.value)}
-                      placeholder="Team name"
-                      className={inputCls("teamName")}
-                    />
-                    {errText("teamName")}
-                  </div>
+              {/* ------------------------- create team ------------------------- */}
+              {showCreate && (
+                <form
+                  onSubmit={handleCreate}
+                  noValidate
+                  className="mt-5 rounded-2xl border-2 border-ink bg-paper p-5 shadow-[4px_4px_0_#0c2b1b]"
+                >
+                  <h3 className="flex items-center gap-2 font-display text-base font-black text-ink">
+                    <UserPlus className="h-4.5 w-4.5 text-leaf" />
+                    Create a Walk-In Team
+                  </h3>
 
-                  <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="mt-4 space-y-3">
                     <div>
                       <input
-                        value={leader.name}
-                        onChange={(e) => setLeader({ ...leader, name: e.target.value })}
-                        placeholder="Leader full name"
-                        className={inputCls("lname")}
+                        value={teamName}
+                        onChange={(e) => setTeamName(e.target.value)}
+                        placeholder="Team name"
+                        className={inputCls(createErrors.teamName)}
                       />
-                      {errText("lname")}
+                      {errText("teamName")}
                     </div>
-                    <div>
-                      <input
-                        value={leader.email}
-                        onChange={(e) => setLeader({ ...leader, email: e.target.value })}
-                        placeholder="Leader email"
-                        className={inputCls("lemail")}
-                      />
-                      {errText("lemail")}
-                    </div>
-                    <div>
-                      <input
-                        value={leader.phone}
-                        onChange={(e) =>
-                          setLeader({ ...leader, phone: digits(e.target.value).slice(0, 10) })
-                        }
-                        placeholder="Leader phone (10-digit)"
-                        inputMode="numeric"
-                        className={inputCls("lphone")}
-                      />
-                      {errText("lphone")}
-                    </div>
-                    <div>
-                      <input
-                        value={leader.college}
-                        onChange={(e) => setLeader({ ...leader, college: e.target.value })}
-                        placeholder="College / institution"
-                        className={inputCls("lcollege")}
-                      />
-                      {errText("lcollege")}
-                    </div>
-                    <div className="sm:col-span-2">
-                      <input
-                        value={leader.dept}
-                        onChange={(e) => setLeader({ ...leader, dept: e.target.value })}
-                        placeholder="Department / year"
-                        className={inputCls("ldept")}
-                      />
-                      {errText("ldept")}
-                    </div>
-                  </div>
 
-                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div>
+                        <input
+                          value={leader.name}
+                          onChange={(e) => setLeader({ ...leader, name: e.target.value })}
+                          placeholder="Leader full name"
+                          className={inputCls(createErrors.lname)}
+                        />
+                        {errText("lname")}
+                      </div>
+                      <div>
+                        <input
+                          value={leader.email}
+                          onChange={(e) => setLeader({ ...leader, email: e.target.value })}
+                          placeholder="Leader email"
+                          className={inputCls(createErrors.lemail)}
+                        />
+                        {errText("lemail")}
+                      </div>
+                      <div>
+                        <input
+                          value={leader.phone}
+                          onChange={(e) =>
+                            setLeader({ ...leader, phone: digits(e.target.value).slice(0, 10) })
+                          }
+                          placeholder="Leader phone (10-digit)"
+                          inputMode="numeric"
+                          className={inputCls(createErrors.lphone)}
+                        />
+                        {errText("lphone")}
+                      </div>
+                      <div>
+                        <input
+                          value={leader.college}
+                          onChange={(e) => setLeader({ ...leader, college: e.target.value })}
+                          placeholder="College / institution"
+                          className={inputCls(createErrors.lcollege)}
+                        />
+                        {errText("lcollege")}
+                      </div>
+                      <div className="sm:col-span-2">
+                        <input
+                          value={leader.dept}
+                          onChange={(e) => setLeader({ ...leader, dept: e.target.value })}
+                          placeholder="Department / year"
+                          className={inputCls(createErrors.ldept)}
+                        />
+                        {errText("ldept")}
+                      </div>
+                    </div>
+
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div>
+                        <p className="mb-1.5 micro-label text-ink/60">Payment Method</p>
+                        <div className="flex gap-2">
+                          {(["cash", "upi"] as const).map((m) => (
+                            <button
+                              key={m}
+                              type="button"
+                              onClick={() => setCreatePayMethod(m)}
+                              className={cn(
+                                "flex-1 rounded-xl border-2 py-2 text-[11px] font-extrabold uppercase tracking-wider shadow-[2px_2px_0_#0c2b1b] transition",
+                                createPayMethod === m
+                                  ? "border-ink bg-leaf text-cream"
+                                  : "border-ink/25 bg-cream text-ink/75 hover:border-ink hover:text-ink"
+                              )}
+                            >
+                              {m}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                      {createPayMethod === "upi" && (
+                        <div>
+                          <p className="mb-1.5 micro-label text-ink/60">UTR (optional)</p>
+                          <input
+                            value={createUtr}
+                            onChange={(e) => setCreateUtr(e.target.value)}
+                            placeholder="UPI Transaction Ref"
+                            className={inputCls()}
+                          />
+                        </div>
+                      )}
+                    </div>
+
                     <div>
-                      <p className="mb-1.5 micro-label text-ink/50">Payment Method</p>
+                      <p className="mb-1.5 micro-label text-ink/60">Extra members</p>
                       <div className="flex gap-2">
-                        {(["cash", "upi"] as const).map((m) => (
+                        {[0, 1, 2, 3].map((n) => (
                           <button
-                            key={m}
+                            key={n}
                             type="button"
-                            onClick={() => setCreatePayMethod(m)}
+                            onClick={() => setMemberCount(n)}
                             className={cn(
-                              "flex-1 rounded-xl border-2 py-2 text-[11px] font-extrabold uppercase tracking-wider transition shadow-[2px_2px_0_#0c2b1b]",
-                              createPayMethod === m
-                                ? "border-leaf bg-leaf/15 text-leaf hover:bg-leaf/25"
-                                : "border-ink/30 text-ink/40 hover:border-ink hover:text-cream"
+                              "h-9 w-11 rounded-xl border-2 font-display text-sm font-extrabold shadow-[2px_2px_0_#0c2b1b] transition",
+                              memberCount === n
+                                ? "border-ink bg-leaf text-cream"
+                                : "border-ink/25 bg-cream text-ink/75 hover:border-ink hover:text-ink"
                             )}
                           >
-                            {m}
+                            {n}
                           </button>
                         ))}
                       </div>
                     </div>
-                    {createPayMethod === "upi" && (
-                      <div>
-                        <p className="mb-1.5 micro-label text-ink/50">UTR (optional)</p>
-                        <input
-                          value={createUtr}
-                          onChange={(e) => setCreateUtr(e.target.value)}
-                          placeholder="UPI Transaction Ref"
-                          className={inputCls()}
-                        />
-                      </div>
-                    )}
-                  </div>
 
-                  <div>
-                    <p className="mb-1.5 micro-label text-ink/50">Extra members</p>
-                    <div className="flex gap-2">
-                      {[0, 1, 2, 3].map((n) => (
-                        <button
-                          key={n}
-                          type="button"
-                          onClick={() => setMemberCount(n)}
-                          className={cn(
-                            "h-9 w-11 rounded-xl border-2 font-display text-sm font-extrabold transition shadow-[2px_2px_0_#0c2b1b]",
-                            memberCount === n
-                              ? "border-leaf bg-leaf/15 text-leaf hover:bg-leaf/25"
-                              : "border-ink/30 text-ink/40 hover:border-ink hover:text-cream"
-                          )}
-                        >
-                          {n}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  {members.slice(0, memberCount).map((m, i) => (
-                    <div key={i} className="grid gap-2.5 sm:grid-cols-3">
-                      <div>
-                        <input
-                          value={m.name}
-                          onChange={(e) =>
-                            setMembers(
-                              members.map((x, xi) => (xi === i ? { ...x, name: e.target.value } : x))
-                            )
-                          }
-                          placeholder={`Member ${i + 2} name`}
-                          className={inputCls(`m${i}n`)}
-                        />
-                        {errText(`m${i}n`)}
-                      </div>
-                      <div>
-                        <input
-                          value={m.email}
-                          onChange={(e) =>
-                            setMembers(
-                              members.map((x, xi) => (xi === i ? { ...x, email: e.target.value } : x))
-                            )
-                          }
-                          placeholder={`Member ${i + 2} email`}
-                          className={inputCls(`m${i}e`)}
-                        />
-                        {errText(`m${i}e`)}
-                      </div>
-                      <div>
-                        <input
-                          value={m.phone}
-                          onChange={(e) =>
-                            setMembers(
-                              members.map((x, xi) =>
-                                xi === i ? { ...x, phone: digits(e.target.value).slice(0, 10) } : x
+                    {members.slice(0, memberCount).map((m, i) => (
+                      <div key={i} className="grid gap-2.5 sm:grid-cols-3">
+                        <div>
+                          <input
+                            value={m.name}
+                            onChange={(e) =>
+                              setMembers(
+                                members.map((x, xi) =>
+                                  xi === i ? { ...x, name: e.target.value } : x
+                                )
                               )
-                            )
-                          }
-                          placeholder={`Member ${i + 2} phone`}
-                          inputMode="numeric"
-                          className={inputCls(`m${i}p`)}
-                        />
-                        {errText(`m${i}p`)}
+                            }
+                            placeholder={`Member ${i + 2} name`}
+                            className={inputCls(createErrors[`m${i}n`])}
+                          />
+                          {errText(`m${i}n`)}
+                        </div>
+                        <div>
+                          <input
+                            value={m.email}
+                            onChange={(e) =>
+                              setMembers(
+                                members.map((x, xi) =>
+                                  xi === i ? { ...x, email: e.target.value } : x
+                                )
+                              )
+                            }
+                            placeholder={`Member ${i + 2} email`}
+                            className={inputCls(createErrors[`m${i}e`])}
+                          />
+                          {errText(`m${i}e`)}
+                        </div>
+                        <div>
+                          <input
+                            value={m.phone}
+                            onChange={(e) =>
+                              setMembers(
+                                members.map((x, xi) =>
+                                  xi === i
+                                    ? { ...x, phone: digits(e.target.value).slice(0, 10) }
+                                    : x
+                                )
+                              )
+                            }
+                            placeholder={`Member ${i + 2} phone`}
+                            inputMode="numeric"
+                            className={inputCls(createErrors[`m${i}p`])}
+                          />
+                          {errText(`m${i}p`)}
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    ))}
 
-                  {createErrors.dup && (
-                    <p className="flex items-start gap-2 text-sm font-extrabold text-red-600">
-                      <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 fill-red-600" />
-                      {createErrors.dup}
-                    </p>
-                  )}
+                    {createErrors.dup && (
+                      <p className="flex items-start gap-2 text-sm font-extrabold text-red-700">
+                        <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+                        {createErrors.dup}
+                      </p>
+                    )}
 
-                  <button
-                    type="submit"
-                    disabled={creating}
-                    className="flex w-full items-center justify-center gap-2 rounded-full bg-pink border-2 border-ink px-6 py-4 text-[15px] font-extrabold text-ink shadow-[5px_5px_0_#0c2b1b] transition hover:-translate-y-1 hover:shadow-[8px_8px_0_#0c2b1b] disabled:cursor-wait disabled:opacity-70"
-                  >
-                    <Check className="h-4 w-4 fill-ink" strokeWidth={3} />
-                    {creating ? "Creating…" : "Create Team"}
-                  </button>
+                    <button
+                      type="submit"
+                      disabled={creating}
+                      className="flex w-full items-center justify-center gap-2 rounded-full border-2 border-ink bg-pink px-6 py-3.5 text-sm font-extrabold text-ink shadow-[4px_4px_0_#0c2b1b] transition hover:-translate-y-0.5 hover:shadow-[6px_6px_0_#0c2b1b] disabled:cursor-wait disabled:opacity-70"
+                    >
+                      <Check className="h-4 w-4" strokeWidth={3} />
+                      {creating ? "Creating…" : "Create Team"}
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              {/* --------------------------- team list -------------------------- */}
+              <div className="mt-6">
+                <div className="flex items-center justify-between">
+                  <h3 className="flex items-center gap-2 font-display text-base font-black text-ink">
+                    <Users className="h-4.5 w-4.5 text-leaf" />
+                    Teams ({filteredTeams.length}
+                    {filteredTeams.length !== teams.length ? ` of ${teams.length}` : ""})
+                  </h3>
                 </div>
-              </form>
-            )}
 
-            {/* --------------------------- team list -------------------------- */}
-            <div className="mt-6">
-              <div className="flex items-center justify-between">
-                <h3 className="flex items-center gap-2 font-display text-base font-black text-cream">
-                  <Users className="h-4.5 w-4.5 fill-leaf" />
-                  Teams ({filteredTeams.length}
-                  {filteredTeams.length !== teams.length ? ` of ${teams.length}` : ""})
-                </h3>
-              </div>
-
-              {filteredTeams.length === 0 ? (
-                <p className="mt-4 rounded-[1.75rem] border-2 border-ink bg-cream/10 p-6 text-center text-sm text-ink/50 shadow-[3px_3px_0_#0c2b1b]">
-                  {teams.length === 0
-                    ? "No teams yet. Registrations will appear here automatically."
-                    : "No teams match your search or filter."}
-                </p>
-              ) : (
-                <div className="mt-4 space-y-4">
-                  {filteredTeams.map((t) => {
-                    const form = addForms[t.id] ?? EMPTY;
-                    const full = t.size >= MAX_TEAM_SIZE;
-                    return (
-                      <div
-                        key={t.id}
-                        className="rounded-[1.75rem] border-2 border-ink bg-cream/10 p-4 transition hover:border-leaf shadow-[3px_3px_0_#0c2b1b] sm:p-5"
-                      >
-                        <div className="flex flex-wrap items-start justify-between gap-3">
-                          <div className="min-w-0">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <p className="font-display text-base font-black text-cream">
-                                {t.teamName}
+                {filteredTeams.length === 0 ? (
+                  <p className="mt-4 rounded-2xl border-2 border-dashed border-ink/30 bg-paper p-8 text-center text-sm font-medium text-ink/65">
+                    {teams.length === 0
+                      ? "No teams yet. Registrations will appear here automatically."
+                      : "No teams match your search or filter."}
+                  </p>
+                ) : (
+                  <div className="mt-4 space-y-4">
+                    {filteredTeams.map((t) => {
+                      const form = addForms[t.id] ?? EMPTY;
+                      const full = t.size >= MAX_TEAM_SIZE;
+                      return (
+                        <div
+                          key={t.id}
+                          className="rounded-2xl border-2 border-ink bg-paper p-4 shadow-[4px_4px_0_#0c2b1b] sm:p-5"
+                        >
+                          <div className="flex flex-wrap items-start justify-between gap-3">
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <p className="font-display text-base font-black text-ink">
+                                  {t.teamName}
+                                </p>
+                                <span
+                                  className={cn(
+                                    "rounded-full border px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider",
+                                    t.approved
+                                      ? "border-leaf bg-leaf/15 text-leaf-deep"
+                                      : "border-ink/25 bg-cream text-ink/65"
+                                  )}
+                                >
+                                  {t.approved ? "Approved" : "Pending"}
+                                </span>
+                                {t.attended && (
+                                  <span className="rounded-full border border-ink bg-sun px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-ink">
+                                    Checked In
+                                  </span>
+                                )}
+                              </div>
+                              <p className="mt-0.5 font-mono text-xs font-bold text-leaf-deep">
+                                {t.id}
+                                <span className="ml-2 font-sans font-semibold text-ink/60">
+                                  {t.size}/{MAX_TEAM_SIZE} seats • ₹{t.total} •{" "}
+                                  {(t.paymentMethod ?? "upi").toUpperCase()}
+                                </span>
                               </p>
-                              <span
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                              {!t.attended && (
+                                <button
+                                  type="button"
+                                  onClick={() => void handleMarkAttendance(t)}
+                                  disabled={actionBusy[`att-${t.id}`]}
+                                  className="rounded-full border-2 border-ink bg-cream px-3 py-1 text-[11px] font-extrabold text-ink transition hover:bg-leaf hover:text-cream disabled:opacity-60"
+                                >
+                                  Check In
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => void handleDeleteTeam(t.id, t.teamName)}
+                                aria-label={`Delete team ${t.teamName}`}
+                                className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-ink/25 text-ink/65 transition hover:border-red-600 hover:bg-red-50 hover:text-red-600"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          </div>
+
+                          <ul className="mt-4 space-y-1.5 text-sm">
+                            <li className="flex flex-wrap items-center gap-2">
+                              <span className="rounded-full border border-ink/30 bg-leaf/10 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-leaf-deep">
+                                Leader
+                              </span>
+                              <span className="min-w-0 flex-1 break-all font-medium text-ink">
+                                {t.leader.name} • {t.leader.email} • {t.leader.phone}
+                              </span>
+                            </li>
+                            <li className="pl-16 text-xs font-medium text-ink/60">
+                              {t.leader.college} • {t.leader.dept}
+                            </li>
+                            {t.members.map((m, i) => (
+                              <li key={`${m.email}-${i}`} className="flex items-center gap-2">
+                                <span className="rounded-full border border-ink/25 bg-cream px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-ink/70">
+                                  M{i + 2}
+                                </span>
+                                <span className="min-w-0 flex-1 truncate font-medium text-ink/85">
+                                  {m.name} • {m.email} • {m.phone}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => void handleRemoveMember(t.id, m.email, m.name)}
+                                  disabled={actionBusy[`rm-${t.id}-${m.email}`]}
+                                  aria-label={`Remove ${m.name}`}
+                                  className="shrink-0 rounded-full p-1 text-ink/50 transition hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
+                                >
+                                  <X className="h-4 w-4" />
+                                </button>
+                              </li>
+                            ))}
+                          </ul>
+
+                          {/* payment + approval */}
+                          <div className="mt-4 border-t border-ink/20 pt-4">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="text-xs font-medium text-ink/75">
+                                <span className="font-extrabold text-ink">Payment: </span>
+                                {t.paymentMethod === "cash"
+                                  ? "Cash at venue"
+                                  : t.paymentUTR
+                                    ? `UTR ${t.paymentUTR}`
+                                    : "No UTR submitted"}
+                                {t.attended && t.attendedAt && (
+                                  <span className="ml-2 text-ink/60">
+                                    • Checked in {fmtIST(t.attendedAt)}
+                                  </span>
+                                )}
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => void handlePaymentToggle(t)}
+                                disabled={actionBusy[`pay-${t.id}`]}
                                 className={cn(
-                                  "rounded-full px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider",
-                                  t.approved
-                                    ? "border-leaf bg-leaf/15 text-leaf"
-                                    : "border-ink/30 text-ink/40"
+                                  "rounded-full border-2 px-3 py-1 text-[11px] font-extrabold transition disabled:opacity-60",
+                                  t.paymentStatus === "verified"
+                                    ? "border-leaf bg-leaf/15 text-leaf-deep hover:bg-leaf/25"
+                                    : "border-ink/30 bg-cream text-ink/80 hover:border-leaf hover:text-leaf-deep"
                                 )}
                               >
-                                {t.approved ? "Approved" : "Pending"}
-                              </span>
-                              {t.attended && (
-                                <span className="rounded-full border-2 border-pink bg-pink/15 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-pink">
-                                  Checked In
-                                </span>
-                              )}
-                            </div>
-                            <p className="mt-0.5 font-mono text-[11px] text-leaf">
-                              {t.id}
-                              <span className="ml-2 text-ink/40">
-                                {t.size}/{MAX_TEAM_SIZE} seats • ₹{t.total} •{" "}
-                                {(t.paymentMethod ?? "upi").toUpperCase()}
-                              </span>
-                            </p>
-                          </div>
-                          <div className="flex items-center gap-1.5">
-                            {!t.attended && (
-                              <button
-                                type="button"
-                                onClick={() => void handleMarkAttendance(t)}
-                                disabled={actionBusy[`att-${t.id}`]}
-                                className="rounded-full border-2 border-ink px-2.5 py-1 text-[11px] font-extrabold text-ink/40 transition hover:border-leaf hover:text-leaf disabled:opacity-60"
-                              >
-                                Check In
+                                {t.paymentStatus === "verified"
+                                  ? "Payment Verified"
+                                  : "Mark Verified"}
                               </button>
+                            </div>
+
+                            <input
+                              type="url"
+                              value={approvalDrafts[t.id] ?? ""}
+                              onChange={(event) =>
+                                setApprovalDrafts((drafts) => ({
+                                  ...drafts,
+                                  [t.id]: event.target.value,
+                                }))
+                              }
+                              placeholder="https://chat.whatsapp.com/..."
+                              aria-label={`WhatsApp group invite for ${t.teamName}`}
+                              className={`${inputCls()} mt-3`}
+                            />
+                            {approvalErrors[t.id] && (
+                              <p className="mt-1.5 text-xs font-extrabold text-red-700">
+                                {approvalErrors[t.id]}
+                              </p>
                             )}
-                            <button
-                              type="button"
-                              onClick={() => void handleDeleteTeam(t.id, t.teamName)}
-                              aria-label={`Delete team ${t.teamName}`}
-                              className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-ink/30 text-ink/40 transition hover:border-red-600 hover:text-red-600"
-                            >
-                              <Trash2 className="h-3.5 w-3.5 fill-ink" />
-                            </button>
-                          </div>
-                        </div>
-
-                        <ul className="mt-4 space-y-1.5 text-sm">
-                          <li className="flex flex-wrap items-center gap-2">
-                            <span className="rounded-full border-2 border-ink px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-ink/40">
-                              Leader
-                            </span>
-                            <span className="min-w-0 flex-1 break-all text-ink/60">
-                              {t.leader.name} • {t.leader.email} • {t.leader.phone}
-                            </span>
-                          </li>
-                          <li className="pl-14 text-xs text-ink/40">
-                            {t.leader.college} • {t.leader.dept}
-                          </li>
-                          {t.members.map((m, i) => (
-                            <li key={`${m.email}-${i}`} className="flex items-center gap-2 text-ink/40">
-                              <span className="rounded-full border-2 border-ink px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-ink/40">
-                                M{i + 2}
-                              </span>
-                              <span className="min-w-0 flex-1 truncate text-ink/60">
-                                {m.name} • {m.email} • {m.phone}
-                              </span>
+                            <div className="mt-3 flex flex-wrap gap-2">
                               <button
                                 type="button"
-                                onClick={() => void handleRemoveMember(t.id, m.email, m.name)}
-                                disabled={actionBusy[`rm-${t.id}-${m.email}`]}
-                                aria-label={`Remove ${m.name}`}
-                                className="shrink-0 text-ink/40 transition hover:text-red-600 disabled:opacity-50"
-                              >
-                                <X className="h-4 w-4 fill-ink" />
-                              </button>
-                            </li>
-                          ))}
-                        </ul>
-
-                        {/* payment + approval */}
-                        <div className="mt-4 border-t-2 border-t-ink pt-4">
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <div className="text-xs text-ink/50">
-                              <span className="font-extrabold text-ink">Payment: </span>
-                              {t.paymentMethod === "cash"
-                                ? "Cash at venue"
-                                : t.paymentUTR
-                                ? `UTR ${t.paymentUTR}`
-                                : "No UTR submitted"}
-                              {t.attended && t.attendedAt && (
-                                <span className="ml-2 text-ink/40">
-                                  • Checked in {fmtIST(t.attendedAt)}
-                                </span>
-                              )}
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => void handlePaymentToggle(t)}
-                              disabled={actionBusy[`pay-${t.id}`]}
-                              className={cn(
-                                "rounded-full border-2 px-3 py-1 text-[11px] font-extrabold transition disabled:opacity-60",
-                                t.paymentStatus === "verified"
-                                  ? "border-leaf bg-leaf/15 text-leaf hover:bg-leaf/25"
-                                  : "border-ink/30 text-ink/40 hover:border-leaf hover:text-leaf"
-                              )}
-                            >
-                              {t.paymentStatus === "verified" ? "Payment Verified" : "Mark Verified"}
-                            </button>
-                          </div>
-
-                          <input
-                            type="url"
-                            value={approvalDrafts[t.id] ?? ""}
-                            onChange={(event) =>
-                              setApprovalDrafts((drafts) => ({
-                                ...drafts,
-                                [t.id]: event.target.value,
-                              }))
-                            }
-                            placeholder="https://chat.whatsapp.com/..."
-                            aria-label={`WhatsApp group invite for ${t.teamName}`}
-                            className={`${inputCls()} mt-3`}
-                          />
-                          {approvalErrors[t.id] && (
-                            <p className="mt-1.5 text-xs font-extrabold text-red-600">{approvalErrors[t.id]}</p>
-                          )}
-                          <div className="mt-3 flex flex-wrap gap-2">
-                            <button
-                              type="button"
-                              onClick={() => void handleApproveTeam(t)}
-                              disabled={approvalBusy[t.id]}
-                              className="rounded-full bg-pink border-2 border-ink px-4 py-2 text-[11px] font-extrabold text-ink shadow-[3px_3px_0_#0c2b1b] transition hover:-translate-y-1 hover:shadow-[5px_5px_0_#0c2b1b] disabled:cursor-wait disabled:opacity-70"
-                            >
-                              {approvalBusy[t.id]
-                                ? "Saving…"
-                                : t.approved
-                                  ? "Save Group Link"
-                                  : "Approve & Share Link"}
-                            </button>
-                            {t.approved && (
-                              <button
-                                type="button"
-                                onClick={() => void handleRevokeApproval(t)}
+                                onClick={() => void handleApproveTeam(t)}
                                 disabled={approvalBusy[t.id]}
-                                className="rounded-full border-2 border-ink px-4 py-2 text-[11px] font-extrabold text-ink shadow-[3px_3px_0_#0c2b1b] transition hover:-translate-y-1 hover:shadow-[5px_5px_0_#0c2b1b] hover:bg-leaf/10 hover:border-leaf disabled:opacity-70"
+                                className="rounded-full border-2 border-ink bg-pink px-4 py-2 text-[11px] font-extrabold text-ink shadow-[2px_2px_0_#0c2b1b] transition hover:-translate-y-0.5 disabled:cursor-wait disabled:opacity-70"
                               >
-                                Revoke Approval
+                                {approvalBusy[t.id]
+                                  ? "Saving…"
+                                  : t.approved
+                                    ? "Save Group Link"
+                                    : "Approve & Share Link"}
                               </button>
-                            )}
-                          </div>
-                        </div>
-
-                        {!full && (
-                          <div className="mt-4 border-t-2 border-t-ink pt-4">
-                            <div className="grid gap-2 sm:grid-cols-3">
-                              <input
-                                value={form.name}
-                                onChange={(e) =>
-                                  setAddForms({ ...addForms, [t.id]: { ...form, name: e.target.value } })
-                                }
-                                placeholder="New member name"
-                                className={inputCls()}
-                              />
-                              <input
-                                value={form.email}
-                                onChange={(e) =>
-                                  setAddForms({ ...addForms, [t.id]: { ...form, email: e.target.value } })
-                                }
-                                placeholder="Email"
-                                className={inputCls()}
-                              />
-                              <input
-                                value={form.phone}
-                                onChange={(e) =>
-                                  setAddForms({
-                                    ...addForms,
-                                    [t.id]: { ...form, phone: digits(e.target.value).slice(0, 10) },
-                                  })
-                                }
-                                placeholder="Phone (10-digit)"
-                                inputMode="numeric"
-                                className={inputCls()}
-                              />
+                              {t.approved && (
+                                <button
+                                  type="button"
+                                  onClick={() => void handleRevokeApproval(t)}
+                                  disabled={approvalBusy[t.id]}
+                                  className="rounded-full border-2 border-ink bg-cream px-4 py-2 text-[11px] font-extrabold text-ink shadow-[2px_2px_0_#0c2b1b] transition hover:bg-red-50 hover:text-red-700 disabled:opacity-70"
+                                >
+                                  Revoke Approval
+                                </button>
+                              )}
                             </div>
-                            {addErrors[t.id] && (
-                              <p className="mt-1.5 text-xs font-extrabold text-red-600">{addErrors[t.id]}</p>
-                            )}
-                            <button
-                              type="button"
-                              onClick={() => void handleAddMember(t.id)}
-                              disabled={actionBusy[`add-${t.id}`]}
-                              className="mt-2.5 inline-flex items-center gap-2 rounded-full border-2 border-ink px-4 py-2 text-xs font-extrabold text-ink shadow-[3px_3px_0_#0c2b1b] transition hover:-translate-y-1 hover:shadow-[5px_5px_0_#0c2b1b] hover:bg-leaf/10 hover:border-leaf disabled:opacity-70"
-                            >
-                              <UserPlus className="h-3.5 w-3.5 fill-ink" />
-                              Add Member
-                            </button>
                           </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
 
-            {/* ----------------------------- footer actions ----------------------------- */}
-            <div className="mt-8 flex flex-col gap-2.5 border-t-2 border-t-ink pt-5 sm:flex-row">
-              <button
-                type="button"
-                onClick={exportCSV}
-                disabled={teams.length === 0}
-                className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-pink border-2 border-ink px-4 py-3 text-sm font-extrabold text-ink shadow-[5px_5px_0_#0c2b1b] transition hover:-translate-y-1 hover:shadow-[8px_8px_0_#0c2b1b] disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                <Download className="h-4 w-4 fill-ink" />
-                Export Full CSV
-              </button>
-              <button
-                type="button"
-                onClick={() => void handleClearAll()}
-                disabled={teams.length === 0}
-                className="inline-flex items-center justify-center gap-2 rounded-full border-2 border-red-600 px-4 py-3 text-sm font-extrabold text-red-600 shadow-[3px_3px_0_#0c2b1b] transition hover:-translate-y-1 hover:shadow-[5px_5px_0_#0c2b1b] disabled:opacity-40"
-              >
-                <Trash2 className="h-4 w-4 fill-red-600" />
-                Clear All
-              </button>
-              {isSupabaseConfigured && (
+                          {!full && (
+                            <div className="mt-4 border-t border-ink/20 pt-4">
+                              <div className="grid gap-2 sm:grid-cols-3">
+                                <input
+                                  value={form.name}
+                                  onChange={(e) =>
+                                    setAddForms({
+                                      ...addForms,
+                                      [t.id]: { ...form, name: e.target.value },
+                                    })
+                                  }
+                                  placeholder="New member name"
+                                  className={inputCls()}
+                                />
+                                <input
+                                  value={form.email}
+                                  onChange={(e) =>
+                                    setAddForms({
+                                      ...addForms,
+                                      [t.id]: { ...form, email: e.target.value },
+                                    })
+                                  }
+                                  placeholder="Email"
+                                  className={inputCls()}
+                                />
+                                <input
+                                  value={form.phone}
+                                  onChange={(e) =>
+                                    setAddForms({
+                                      ...addForms,
+                                      [t.id]: {
+                                        ...form,
+                                        phone: digits(e.target.value).slice(0, 10),
+                                      },
+                                    })
+                                  }
+                                  placeholder="Phone (10-digit)"
+                                  inputMode="numeric"
+                                  className={inputCls()}
+                                />
+                              </div>
+                              {addErrors[t.id] && (
+                                <p className="mt-1.5 text-xs font-extrabold text-red-700">
+                                  {addErrors[t.id]}
+                                </p>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => void handleAddMember(t.id)}
+                                disabled={actionBusy[`add-${t.id}`]}
+                                className="mt-2.5 inline-flex items-center gap-2 rounded-full border-2 border-ink bg-cream px-4 py-2 text-xs font-extrabold text-ink shadow-[2px_2px_0_#0c2b1b] transition hover:bg-leaf/15 disabled:opacity-70"
+                              >
+                                <UserPlus className="h-3.5 w-3.5" />
+                                Add Member
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {/* ----------------------------- footer actions ----------------------------- */}
+              <div className="mt-8 flex flex-col gap-2.5 border-t-2 border-ink/20 pt-5 sm:flex-row">
                 <button
                   type="button"
-                  onClick={async () => {
-                    await signOut();
-                    onClose();
-                  }}
-                  className="inline-flex items-center justify-center gap-2 rounded-full border-2 border-ink px-4 py-3 text-sm font-extrabold text-cream shadow-[3px_3px_0_#0c2b1b] transition hover:-translate-y-1 hover:shadow-[5px_5px_0_#0c2b1b] hover:bg-leaf/10 hover:border-leaf"
+                  onClick={exportCSV}
+                  disabled={teams.length === 0}
+                  className="inline-flex flex-1 items-center justify-center gap-2 rounded-full border-2 border-ink bg-pink px-4 py-3 text-sm font-extrabold text-ink shadow-[3px_3px_0_#0c2b1b] transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  <LogOut className="h-4 w-4 fill-cream" />
-                  Sign Out
+                  <Download className="h-4 w-4" />
+                  Export Full CSV
                 </button>
-              )}
-            </div>
-          </>
-        )}
+                <button
+                  type="button"
+                  onClick={() => void handleClearAll()}
+                  disabled={teams.length === 0}
+                  className="inline-flex items-center justify-center gap-2 rounded-full border-2 border-red-600 bg-red-50 px-4 py-3 text-sm font-extrabold text-red-700 shadow-[3px_3px_0_#0c2b1b] transition hover:-translate-y-0.5 hover:bg-red-100 disabled:opacity-45"
+                >
+                  <Trash2 className="h-4 w-4" />
+                  Clear All
+                </button>
+                {isSupabaseConfigured && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await signOut();
+                      onClose();
+                    }}
+                    className="inline-flex items-center justify-center gap-2 rounded-full border-2 border-ink bg-paper px-4 py-3 text-sm font-extrabold text-ink shadow-[3px_3px_0_#0c2b1b] transition hover:-translate-y-0.5 hover:bg-leaf/10"
+                  >
+                    <LogOut className="h-4 w-4" />
+                    Sign Out
+                  </button>
+                )}
+              </div>
+            </>
+          )}
+        </div>
 
         {toast && (
-          <div className="pointer-events-none fixed bottom-6 left-1/2 z-[80] -translate-x-1/2">
+          <div className="pointer-events-none fixed bottom-6 left-1/2 z-[110] -translate-x-1/2">
             <div
               className={cn(
-                "flex items-center gap-2 rounded-full border-2 border-ink bg-ink/95 px-4 py-2.5 text-sm font-extrabold text-cream shadow-[0_0_30px_rgba(0,0,0,0.5)] backdrop-blur-sm",
-                toastError ? "border-red-600 text-red-200" : "border-leaf text-leaf"
+                "flex items-center gap-2 rounded-full border-2 px-4 py-2.5 text-sm font-extrabold shadow-[4px_4px_0_#0c2b1b]",
+                toastError
+                  ? "border-red-700 bg-red-50 text-red-800"
+                  : "border-ink bg-leaf text-cream"
               )}
             >
               {toastError ? (
-                <AlertCircle className="h-4 w-4 fill-red-600" />
+                <AlertCircle className="h-4 w-4" />
               ) : (
-                <Check className="h-4 w-4 fill-leaf" />
+                <Check className="h-4 w-4" />
               )}
               {toast}
             </div>
@@ -1114,4 +1163,6 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
       </div>
     </div>
   );
+
+  return createPortal(modal, document.body);
 }

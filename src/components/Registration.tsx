@@ -421,13 +421,17 @@ export default function Registration() {
   const [upiUtr, setUpiUtr] = useState("");
   const [paymentMethod, setPaymentMethod] = useState<"upi" | "cash">("upi");
 
-  /* invite + receipt state */
+  /* invite + receipt + direct-add state */
   const [invBusy, setInvBusy] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
   const [receiptText, setReceiptText] = useState("");
   const [pendingReceipt, setPendingReceipt] = useState<ReceiptPayload | null>(null);
   const [receiptError, setReceiptError] = useState<string | null>(null);
   const [receiptCopied, setReceiptCopied] = useState(false);
+  const [addMode, setAddMode] = useState<"direct" | "receipt">("direct");
+  const [directMember, setDirectMember] = useState<Person>({ ...EMPTY });
+  const [directError, setDirectError] = useState<string | null>(null);
+  const [directBusy, setDirectBusy] = useState(false);
 
   /* find-my-pass state */
   const [findId, setFindId] = useState("");
@@ -468,7 +472,11 @@ const showToast = (msg: string) => {
     const found = await fetchTeam(id);
     setFinding(false);
     if (found) {
-      setPass(found);
+      setPass((prev) =>
+        prev && prev.id === found.id && prev.invite
+          ? { ...found, invite: prev.invite }
+          : found
+      );
       notifyPassChanged();
       showToast("Pass loaded — welcome back!");
     } else {
@@ -869,12 +877,75 @@ const showToast = (msg: string) => {
       setReceiptError(saved.error ?? "Could not save the new member.");
       return;
     }
-    setPass(res.pass);
+    const fresh = await fetchTeam(passWithInvite.id);
+    setPass(
+      fresh
+        ? { ...fresh, invite: fresh.size >= MAX_TEAM_SIZE ? undefined : passWithInvite.invite }
+        : res.pass
+    );
     setRegistry((prev) => [...prev, res.entry]);
     notifyPassChanged();
     showToast(`${pendingReceipt.m.name} added to your team`);
     setPendingReceipt(null);
     setReceiptText("");
+  };
+
+  const addDirectMember = async (ev: React.FormEvent) => {
+    ev.preventDefault();
+    if (!pass || directBusy) return;
+    setDirectError(null);
+    if (pass.size >= MAX_TEAM_SIZE) {
+      setDirectError("Your team is already full (4 members).");
+      return;
+    }
+    const name = directMember.name.trim();
+    const email = directMember.email.trim();
+    const phone = digits(directMember.phone);
+    if (name.length < 3) {
+      setDirectError("Enter your teammate's full name (min 3 characters).");
+      return;
+    }
+    if (!EMAIL_RE.test(email)) {
+      setDirectError("Enter a valid email address.");
+      return;
+    }
+    if (!/^\d{10}$/.test(phone)) {
+      setDirectError("Enter a valid 10-digit phone number.");
+      return;
+    }
+    const em = norm(email);
+    if (
+      norm(pass.leader.email) === em ||
+      digits(pass.leader.phone) === phone ||
+      pass.members.some((m) => norm(m.email) === em || digits(m.phone) === phone)
+    ) {
+      setDirectError("This person is already on your team.");
+      return;
+    }
+    setDirectBusy(true);
+    const saved = await addMemberToTeam(pass.id, { name, email, phone });
+    setDirectBusy(false);
+    if (!saved.ok) {
+      setDirectError(saved.error ?? "Could not add this teammate. Please try again.");
+      return;
+    }
+    const fresh = await fetchTeam(pass.id);
+    const updatedPass: TeamPass = fresh
+      ? { ...fresh, invite: fresh.size >= MAX_TEAM_SIZE ? undefined : pass.invite }
+      : {
+          ...pass,
+          size: pass.size + 1,
+          members: [...pass.members, { name, email, phone }],
+          invite: pass.size + 1 >= MAX_TEAM_SIZE ? undefined : pass.invite,
+        };
+    setPass(updatedPass);
+    setRegistry((prev) => [
+      ...prev,
+      { id: pass.id, email: em, phone, teamName: norm(pass.teamName) },
+    ]);
+    notifyPassChanged();
+    setDirectMember({ ...EMPTY });
+    showToast(`${name} added to your team`);
   };
 
   /* ============================ JOINED VIEW ============================ */
@@ -1274,86 +1345,180 @@ const showToast = (msg: string) => {
                 )}
               </div>
 
-              {/* ------------------------ accept card ------------------------- */}
+              {/* ------------------------ accept / direct-add card ------------------------- */}
               {!teamFull && (
                 <div className="rounded-[1.75rem] border-2 border-ink bg-cream shadow-[5px_5px_0_#0c2b1b] p-6 sm:p-8">
-                  <h3 className="flex items-center gap-2 font-display text-lg font-black text-ink">
-                    <UserPlus className="h-5 w-5 fill-leaf" />
-                    Add a Teammate
-                  </h3>
-                  <p className="mt-2 text-sm leading-relaxed text-ink/60">
-                    After your friend claims a seat, they send you a join receipt. Paste it
-                    here to review and confirm.
-                  </p>
-
-                  <div className="mt-5 flex flex-col gap-2 sm:flex-row">
-                    <input
-                      value={receiptText}
-                      onChange={(e) => {
-                        setReceiptText(e.target.value);
-                        setReceiptError(null);
-                      }}
-                      placeholder="Paste the join receipt link your friend sent"
-                      className="min-w-0 flex-1 rounded-xl border-2 border-ink/20 bg-cream px-4 py-3.5 text-[15px] text-ink placeholder:text-ink/40 transition focus:border-leaf focus:outline-none focus:ring-2 focus:ring-leaf/15"
-                    />
-                    <button
-                      onClick={reviewReceipt}
-                      className="shrink-0 rounded-xl border-2 border-ink bg-cream px-5 py-3.5 text-sm font-extrabold text-ink shadow-[3px_3px_0_#0c2b1b] transition hover:-translate-y-1 hover:shadow-[5px_5px_0_#0c2b1b] hover:bg-leaf/10 hover:border-leaf"
-                    >
-                      Review
-                    </button>
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <h3 className="flex items-center gap-2 font-display text-lg font-black text-ink">
+                      <UserPlus className="h-5 w-5 text-leaf" />
+                      Add a Teammate
+                    </h3>
+                    <div className="flex rounded-full border-2 border-ink bg-paper p-0.5 text-xs font-extrabold">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAddMode("direct");
+                          setReceiptError(null);
+                        }}
+                        className={cn(
+                          "rounded-full px-3 py-1 transition",
+                          addMode === "direct" ? "bg-leaf text-cream" : "text-ink/70 hover:text-ink"
+                        )}
+                      >
+                        Add Directly
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAddMode("receipt");
+                          setDirectError(null);
+                        }}
+                        className={cn(
+                          "rounded-full px-3 py-1 transition",
+                          addMode === "receipt" ? "bg-leaf text-cream" : "text-ink/70 hover:text-ink"
+                        )}
+                      >
+                        Paste Receipt
+                      </button>
+                    </div>
                   </div>
 
-                  {receiptError && (
-                    <p className="mt-3 flex items-start gap-2 text-sm text-red-600">
-                      <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 fill-red-600" />
-                      {receiptError}
-                    </p>
-                  )}
+                  {addMode === "direct" ? (
+                    <form onSubmit={addDirectMember} noValidate className="mt-4 space-y-3">
+                      <p className="text-sm leading-relaxed text-ink/70">
+                        Enter your teammate&apos;s details to add them immediately — works on any
+                        device without needing a receipt link.
+                      </p>
+                      <div className="grid gap-3 sm:grid-cols-3">
+                        <input
+                          value={directMember.name}
+                          onChange={(e) => {
+                            setDirectMember((p) => ({ ...p, name: e.target.value }));
+                            setDirectError(null);
+                          }}
+                          placeholder="Full name"
+                          className="rounded-xl border-2 border-ink/25 bg-paper px-4 py-3 text-[15px] text-ink placeholder:text-ink/40 transition focus:border-leaf focus:outline-none focus:ring-2 focus:ring-leaf/15"
+                        />
+                        <input
+                          type="email"
+                          value={directMember.email}
+                          onChange={(e) => {
+                            setDirectMember((p) => ({ ...p, email: e.target.value }));
+                            setDirectError(null);
+                          }}
+                          placeholder="Email"
+                          className="rounded-xl border-2 border-ink/25 bg-paper px-4 py-3 text-[15px] text-ink placeholder:text-ink/40 transition focus:border-leaf focus:outline-none focus:ring-2 focus:ring-leaf/15"
+                        />
+                        <input
+                          type="tel"
+                          inputMode="numeric"
+                          value={directMember.phone}
+                          onChange={(e) => {
+                            setDirectMember((p) => ({
+                              ...p,
+                              phone: digits(e.target.value).slice(0, 10),
+                            }));
+                            setDirectError(null);
+                          }}
+                          placeholder="10-digit phone"
+                          className="rounded-xl border-2 border-ink/25 bg-paper px-4 py-3 text-[15px] text-ink placeholder:text-ink/40 transition focus:border-leaf focus:outline-none focus:ring-2 focus:ring-leaf/15"
+                        />
+                      </div>
+                      {directError && (
+                        <p className="flex items-start gap-2 text-sm font-semibold text-red-700">
+                          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+                          {directError}
+                        </p>
+                      )}
+                      <button
+                        type="submit"
+                        disabled={directBusy}
+                        className="inline-flex w-full items-center justify-center gap-2 rounded-full border-2 border-ink bg-pink px-5 py-3.5 text-sm font-extrabold text-ink shadow-[4px_4px_0_#0c2b1b] transition hover:-translate-y-0.5 hover:shadow-[6px_6px_0_#0c2b1b] disabled:cursor-wait disabled:opacity-70 sm:w-auto"
+                      >
+                        <UserPlus className="h-4 w-4" />
+                        {directBusy ? "Adding…" : "Add Teammate"}
+                      </button>
+                    </form>
+                  ) : (
+                    <>
+                      <p className="mt-2 text-sm leading-relaxed text-ink/60">
+                        After your friend claims a seat via your invite link, they send you a join
+                        receipt. Paste it here to review and confirm.
+                      </p>
 
-                  {pendingReceipt && (
-                    <div className="mt-5 animate-slide-in rounded-[1.75rem] border-2 border-leaf bg-leaf/10 p-5 shadow-[3px_3px_0_#0c2b1b]">
-                      <p className="micro-label text-leaf">Join request — review</p>
-                      <dl className="mt-3 space-y-2 text-sm">
-                        <div className="flex justify-between gap-4">
-                          <dt className="text-ink/50">Name</dt>
-                          <dd className="font-extrabold text-ink">{pendingReceipt.m.name}</dd>
-                        </div>
-                        <div className="flex justify-between gap-4">
-                          <dt className="text-ink/50">Email</dt>
-                          <dd className="break-all text-right font-extrabold text-ink">
-                            {pendingReceipt.m.email}
-                          </dd>
-                        </div>
-                        <div className="flex justify-between gap-4">
-                          <dt className="text-ink/50">Phone</dt>
-                          <dd className="font-mono font-bold text-ink">{pendingReceipt.m.phone}</dd>
-                        </div>
-                        <div className="flex justify-between gap-4">
-                          <dt className="text-ink/50">College</dt>
-                          <dd className="text-right font-extrabold text-ink">{pendingReceipt.m.college}</dd>
-                        </div>
-                        <div className="flex justify-between gap-4">
-                          <dt className="text-ink/50">Dept / Year</dt>
-                          <dd className="font-extrabold text-ink">{pendingReceipt.m.dept}</dd>
-                        </div>
-                      </dl>
-                      <div className="mt-5 flex gap-2.5">
+                      <div className="mt-5 flex flex-col gap-2 sm:flex-row">
+                        <input
+                          value={receiptText}
+                          onChange={(e) => {
+                            setReceiptText(e.target.value);
+                            setReceiptError(null);
+                          }}
+                          placeholder="Paste the join receipt link your friend sent"
+                          className="min-w-0 flex-1 rounded-xl border-2 border-ink/25 bg-paper px-4 py-3.5 text-[15px] text-ink placeholder:text-ink/40 transition focus:border-leaf focus:outline-none focus:ring-2 focus:ring-leaf/15"
+                        />
                         <button
-                          onClick={confirmReceipt}
-                          className="flex flex-1 items-center justify-center gap-2 rounded-full bg-pink border-2 border-ink px-4 py-3 text-sm font-extrabold text-ink shadow-[5px_5px_0_#0c2b1b] transition hover:-translate-y-1 hover:shadow-[8px_8px_0_#0c2b1b]"
+                          type="button"
+                          onClick={reviewReceipt}
+                          className="shrink-0 rounded-xl border-2 border-ink bg-paper px-5 py-3.5 text-sm font-extrabold text-ink shadow-[3px_3px_0_#0c2b1b] transition hover:-translate-y-0.5 hover:bg-leaf/10 hover:border-leaf"
                         >
-                          <Check className="h-4 w-4 fill-ink" strokeWidth={3} />
-                          Add to Team
-                        </button>
-                        <button
-                          onClick={() => setPendingReceipt(null)}
-                          className="rounded-full border-2 border-ink bg-cream px-5 py-3 text-sm font-extrabold text-ink shadow-[3px_3px_0_#0c2b1b] transition hover:-translate-y-1 hover:shadow-[5px_5px_0_#0c2b1b] hover:bg-leaf/10 hover:border-leaf"
-                        >
-                          Decline
+                          Review
                         </button>
                       </div>
-                    </div>
+
+                      {receiptError && (
+                        <p className="mt-3 flex items-start gap-2 text-sm font-semibold text-red-700">
+                          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+                          {receiptError}
+                        </p>
+                      )}
+
+                      {pendingReceipt && (
+                        <div className="mt-5 animate-slide-in rounded-[1.75rem] border-2 border-leaf bg-leaf/10 p-5 shadow-[3px_3px_0_#0c2b1b]">
+                          <p className="micro-label text-leaf-deep">Join request — review</p>
+                          <dl className="mt-3 space-y-2 text-sm">
+                            <div className="flex justify-between gap-4">
+                              <dt className="text-ink/60">Name</dt>
+                              <dd className="font-extrabold text-ink">{pendingReceipt.m.name}</dd>
+                            </div>
+                            <div className="flex justify-between gap-4">
+                              <dt className="text-ink/60">Email</dt>
+                              <dd className="break-all text-right font-extrabold text-ink">
+                                {pendingReceipt.m.email}
+                              </dd>
+                            </div>
+                            <div className="flex justify-between gap-4">
+                              <dt className="text-ink/60">Phone</dt>
+                              <dd className="font-mono font-bold text-ink">{pendingReceipt.m.phone}</dd>
+                            </div>
+                            <div className="flex justify-between gap-4">
+                              <dt className="text-ink/60">College</dt>
+                              <dd className="text-right font-extrabold text-ink">{pendingReceipt.m.college}</dd>
+                            </div>
+                            <div className="flex justify-between gap-4">
+                              <dt className="text-ink/60">Dept / Year</dt>
+                              <dd className="font-extrabold text-ink">{pendingReceipt.m.dept}</dd>
+                            </div>
+                          </dl>
+                          <div className="mt-5 flex gap-2.5">
+                            <button
+                              type="button"
+                              onClick={confirmReceipt}
+                              className="flex flex-1 items-center justify-center gap-2 rounded-full bg-pink border-2 border-ink px-4 py-3 text-sm font-extrabold text-ink shadow-[4px_4px_0_#0c2b1b] transition hover:-translate-y-0.5"
+                            >
+                              <Check className="h-4 w-4" strokeWidth={3} />
+                              Add to Team
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setPendingReceipt(null)}
+                              className="rounded-full border-2 border-ink bg-cream px-5 py-3 text-sm font-extrabold text-ink shadow-[3px_3px_0_#0c2b1b] transition hover:bg-leaf/10 hover:border-leaf"
+                            >
+                              Decline
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </>
                   )}
                 </div>
               )}

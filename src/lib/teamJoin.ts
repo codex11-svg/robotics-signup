@@ -69,6 +69,7 @@ export interface PassLike {
   id: string;
   teamName: string;
   size: number;
+  leader?: { email: string; phone: string };
   members: { email: string; phone: string }[];
   invite?: InviteState;
 }
@@ -174,7 +175,8 @@ export function payloadFromInviteState(pass: PassLike): InvitePayload | null {
 }
 
 export function parseInviteHash(hash: string): InvitePayload | null {
-  const m = hash.match(/^#join\/(.+)$/);
+  const decoded = hash.includes("%23") ? decodeURIComponent(hash) : hash;
+  const m = decoded.match(/^#join\/([A-Za-z0-9\-_=]+)/);
   if (!m) return null;
   try {
     const p = JSON.parse(b64urlDecode(m[1])) as InvitePayload;
@@ -223,15 +225,19 @@ function decodeReceipt(blob: string): ReceiptPayload | null {
 }
 
 export function parseReceiptHash(hash: string): ReceiptPayload | null {
-  const m = hash.match(/^#receipt\/(.+)$/);
+  const decoded = hash.includes("%23") ? decodeURIComponent(hash) : hash;
+  const m = decoded.match(/^#receipt\/([A-Za-z0-9\-_=]+)/);
   if (!m) return null;
   return decodeReceipt(m[1]);
 }
 
 /** Accepts a full receipt link or the raw blob pasted on its own. */
 export function parseReceiptText(text: string): ReceiptPayload | null {
-  const t = text.trim();
-  const m = t.match(/#receipt\/([A-Za-z0-9\-_]+)/) || t.match(/^([A-Za-z0-9\-_]{20,})$/);
+  const raw = text.trim();
+  const t = raw.includes("%23receipt%2F") || raw.includes("%23receipt/")
+    ? decodeURIComponent(raw)
+    : raw;
+  const m = t.match(/#receipt\/([A-Za-z0-9\-_=]+)/) || t.match(/^([A-Za-z0-9\-_=]{20,})$/);
   if (!m) return null;
   return decodeReceipt(m[1]);
 }
@@ -263,7 +269,7 @@ export function verifyReceipt(
     return {
       ok: false,
       error:
-        "No active invite link for this team. Generate a new one and ask your friend to join again.",
+        "No active invite link found on this device. Open your Team Pass and use \"Add Directly\" to add them immediately, or generate a new invite link.",
     };
   if (r.tid !== pass.id)
     return { ok: false, error: "This request is for a different team." };
@@ -271,7 +277,7 @@ export function verifyReceipt(
     return {
       ok: false,
       error:
-        "This invite link was revoked or regenerated. Ask your friend to use the latest link.",
+        "This invite link was revoked or regenerated. Ask your friend to use the latest link, or add them directly from your Team Pass.",
     };
   if (isExpired(r.exp))
     return { ok: false, error: "This invite link has expired." };
@@ -281,6 +287,8 @@ export function verifyReceipt(
   const email = normEmail(r.m.email);
   const phone = digitsOnly(r.m.phone);
   if (
+    (pass.leader &&
+      (normEmail(pass.leader.email) === email || digitsOnly(pass.leader.phone) === phone)) ||
     pass.members.some((m) => normEmail(m.email) === email || digitsOnly(m.phone) === phone)
   )
     return { ok: false, error: "This person is already on your team." };

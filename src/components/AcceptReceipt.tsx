@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { AlertCircle, Check, Smartphone, User, X } from "lucide-react";
 import {
   applyReceiptToPass,
@@ -7,7 +8,7 @@ import {
   type RegistryEntry,
 } from "../lib/teamJoin";
 import { notifyPassChanged, useLocalStorage } from "../hooks";
-import { addMemberToTeam, type TeamPass } from "../lib/db";
+import { addMemberToTeam, fetchTeam, type TeamPass } from "../lib/db";
 
 export default function AcceptReceipt({
   receipt,
@@ -58,7 +59,12 @@ export default function AcceptReceipt({
       setSaveError(saved.error ?? "Could not add this teammate. Please try again.");
       return;
     }
-    setPass(res.pass);
+    const fresh = await fetchTeam(pass.id);
+    setPass(
+      fresh
+        ? { ...fresh, invite: fresh.size >= 4 ? undefined : pass.invite }
+        : res.pass
+    );
     setRegistry((prev) => [...prev, res.entry]);
     notifyPassChanged();
     setDone(true);
@@ -67,9 +73,9 @@ export default function AcceptReceipt({
 
   const m = receipt.m;
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-[70] flex items-end justify-center sm:items-center sm:p-4"
+      className="fixed inset-0 z-[100] flex items-end justify-center sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="accept-receipt-title"
@@ -85,7 +91,7 @@ export default function AcceptReceipt({
         </button>
 
         <div className="flex items-center gap-2.5">
-          <User className="h-5 w-5 fill-leaf text-leaf" />
+          <User className="h-5 w-5 text-leaf" />
           <h2 id="accept-receipt-title" className="font-display text-xl font-black text-ink">
             Join Request
           </h2>
@@ -115,7 +121,7 @@ export default function AcceptReceipt({
               <span className="font-extrabold text-ink">This request belongs to another device.</span>
               <br />
               If you&apos;re the team leader, open this receipt link on the same device where
-              you registered your team.
+              you registered your team — or open your Team Pass and use Add Directly.
             </p>
           </div>
         ) : check && !check.ok ? (
@@ -167,7 +173,7 @@ export default function AcceptReceipt({
                 disabled={busy}
                 className="flex flex-1 items-center justify-center gap-2 rounded-full bg-pink border-2 border-ink px-4 py-3.5 text-sm font-extrabold text-ink shadow-[5px_5px_0_#0c2b1b] transition hover:-translate-y-1 hover:shadow-[8px_8px_0_#0c2b1b] disabled:cursor-wait disabled:opacity-70"
               >
-                <Check className="h-4.5 w-4.5 fill-ink" strokeWidth={3} />
+                <Check className="h-4.5 w-4.5 " strokeWidth={3} />
                 {busy ? "Adding…" : "Add to Team"}
               </button>
               <button
@@ -180,6 +186,7 @@ export default function AcceptReceipt({
           </>
         )}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

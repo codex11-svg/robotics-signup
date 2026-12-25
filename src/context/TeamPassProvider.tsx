@@ -245,8 +245,15 @@ export function TeamPassProvider({ children }: { children: ReactNode }) {
           });
           return sameRecord(prev, next) ? prev : next;
         });
-        /* Keep legacy operational pass key synced so WhatsApp/members stay fresh */
-        writeJSON("eyw-team-pass", fresh);
+        /* Keep legacy operational pass key synced so WhatsApp/members stay fresh,
+         * while preserving local-only invite state for the same team. */
+        const existingPass = readJSON<(LegacyPass & { invite?: unknown }) | null>("eyw-team-pass", null);
+        const mergedPass =
+          existingPass && existingPass.id === fresh.id && existingPass.invite
+            ? { ...fresh, invite: existingPass.invite }
+            : fresh;
+        writeJSON("eyw-team-pass", mergedPass);
+        window.dispatchEvent(new Event("eyw-sync"));
         setNotFound(false);
         setStatus("ready");
       } catch {
