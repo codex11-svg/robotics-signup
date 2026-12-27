@@ -25,6 +25,7 @@ import {
   X,
 } from "lucide-react";
 import { COMMUNITY_WHATSAPP_URL, DAY_DATES, MAX_TEAM_SIZE, PRICE_PER_HEAD, fmtDate } from "../data/workshop";
+import { safeCommunityUrl, useRegistrationWindow } from "../lib/registrationWindow";
 import { compressPaymentScreenshot, savePaymentProofForTeam, scanPaymentScreenshotForUtr } from "../lib/paymentProof";
 import {
   adminWindowTimeLeft,
@@ -417,6 +418,8 @@ function Toast({ message }: { message: string | null }) {
 /* ------------------------------------------------------------------ */
 
 export default function Registration() {
+  const regWindow = useRegistrationWindow();
+  const communityLink = safeCommunityUrl(regWindow.communityUrl || COMMUNITY_WHATSAPP_URL);
   const [pass, setPass] = useLocalStorage<TeamPass | null>("eyw-team-pass", null);
   const [registry, setRegistry] = useLocalStorage<RegistryEntry[]>("eyw-registrations", []);
   const joined = useJoinedTeam();
@@ -1824,15 +1827,15 @@ const showToast = (msg: string) => {
                   your Team Pass. Everyone visiting the site can join the open community for
                   general announcements &amp; updates.
                 </p>
-                {COMMUNITY_WHATSAPP_URL && (
+                {communityLink && (
                   <a
-                    href={COMMUNITY_WHATSAPP_URL}
+                    href={communityLink}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="mt-3 inline-flex min-h-[44px] items-center gap-2 rounded-full border-2 border-ink bg-[#25D366] px-4 py-2 text-xs font-extrabold text-[#062b16] shadow-[2px_2px_0_#050811] transition hover:brightness-110"
                   >
                     <MessageCircle className="h-4 w-4" />
-                    Join Community for Updates
+                    Join WhatsApp Community for Updates
                   </a>
                 )}
               </div>

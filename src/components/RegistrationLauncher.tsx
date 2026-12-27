@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowRight, CheckCircle2, Clock, Lock, MessageCircle, ShieldCheck, Ticket, Users, X, Zap } from "lucide-react";
 import { useJoinedTeam, useTeamPass } from "../hooks";
-import { useRegistrationWindow } from "../lib/registrationWindow";
+import { safeCommunityUrl, useRegistrationWindow } from "../lib/registrationWindow";
 import { COMMUNITY_WHATSAPP_URL } from "../data/workshop";
 import Reveal from "./Reveal";
 import SectionHeading from "./SectionHeading";
@@ -13,6 +13,7 @@ const Registration = lazy(() => import("./Registration"));
 export default function RegistrationLauncher() {
   const [open, setOpen] = useState(false);
   const regWindow = useRegistrationWindow();
+  const communityLink = safeCommunityUrl(regWindow.communityUrl || COMMUNITY_WHATSAPP_URL);
   const [now, setNow] = useState(() => Date.now());
   const pass = useTeamPass<{ id: string }>();
 
@@ -226,15 +227,15 @@ export default function RegistrationLauncher() {
                       once the admin approves your team. Visitors can join the open community for
                       all general updates and announcements.
                     </p>
-                    {COMMUNITY_WHATSAPP_URL && (
+                    {communityLink && (
                       <a
-                        href={COMMUNITY_WHATSAPP_URL}
+                        href={communityLink}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="mt-3 inline-flex min-h-[44px] items-center gap-2 rounded-full border-2 border-ink bg-[#25D366] px-4 py-2 text-xs font-extrabold text-[#062b16] shadow-[2px_2px_0_#050811] transition hover:brightness-110"
                       >
                         <MessageCircle className="h-4 w-4" />
-                        Join Open Community for Updates
+                        Join WhatsApp Community for Updates
                       </a>
                     )}
                   </div>
@@ -337,15 +338,15 @@ export default function RegistrationLauncher() {
                       </div>
                     )}
                     <div className="mt-7 flex w-full flex-col items-center gap-3 sm:w-auto sm:flex-row">
-                      {COMMUNITY_WHATSAPP_URL && (
+                      {communityLink && (
                         <a
-                          href={COMMUNITY_WHATSAPP_URL}
+                          href={communityLink}
                           target="_blank"
                           rel="noreferrer"
                           className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full border-2 border-[#0B1020] bg-[#25D366] px-6 py-3 text-sm font-extrabold text-[#0B1020] shadow-[4px_4px_0_#050811] transition hover:brightness-110 sm:w-auto"
                         >
                           <MessageCircle className="h-4.5 w-4.5" />
-                          Join Community for Drop Alert
+                          Join WhatsApp Community for Updates
                         </a>
                       )}
                       <button

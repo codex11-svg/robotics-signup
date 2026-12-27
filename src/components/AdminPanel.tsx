@@ -2141,6 +2141,38 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
                       </button>
                     </div>
 
+                    {/* Always-visible WhatsApp Community Link (works when OPEN or CLOSED) */}
+                    <div className="mt-4 border-t border-[#FFF8E7]/15 pt-4">
+                      <label className="block">
+                        <span className="mb-1 flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#25D366]">
+                          <MessageCircle className="h-3.5 w-3.5" />
+                          Open WhatsApp Community Link (for Updates Button)
+                        </span>
+                        <input
+                          type="url"
+                          value={regWin.communityUrl}
+                          onChange={(e) =>
+                            setRegWin((p) => ({ ...p, communityUrl: e.target.value }))
+                          }
+                          placeholder="https://chat.whatsapp.com/..."
+                          className={inputCls()}
+                        />
+                      </label>
+                      <p className="mt-1 text-[11px] text-[#FFF8E7]/60">
+                        Shown on the Hero, Registration card, and Hype Mode countdown screen so
+                        visitors can join for drop alerts and updates.
+                      </p>
+                      {!regWin.closed && (
+                        <button
+                          type="button"
+                          onClick={() => void saveRegWin(regWin)}
+                          className="mt-3 min-h-[42px] w-full rounded-xl border-2 border-[#0B1020] bg-[#25D366] px-4 py-2 text-xs font-extrabold uppercase tracking-wider text-[#062b16] shadow-[3px_3px_0_#050811] transition hover:brightness-110 sm:w-auto sm:px-6"
+                        >
+                          Save Community Link
+                        </button>
+                      )}
+                    </div>
+
                     {regWin.closed && (
                       <div className="mt-4 grid gap-3 border-t border-[#FFF8E7]/15 pt-4 sm:grid-cols-2">
                         <label className="block sm:col-span-2">
@@ -2170,28 +2202,102 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
                           />
                         </label>
                         <div className="sm:col-span-2">
-                          <div className="mb-1 flex items-center justify-between gap-2">
-                            <span className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#F5C518]">
-                              Opening Date &amp; Time (Live Countdown — optional)
-                            </span>
-                            {regWin.opensAt && (
-                              <button
-                                type="button"
-                                onClick={() => setRegWin((p) => ({ ...p, opensAt: "" }))}
-                                className="text-[10px] font-bold text-[#FCA5A5] underline hover:text-[#FFF8E7]"
-                              >
-                                Clear countdown
-                              </button>
-                            )}
-                          </div>
-                          <input
-                            type="datetime-local"
-                            value={regWin.opensAt}
-                            onChange={(e) =>
-                              setRegWin((p) => ({ ...p, opensAt: e.target.value }))
-                            }
-                            className={inputCls()}
-                          />
+                          <span className="mb-1.5 block text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#22D3EE]">
+                            Countdown Target — When Registration Opens (Optional)
+                          </span>
+                          {(() => {
+                            const [datePart = "", timePart = ""] = (regWin.opensAt || "").split("T");
+                            const pad2 = (n: number) => String(n).padStart(2, "0");
+                            const toLocalVal = (d: Date) =>
+                              `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+                            const updateDate = (nextDate: string) => {
+                              if (!nextDate) {
+                                setRegWin((p) => ({ ...p, opensAt: "" }));
+                                return;
+                              }
+                              setRegWin((p) => ({
+                                ...p,
+                                opensAt: `${nextDate}T${timePart || "10:00"}`,
+                              }));
+                            };
+                            const updateTime = (nextTime: string) => {
+                              const baseDate =
+                                datePart ||
+                                (() => {
+                                  const d = new Date();
+                                  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+                                })();
+                              if (!nextTime) return;
+                              setRegWin((p) => ({ ...p, opensAt: `${baseDate}T${nextTime}` }));
+                            };
+                            const setPresetHours = (hours: number) => {
+                              const d = new Date(Date.now() + hours * 3600000);
+                              d.setSeconds(0, 0);
+                              setRegWin((p) => ({ ...p, opensAt: toLocalVal(d) }));
+                            };
+                            const setTomorrow10 = () => {
+                              const d = new Date();
+                              d.setDate(d.getDate() + 1);
+                              d.setHours(10, 0, 0, 0);
+                              setRegWin((p) => ({ ...p, opensAt: toLocalVal(d) }));
+                            };
+                            return (
+                              <div className="space-y-2.5">
+                                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                                  <input
+                                    type="date"
+                                    aria-label="Countdown opening date"
+                                    value={datePart}
+                                    onChange={(e) => updateDate(e.target.value)}
+                                    style={{ colorScheme: "dark" }}
+                                    className={cn(inputCls(), "min-h-[44px]")}
+                                  />
+                                  <input
+                                    type="time"
+                                    aria-label="Countdown opening time"
+                                    value={timePart.slice(0, 5)}
+                                    onChange={(e) => updateTime(e.target.value)}
+                                    style={{ colorScheme: "dark" }}
+                                    className={cn(inputCls(), "min-h-[44px]")}
+                                  />
+                                </div>
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  {[
+                                    ["+2 hrs", () => setPresetHours(2)],
+                                    ["+6 hrs", () => setPresetHours(6)],
+                                    ["Tomorrow 10 AM", setTomorrow10],
+                                  ].map(([label, fn]) => (
+                                    <button
+                                      key={label as string}
+                                      type="button"
+                                      onClick={fn as () => void}
+                                      className="rounded-full border border-[#22D3EE]/50 bg-[#102436] px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-[#22D3EE] transition hover:bg-[#22D3EE] hover:text-[#0B1020]"
+                                    >
+                                      {label as string}
+                                    </button>
+                                  ))}
+                                  {regWin.opensAt && (
+                                    <button
+                                      type="button"
+                                      onClick={() => setRegWin((p) => ({ ...p, opensAt: "" }))}
+                                      className="rounded-full border border-[#FFF8E7]/25 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-[#FFF8E7]/70 hover:border-[#FF5D5D] hover:text-[#FF5D5D]"
+                                    >
+                                      Clear
+                                    </button>
+                                  )}
+                                </div>
+                                {regWin.opensAt && !Number.isNaN(new Date(regWin.opensAt).getTime()) && (
+                                  <p className="text-[11px] font-semibold text-[#10B981]">
+                                    Opening at:{" "}
+                                    {new Date(regWin.opensAt).toLocaleString("en-IN", {
+                                      dateStyle: "medium",
+                                      timeStyle: "short",
+                                    })}
+                                  </p>
+                                )}
+                              </div>
+                            );
+                          })()}
                         </div>
                         <div className="sm:col-span-2">
                           <button
@@ -2199,7 +2305,7 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
                             onClick={() => void saveRegWin(regWin)}
                             className="min-h-[44px] w-full rounded-xl border-2 border-[#0B1020] bg-[#F5C518] px-4 py-2 text-xs font-extrabold uppercase tracking-wider text-[#0B1020] shadow-[3px_3px_0_#050811] transition hover:bg-[#F9D448]"
                           >
-                            Save Hype Settings
+                            Save Hype &amp; Community Settings
                           </button>
                         </div>
                       </div>

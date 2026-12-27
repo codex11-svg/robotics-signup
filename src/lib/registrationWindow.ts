@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { COMMUNITY_WHATSAPP_URL } from "../data/workshop";
 import { isSupabaseConfigured, supabase } from "./supabase";
 
 export interface RegistrationWindowConfig {
@@ -7,6 +8,8 @@ export interface RegistrationWindowConfig {
   subtext: string;
   /** Optional ISO / datetime-local string for a live opening countdown. */
   opensAt: string;
+  /** Admin-configurable WhatsApp Community link for general updates. */
+  communityUrl: string;
 }
 
 export const REG_WINDOW_KEY = "eyw-reg-window";
@@ -18,7 +21,22 @@ export const DEFAULT_REG_WINDOW: RegistrationWindowConfig = {
   subtext:
     "Engineer Mode 2.0 seats drop shortly. Limited teams, take-home RC car kit, and IITB e-Yantra Lab Initiative Certificate — stay ready!",
   opensAt: "",
+  communityUrl: COMMUNITY_WHATSAPP_URL,
 };
+
+export function safeCommunityUrl(raw?: string | null): string {
+  const trimmed = (raw ?? "").trim();
+  if (!trimmed) return "";
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+      return parsed.href;
+    }
+    return "";
+  } catch {
+    return "";
+  }
+}
 
 function normalizeRegWindow(raw: {
   closed?: unknown;
@@ -26,8 +44,11 @@ function normalizeRegWindow(raw: {
   subtext?: unknown;
   opensAt?: unknown;
   opens_at?: unknown;
+  communityUrl?: unknown;
+  community_url?: unknown;
 }): RegistrationWindowConfig {
   const opensVal = raw.opensAt ?? raw.opens_at;
+  const commVal = raw.communityUrl ?? raw.community_url;
   return {
     closed: Boolean(raw.closed),
     headline:
@@ -39,6 +60,10 @@ function normalizeRegWindow(raw: {
         ? raw.subtext
         : DEFAULT_REG_WINDOW.subtext,
     opensAt: typeof opensVal === "string" ? opensVal.trim() : "",
+    communityUrl:
+      typeof commVal === "string" && commVal.trim()
+        ? commVal.trim()
+        : COMMUNITY_WHATSAPP_URL,
   };
 }
 
@@ -47,7 +72,8 @@ function regWindowsEqual(a: RegistrationWindowConfig, b: RegistrationWindowConfi
     a.closed === b.closed &&
     a.headline === b.headline &&
     a.subtext === b.subtext &&
-    a.opensAt === b.opensAt
+    a.opensAt === b.opensAt &&
+    a.communityUrl === b.communityUrl
   );
 }
 
@@ -87,6 +113,7 @@ export function setRegistrationWindow(
     headline: next.headline.trim() || DEFAULT_REG_WINDOW.headline,
     subtext: next.subtext.trim() || DEFAULT_REG_WINDOW.subtext,
     opensAt: next.opensAt.trim(),
+    communityUrl: next.communityUrl.trim(),
   };
   return writeLocalRegWindow(clean);
 }
@@ -96,19 +123,25 @@ export async function syncRegistrationWindowFromServer(): Promise<RegistrationWi
   const local = getRegistrationWindow();
   if (!isSupabaseConfigured || !supabase) return local;
   try {
-    const { data, error } = await supabase
+    let { data, error } = await supabase
       .from("workshop_reg_window")
-      .select("closed, headline, subtext, opens_at")
+      .select("closed, headline, subtext, opens_at, community_url")
       .eq("id", 1)
       .maybeSingle();
+
+    if (error && error.message.toLowerCase().includes("community_url")) {
+      const fallback = await supabase
+        .from("workshop_reg_window")
+        .select("closed, headline, subtext, opens_at")
+        .eq("id", 1)
+        .maybeSingle();
+      data = fallback.data ? { ...fallback.data, community_url: local.communityUrl } : null;
+      error = fallback.error;
+    }
+
     if (error || !data) return local;
     const remote = normalizeRegWindow(data);
-    const changed =
-      remote.closed !== local.closed ||
-      remote.headline !== local.headline ||
-      remote.subtext !== local.subtext ||
-      remote.opensAt !== local.opensAt;
-    if (changed) writeLocalRegWindow(remote);
+    if (!regWindowsEqual(remote, local)) writeLocalRegWindow(remote);
     return remote;
   } catch {
     return local;
@@ -118,12 +151,13 @@ export async function syncRegistrationWindowFromServer(): Promise<RegistrationWi
 /** Saves Registration Window / Hype Mode locally and persists to Supabase (admin-only). */
 export async function saveRegistrationWindowRemote(
   next: RegistrationWindowConfig
-): Promise<{ ok: boolean; config: RegistrationWindowConfig; error?: string }> {
+): Promise<{ ok: boolean; config: RegistrationWindowConfig; error?: string; warning?: string }> {
   const clean = setRegistrationWindow(next);
   if (!isSupabaseConfigured || !supabase) {
     return { ok: true, config: clean };
   }
-  const { data, error } = await supabase
+  const nowIso = new Date().toISOString();
+  let { data, error } = await supabase
     .from("workshop_reg_window")
     .upsert(
       {
@@ -132,19 +166,46 @@ export async function saveRegistrationWindowRemote(
         headline: clean.headline,
         subtext: clean.subtext,
         opens_at: clean.opensAt,
-        updated_at: new Date().toISOString(),
+        community_url: clean.communityUrl,
+        updated_at: nowIso,
       },
       { onConflict: "id" }
     )
-    .select("closed, headline, subtext, opens_at")
+    .select("closed, headline, subtext, opens_at, community_url")
     .maybeSingle();
+
+  let warning: string | undefined;
+  if (error && error.message.toLowerCase().includes("community_url")) {
+    const fallback = await supabase
+      .from("workshop_reg_window")
+      .upsert(
+        {
+          id: 1,
+          closed: clean.closed,
+          headline: clean.headline,
+          subtext: clean.subtext,
+          opens_at: clean.opensAt,
+          updated_at: nowIso,
+        },
+        { onConflict: "id" }
+      )
+      .select("closed, headline, subtext, opens_at")
+      .maybeSingle();
+    if (!fallback.error) {
+      data = fallback.data ? { ...fallback.data, community_url: clean.communityUrl } : null;
+      error = null;
+      warning = "Saved — run SQL migration to add community_url column for cross-device link sync";
+    } else {
+      error = fallback.error;
+    }
+  }
 
   if (error) {
     return { ok: false, config: clean, error: error.message };
   }
   const persisted = data ? normalizeRegWindow(data) : clean;
   writeLocalRegWindow(persisted);
-  return { ok: true, config: persisted };
+  return { ok: true, config: persisted, warning };
 }
 
 /** Subscribes to live Hype Mode updates (Supabase Realtime + local tab sync). */

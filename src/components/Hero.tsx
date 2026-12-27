@@ -3,17 +3,20 @@ import {
   ArrowRight,
   CalendarDays,
   Clock,
+  Lock,
   MapPin,
+  MessageCircle,
   Ticket,
   Trophy,
   Zap,
 } from "lucide-react";
 import { gsap } from "gsap";
 import { animate } from "animejs";
-import { KICKOFF, TOTAL_TEAMS, fmtDate } from "../data/workshop";
+import { COMMUNITY_WHATSAPP_URL, KICKOFF, TOTAL_TEAMS, fmtDate } from "../data/workshop";
 import { useCountdown, useSeats } from "../hooks";
 import { useTeamPassRecord } from "../context/TeamPassProvider";
 import { useReducedMotion } from "../hooks/useReducedMotion";
+import { safeCommunityUrl, useRegistrationWindow } from "../lib/registrationWindow";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
@@ -29,6 +32,27 @@ export default function Hero() {
   const { claimed } = useSeats();
   const { record: team } = useTeamPassRecord();
   const reduced = useReducedMotion();
+  const regWindow = useRegistrationWindow();
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const communityLink = safeCommunityUrl(regWindow.communityUrl || COMMUNITY_WHATSAPP_URL);
+
+  useEffect(() => {
+    if (!regWindow.closed || !regWindow.opensAt) return;
+    const id = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [regWindow.closed, regWindow.opensAt]);
+
+  const openTargetMs = regWindow.opensAt ? new Date(regWindow.opensAt).getTime() : NaN;
+  const openRemaining =
+    regWindow.closed && Number.isFinite(openTargetMs) && openTargetMs > nowMs
+      ? openTargetMs - nowMs
+      : 0;
+  const openUnits = [
+    { value: pad(Math.floor(openRemaining / 86400000)), label: "Days" },
+    { value: pad(Math.floor((openRemaining % 86400000) / 3600000)), label: "Hours" },
+    { value: pad(Math.floor((openRemaining % 3600000) / 60000)), label: "Mins" },
+    { value: pad(Math.floor((openRemaining % 60000) / 1000)), label: "Secs" },
+  ];
 
   /* GSAP timeline entrance for the hero column (above-the-fold content). */
   const contentRef = useRef<HTMLDivElement>(null);
@@ -231,30 +255,67 @@ export default function Hero() {
             </div>
           </div>
 
-          {/* countdown — DD : HH : MM : SS */}
+          {/* countdown — Registration Opens In (when Hype Mode + target set) OR Workshop Kickoff */}
           <div style={revealStyle}>
             <div className="mt-14">
-              <p className="micro-label flex items-center justify-center gap-2 text-ink/50">
-                <CalendarDays className="h-3.5 w-3.5 text-leaf" />
-                Kickoff in — {fmtDate(KICKOFF)} • 9:00 AM IST (UTC+05:30)
-              </p>
-              <div className="mt-5 flex items-start justify-center">
-                {units.map((u, i) => (
-                  <div key={u.label} className="flex items-start">
-                    <div className="flex flex-col items-center px-2 sm:px-4">
-                      <span className="font-mono text-4xl font-black tabular-nums tracking-tight text-ink sm:text-7xl">
-                        {u.value}
-                      </span>
-                      <span className="micro-label mt-3 text-ink/50">{u.label}</span>
-                    </div>
-                    {i < units.length - 1 && (
-                      <span className="mt-1 font-mono text-3xl font-black text-pink sm:mt-2 sm:text-6xl">
-                        :
-                      </span>
-                    )}
+              {openRemaining > 0 ? (
+                <>
+                  <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#0B1020] bg-[#FF5D5D] px-3.5 py-1 text-[10px] font-extrabold uppercase tracking-[0.18em] text-[#0B1020] shadow-[2px_2px_0_#050811]">
+                    <Lock className="h-3 w-3" />
+                    Registrations Open In
+                  </span>
+                  <p className="micro-label mt-3 flex items-center justify-center gap-2 text-[#22D3EE]">
+                    <Clock className="h-3.5 w-3.5 text-[#22D3EE]" />
+                    {new Date(regWindow.opensAt).toLocaleString("en-IN", {
+                      dateStyle: "medium",
+                      timeStyle: "short",
+                      timeZone: "Asia/Kolkata",
+                    })}{" "}
+                    IST
+                  </p>
+                  <div className="mt-4 flex items-start justify-center">
+                    {openUnits.map((u, i) => (
+                      <div key={u.label} className="flex items-start">
+                        <div className="flex flex-col items-center px-2 sm:px-4">
+                          <span className="font-mono text-4xl font-black tabular-nums tracking-tight text-[#F5C518] sm:text-7xl">
+                            {u.value}
+                          </span>
+                          <span className="micro-label mt-3 text-ink/60">{u.label}</span>
+                        </div>
+                        {i < openUnits.length - 1 && (
+                          <span className="mt-1 font-mono text-3xl font-black text-[#22D3EE] sm:mt-2 sm:text-6xl">
+                            :
+                          </span>
+                        )}
+                      </div>
+                    ))}
                   </div>
-                ))}
-              </div>
+                </>
+              ) : (
+                <>
+                  <p className="micro-label flex items-center justify-center gap-2 text-ink/50">
+                    <CalendarDays className="h-3.5 w-3.5 text-leaf" />
+                    Kickoff in — {fmtDate(KICKOFF)} • 9:00 AM IST (UTC+05:30)
+                  </p>
+                  <div className="mt-5 flex items-start justify-center">
+                    {units.map((u, i) => (
+                      <div key={u.label} className="flex items-start">
+                        <div className="flex flex-col items-center px-2 sm:px-4">
+                          <span className="font-mono text-4xl font-black tabular-nums tracking-tight text-ink sm:text-7xl">
+                            {u.value}
+                          </span>
+                          <span className="micro-label mt-3 text-ink/50">{u.label}</span>
+                        </div>
+                        {i < units.length - 1 && (
+                          <span className="mt-1 font-mono text-3xl font-black text-pink sm:mt-2 sm:text-6xl">
+                            :
+                          </span>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )}
             </div>
           </div>
 
@@ -317,6 +378,17 @@ export default function Hero() {
               >
                 Explore the 3-Day Build
               </a>
+              {communityLink && (
+                <a
+                  href={communityLink}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-[54px] items-center gap-2 rounded-full border-2 border-ink bg-[#25D366] px-6 py-3.5 text-[15px] font-extrabold text-[#062b16] shadow-[5px_5px_0_#050811] transition hover:-translate-y-1 hover:brightness-110 hover:shadow-[8px_8px_0_#050811]"
+                >
+                  <MessageCircle className="h-5 w-5 shrink-0" />
+                  Join Community
+                </a>
+              )}
             </div>
           </div>
 

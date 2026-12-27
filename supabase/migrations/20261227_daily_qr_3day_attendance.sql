@@ -219,13 +219,17 @@ end $$;
 -- =====================================================================
 
 create table if not exists public.workshop_reg_window (
-  id          smallint primary key default 1 check (id = 1),
-  closed      boolean not null default false,
-  headline    text not null default 'Registrations Opening Soon',
-  subtext     text not null default 'Engineer Mode 2.0 seats drop shortly. Limited teams, take-home RC car kit, and IITB e-Yantra Lab Initiative Certificate — stay ready!',
-  opens_at    text not null default '',
-  updated_at  timestamptz not null default now()
+  id            smallint primary key default 1 check (id = 1),
+  closed        boolean not null default false,
+  headline      text not null default 'Registrations Opening Soon',
+  subtext       text not null default 'Engineer Mode 2.0 seats drop shortly. Limited teams, take-home RC car kit, and IITB e-Yantra Lab Initiative Certificate — stay ready!',
+  opens_at      text not null default '',
+  community_url text not null default '',
+  updated_at    timestamptz not null default now()
 );
+
+alter table public.workshop_reg_window
+  add column if not exists community_url text not null default '';
 
 insert into public.workshop_reg_window (id, closed)
 values (1, false)
