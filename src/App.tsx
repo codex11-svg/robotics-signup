@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useState } from "react";
 import { Zap } from "lucide-react";
 import PCBBackground from "./components/PCBBackground";
 import Navbar from "./components/Navbar";
@@ -124,13 +124,13 @@ function Site() {
     return () => window.removeEventListener("hashchange", check);
   }, []);
 
-  const closeOverlays = () => {
+  const closeOverlays = useCallback(() => {
     window.history.replaceState(null, "", window.location.pathname + window.location.search);
     setJoinInvite(null);
     setReceipt(null);
     setAdmin(false);
     setScanner(false);
-  };
+  }, []);
 
   return (
     <div className="relative min-h-[100dvh] overflow-x-clip bg-paper font-sans text-ink">

@@ -204,10 +204,25 @@ function normalizeRemoteQrConfig(row: {
   };
 }
 
+function qrConfigsEqual(a: QrRotationConfig, b: QrRotationConfig): boolean {
+  return (
+    a.activeDayOverride === b.activeDayOverride &&
+    a.dayNonces[1] === b.dayNonces[1] &&
+    a.dayNonces[2] === b.dayNonces[2] &&
+    a.dayNonces[3] === b.dayNonces[3] &&
+    a.updatedAt === b.updatedAt
+  );
+}
+
+let qrSubSeq = 0;
+
 function writeLocalQrConfig(cfg: QrRotationConfig): QrRotationConfig {
   try {
-    window.localStorage.setItem(QR_CONFIG_KEY, JSON.stringify(cfg));
-    window.dispatchEvent(new Event("eyw-sync"));
+    const prev = getQrRotationConfig();
+    if (!qrConfigsEqual(prev, cfg)) {
+      window.localStorage.setItem(QR_CONFIG_KEY, JSON.stringify(cfg));
+      window.dispatchEvent(new Event("eyw-sync"));
+    }
   } catch {
     /* ignore storage errors */
   }
@@ -367,7 +382,13 @@ export function subscribeQrRotationConfig(
   onChange: (cfg: QrRotationConfig) => void
 ): () => void {
   if (typeof window === "undefined") return () => {};
-  const onLocal = () => onChange(getQrRotationConfig());
+  let last = getQrRotationConfig();
+  const emitIfChanged = (next: QrRotationConfig) => {
+    if (qrConfigsEqual(last, next)) return;
+    last = next;
+    onChange(next);
+  };
+  const onLocal = () => emitIfChanged(getQrRotationConfig());
   window.addEventListener("eyw-sync", onLocal);
   window.addEventListener("storage", onLocal);
 
@@ -375,7 +396,7 @@ export function subscribeQrRotationConfig(
   if (isSupabaseConfigured && supabase) {
     const client = supabase;
     channel = client
-      .channel("workshop-qr-config-sync")
+      .channel(`workshop-qr-config-sync-${++qrSubSeq}`)
       .on(
         "postgres_changes",
         {
@@ -391,7 +412,9 @@ export function subscribeQrRotationConfig(
             updated_at?: unknown;
           };
           if (row && typeof row === "object") {
-            onChange(writeLocalQrConfig(normalizeRemoteQrConfig(row)));
+            const next = normalizeRemoteQrConfig(row);
+            writeLocalQrConfig(next);
+            emitIfChanged(next);
           }
         }
       )

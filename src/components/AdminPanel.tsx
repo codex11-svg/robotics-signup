@@ -14,7 +14,7 @@ import {
   savePaymentProofForTeam,
   scanPaymentScreenshotForUtr,
 } from "../lib/paymentProof";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   AlertCircle,
@@ -166,10 +166,16 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
   const [approvalBusy, setApprovalBusy] = useState<Record<string, boolean>>({});
   const [actionBusy, setActionBusy] = useState<Record<string, boolean>>({});
 
+  const onCloseRef = useRef(onClose);
   useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  useEffect(() => {
+    const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") onCloseRef.current();
     };
     const unsubscribeQr = subscribeQrRotationConfig(setQrConfig);
     const unsubscribeReg = subscribeRegistrationWindow(setRegWin);
@@ -177,12 +183,12 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
     void syncRegistrationWindowFromServer().then(setRegWin);
     window.addEventListener("keydown", onKey);
     return () => {
-      document.body.style.overflow = "";
+      document.body.style.overflow = prevOverflow;
       window.removeEventListener("keydown", onKey);
       unsubscribeQr();
       unsubscribeReg();
     };
-  }, [onClose]);
+  }, []);
 
   const showToast = (msg: string, isError = false) => {
     setToastError(isError);

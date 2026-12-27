@@ -42,14 +42,28 @@ function normalizeRegWindow(raw: {
   };
 }
 
+function regWindowsEqual(a: RegistrationWindowConfig, b: RegistrationWindowConfig): boolean {
+  return (
+    a.closed === b.closed &&
+    a.headline === b.headline &&
+    a.subtext === b.subtext &&
+    a.opensAt === b.opensAt
+  );
+}
+
+let regSubSeq = 0;
+
 function writeLocalRegWindow(clean: RegistrationWindowConfig): RegistrationWindowConfig {
   if (typeof window !== "undefined") {
     try {
-      window.localStorage.setItem(REG_WINDOW_KEY, JSON.stringify(clean));
+      const prev = getRegistrationWindow();
+      if (!regWindowsEqual(prev, clean)) {
+        window.localStorage.setItem(REG_WINDOW_KEY, JSON.stringify(clean));
+        window.dispatchEvent(new CustomEvent(REG_WINDOW_EVENT, { detail: clean }));
+      }
     } catch {
       /* ignore storage quota errors */
     }
-    window.dispatchEvent(new CustomEvent(REG_WINDOW_EVENT, { detail: clean }));
   }
   return clean;
 }
@@ -138,12 +152,18 @@ export function subscribeRegistrationWindow(
   onChange: (cfg: RegistrationWindowConfig) => void
 ): () => void {
   if (typeof window === "undefined") return () => {};
+  let last = getRegistrationWindow();
+  const emitIfChanged = (next: RegistrationWindowConfig) => {
+    if (regWindowsEqual(last, next)) return;
+    last = next;
+    onChange(next);
+  };
   const onCustom = (e: Event) => {
     const detail = (e as CustomEvent<RegistrationWindowConfig>).detail;
-    onChange(detail ?? getRegistrationWindow());
+    emitIfChanged(detail ?? getRegistrationWindow());
   };
   const onStorage = (e: StorageEvent) => {
-    if (e.key === REG_WINDOW_KEY) onChange(getRegistrationWindow());
+    if (e.key === REG_WINDOW_KEY) emitIfChanged(getRegistrationWindow());
   };
   window.addEventListener(REG_WINDOW_EVENT, onCustom);
   window.addEventListener("storage", onStorage);
@@ -151,7 +171,7 @@ export function subscribeRegistrationWindow(
   let channel: ReturnType<NonNullable<typeof supabase>["channel"]> | null = null;
   if (isSupabaseConfigured && supabase) {
     channel = supabase
-      .channel("workshop-reg-window-sync")
+      .channel(`workshop-reg-window-sync-${++regSubSeq}`)
       .on(
         "postgres_changes",
         {
@@ -163,7 +183,9 @@ export function subscribeRegistrationWindow(
         (payload) => {
           const row = payload.new as Record<string, unknown>;
           if (row && typeof row === "object") {
-            onChange(writeLocalRegWindow(normalizeRegWindow(row)));
+            const next = normalizeRegWindow(row);
+            writeLocalRegWindow(next);
+            emitIfChanged(next);
           }
         }
       )
