@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { isSupabaseConfigured, supabase } from "./supabase";
 
 export interface RegistrationWindowConfig {
   closed: boolean;
@@ -19,24 +20,46 @@ export const DEFAULT_REG_WINDOW: RegistrationWindowConfig = {
   opensAt: "",
 };
 
+function normalizeRegWindow(raw: {
+  closed?: unknown;
+  headline?: unknown;
+  subtext?: unknown;
+  opensAt?: unknown;
+  opens_at?: unknown;
+}): RegistrationWindowConfig {
+  const opensVal = raw.opensAt ?? raw.opens_at;
+  return {
+    closed: Boolean(raw.closed),
+    headline:
+      typeof raw.headline === "string" && raw.headline.trim()
+        ? raw.headline
+        : DEFAULT_REG_WINDOW.headline,
+    subtext:
+      typeof raw.subtext === "string" && raw.subtext.trim()
+        ? raw.subtext
+        : DEFAULT_REG_WINDOW.subtext,
+    opensAt: typeof opensVal === "string" ? opensVal.trim() : "",
+  };
+}
+
+function writeLocalRegWindow(clean: RegistrationWindowConfig): RegistrationWindowConfig {
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage.setItem(REG_WINDOW_KEY, JSON.stringify(clean));
+    } catch {
+      /* ignore storage quota errors */
+    }
+    window.dispatchEvent(new CustomEvent(REG_WINDOW_EVENT, { detail: clean }));
+  }
+  return clean;
+}
+
 export function getRegistrationWindow(): RegistrationWindowConfig {
   if (typeof window === "undefined") return DEFAULT_REG_WINDOW;
   try {
     const raw = window.localStorage.getItem(REG_WINDOW_KEY);
     if (!raw) return DEFAULT_REG_WINDOW;
-    const parsed = JSON.parse(raw) as Partial<RegistrationWindowConfig>;
-    return {
-      closed: Boolean(parsed.closed),
-      headline:
-        typeof parsed.headline === "string" && parsed.headline.trim()
-          ? parsed.headline
-          : DEFAULT_REG_WINDOW.headline,
-      subtext:
-        typeof parsed.subtext === "string" && parsed.subtext.trim()
-          ? parsed.subtext
-          : DEFAULT_REG_WINDOW.subtext,
-      opensAt: typeof parsed.opensAt === "string" ? parsed.opensAt : "",
-    };
+    return normalizeRegWindow(JSON.parse(raw) as Partial<RegistrationWindowConfig>);
   } catch {
     return DEFAULT_REG_WINDOW;
   }
@@ -51,15 +74,109 @@ export function setRegistrationWindow(
     subtext: next.subtext.trim() || DEFAULT_REG_WINDOW.subtext,
     opensAt: next.opensAt.trim(),
   };
-  if (typeof window !== "undefined") {
-    try {
-      window.localStorage.setItem(REG_WINDOW_KEY, JSON.stringify(clean));
-    } catch {
-      /* ignore storage quota errors */
-    }
-    window.dispatchEvent(new CustomEvent(REG_WINDOW_EVENT, { detail: clean }));
+  return writeLocalRegWindow(clean);
+}
+
+/** Fetches the live Registration Window / Hype Mode config from Supabase. */
+export async function syncRegistrationWindowFromServer(): Promise<RegistrationWindowConfig> {
+  const local = getRegistrationWindow();
+  if (!isSupabaseConfigured || !supabase) return local;
+  try {
+    const { data, error } = await supabase
+      .from("workshop_reg_window")
+      .select("closed, headline, subtext, opens_at")
+      .eq("id", 1)
+      .maybeSingle();
+    if (error || !data) return local;
+    const remote = normalizeRegWindow(data);
+    const changed =
+      remote.closed !== local.closed ||
+      remote.headline !== local.headline ||
+      remote.subtext !== local.subtext ||
+      remote.opensAt !== local.opensAt;
+    if (changed) writeLocalRegWindow(remote);
+    return remote;
+  } catch {
+    return local;
   }
-  return clean;
+}
+
+/** Saves Registration Window / Hype Mode locally and persists to Supabase (admin-only). */
+export async function saveRegistrationWindowRemote(
+  next: RegistrationWindowConfig
+): Promise<{ ok: boolean; config: RegistrationWindowConfig; error?: string }> {
+  const clean = setRegistrationWindow(next);
+  if (!isSupabaseConfigured || !supabase) {
+    return { ok: true, config: clean };
+  }
+  const { data, error } = await supabase
+    .from("workshop_reg_window")
+    .upsert(
+      {
+        id: 1,
+        closed: clean.closed,
+        headline: clean.headline,
+        subtext: clean.subtext,
+        opens_at: clean.opensAt,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "id" }
+    )
+    .select("closed, headline, subtext, opens_at")
+    .maybeSingle();
+
+  if (error) {
+    return { ok: false, config: clean, error: error.message };
+  }
+  const persisted = data ? normalizeRegWindow(data) : clean;
+  writeLocalRegWindow(persisted);
+  return { ok: true, config: persisted };
+}
+
+/** Subscribes to live Hype Mode updates (Supabase Realtime + local tab sync). */
+export function subscribeRegistrationWindow(
+  onChange: (cfg: RegistrationWindowConfig) => void
+): () => void {
+  if (typeof window === "undefined") return () => {};
+  const onCustom = (e: Event) => {
+    const detail = (e as CustomEvent<RegistrationWindowConfig>).detail;
+    onChange(detail ?? getRegistrationWindow());
+  };
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === REG_WINDOW_KEY) onChange(getRegistrationWindow());
+  };
+  window.addEventListener(REG_WINDOW_EVENT, onCustom);
+  window.addEventListener("storage", onStorage);
+
+  let channel: ReturnType<NonNullable<typeof supabase>["channel"]> | null = null;
+  if (isSupabaseConfigured && supabase) {
+    channel = supabase
+      .channel("workshop-reg-window-sync")
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "workshop_reg_window",
+          filter: "id=eq.1",
+        },
+        (payload) => {
+          const row = payload.new as Record<string, unknown>;
+          if (row && typeof row === "object") {
+            onChange(writeLocalRegWindow(normalizeRegWindow(row)));
+          }
+        }
+      )
+      .subscribe();
+  }
+
+  return () => {
+    window.removeEventListener(REG_WINDOW_EVENT, onCustom);
+    window.removeEventListener("storage", onStorage);
+    if (channel && supabase) {
+      void supabase.removeChannel(channel);
+    }
+  };
 }
 
 export function useRegistrationWindow(): RegistrationWindowConfig {
@@ -68,19 +185,9 @@ export function useRegistrationWindow(): RegistrationWindowConfig {
   );
 
   useEffect(() => {
-    const onCustom = (e: Event) => {
-      const detail = (e as CustomEvent<RegistrationWindowConfig>).detail;
-      setConfig(detail ?? getRegistrationWindow());
-    };
-    const onStorage = (e: StorageEvent) => {
-      if (e.key === REG_WINDOW_KEY) setConfig(getRegistrationWindow());
-    };
-    window.addEventListener(REG_WINDOW_EVENT, onCustom);
-    window.addEventListener("storage", onStorage);
-    return () => {
-      window.removeEventListener(REG_WINDOW_EVENT, onCustom);
-      window.removeEventListener("storage", onStorage);
-    };
+    const unsub = subscribeRegistrationWindow(setConfig);
+    void syncRegistrationWindowFromServer().then(setConfig);
+    return unsub;
   }, []);
 
   return config;

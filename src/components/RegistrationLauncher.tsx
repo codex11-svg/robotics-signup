@@ -177,6 +177,12 @@ export default function RegistrationLauncher() {
                     <Ticket className="h-5 w-5 shrink-0" />
                     Open My Team Pass
                   </>
+                ) : regWindow.closed ? (
+                  <>
+                    <Clock className="h-5 w-5 shrink-0" />
+                    {remaining > 0 ? "View Drop Countdown" : "Opening Soon • Details"}
+                    <ArrowRight className="h-5 w-5 shrink-0 transition-transform group-hover:translate-x-1" />
+                  </>
                 ) : (
                   <>
                     <Zap className="h-5 w-5 shrink-0 fill-ink" />

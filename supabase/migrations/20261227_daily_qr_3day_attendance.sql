@@ -214,3 +214,44 @@ exception
   when undefined_object then null;
 end $$;
 
+-- =====================================================================
+--  Live Registration Window / Hype Mode Config (synced across all devices)
+-- =====================================================================
+
+create table if not exists public.workshop_reg_window (
+  id          smallint primary key default 1 check (id = 1),
+  closed      boolean not null default false,
+  headline    text not null default 'Registrations Opening Soon',
+  subtext     text not null default 'Engineer Mode 2.0 seats drop shortly. Limited teams, take-home RC car kit, and IITB e-Yantra Lab Initiative Certificate — stay ready!',
+  opens_at    text not null default '',
+  updated_at  timestamptz not null default now()
+);
+
+insert into public.workshop_reg_window (id, closed)
+values (1, false)
+on conflict (id) do nothing;
+
+alter table public.workshop_reg_window enable row level security;
+
+drop policy if exists "workshop_reg_window_read" on public.workshop_reg_window;
+create policy "workshop_reg_window_read"
+  on public.workshop_reg_window for select
+  to anon, authenticated
+  using (true);
+
+drop policy if exists "workshop_reg_window_admin_write" on public.workshop_reg_window;
+create policy "workshop_reg_window_admin_write"
+  on public.workshop_reg_window for all
+  to authenticated
+  using ((select public.am_i_admin()))
+  with check ((select public.am_i_admin()));
+
+do $$
+begin
+  alter publication supabase_realtime add table public.workshop_reg_window;
+exception
+  when duplicate_object then null;
+  when undefined_object then null;
+end $$;
+
+

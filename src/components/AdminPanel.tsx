@@ -3,8 +3,10 @@ import {
   buildOutreachWhatsAppUrl,
   getAllotPrefs,
   getRegistrationWindow,
+  saveRegistrationWindowRemote,
   setAllotPref,
-  setRegistrationWindow,
+  subscribeRegistrationWindow,
+  syncRegistrationWindowFromServer,
 } from "../lib/registrationWindow";
 import {
   compressPaymentScreenshot,
@@ -170,12 +172,15 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
       if (e.key === "Escape") onClose();
     };
     const unsubscribeQr = subscribeQrRotationConfig(setQrConfig);
+    const unsubscribeReg = subscribeRegistrationWindow(setRegWin);
     void syncQrRotationConfigFromServer().then(setQrConfig);
+    void syncRegistrationWindowFromServer().then(setRegWin);
     window.addEventListener("keydown", onKey);
     return () => {
       document.body.style.overflow = "";
       window.removeEventListener("keydown", onKey);
       unsubscribeQr();
+      unsubscribeReg();
     };
   }, [onClose]);
 
@@ -189,11 +194,13 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
     if (silent) setRefreshing(true);
     else setLoading(true);
     setLoadError(null);
-    const [qrCfg, { teams: data, error }] = await Promise.all([
+    const [qrCfg, regCfg, { teams: data, error }] = await Promise.all([
       syncQrRotationConfigFromServer(),
+      syncRegistrationWindowFromServer(),
       fetchTeamsResult(),
     ]);
     setQrConfig(qrCfg);
+    setRegWin(regCfg);
     if (error) {
       setLoadError(error);
     } else {
@@ -359,11 +366,20 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
     }
   };
 
-  const saveRegWin = (next = regWin) => {
-    const saved = setRegistrationWindow(next);
-    setRegWin(saved);
+  const saveRegWin = async (next = regWin) => {
+    const res = await saveRegistrationWindowRemote(next);
+    setRegWin(res.config);
+    if (!res.ok) {
+      showToast(
+        `Saved locally, but Supabase sync failed: ${res.error ?? "run SQL migration"}`,
+        true
+      );
+      return;
+    }
     showToast(
-      saved.closed ? "Registration CLOSED (Hype Mode ON)" : "Registration OPEN (live)"
+      res.config.closed
+        ? "Registration CLOSED (Hype Mode ON) — live for all visitors"
+        : "Registration OPEN — live for all visitors"
     );
   };
 
@@ -2148,9 +2164,33 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
                           />
                         </label>
                         <div className="sm:col-span-2">
+                          <div className="mb-1 flex items-center justify-between gap-2">
+                            <span className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#F5C518]">
+                              Opening Date &amp; Time (Live Countdown — optional)
+                            </span>
+                            {regWin.opensAt && (
+                              <button
+                                type="button"
+                                onClick={() => setRegWin((p) => ({ ...p, opensAt: "" }))}
+                                className="text-[10px] font-bold text-[#FCA5A5] underline hover:text-[#FFF8E7]"
+                              >
+                                Clear countdown
+                              </button>
+                            )}
+                          </div>
+                          <input
+                            type="datetime-local"
+                            value={regWin.opensAt}
+                            onChange={(e) =>
+                              setRegWin((p) => ({ ...p, opensAt: e.target.value }))
+                            }
+                            className={inputCls()}
+                          />
+                        </div>
+                        <div className="sm:col-span-2">
                           <button
                             type="button"
-                            onClick={() => saveRegWin(regWin)}
+                            onClick={() => void saveRegWin(regWin)}
                             className="min-h-[44px] w-full rounded-xl border-2 border-[#0B1020] bg-[#F5C518] px-4 py-2 text-xs font-extrabold uppercase tracking-wider text-[#0B1020] shadow-[3px_3px_0_#050811] transition hover:bg-[#F9D448]"
                           >
                             Save Hype Settings
