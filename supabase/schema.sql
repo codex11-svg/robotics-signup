@@ -541,6 +541,44 @@ revoke all on function public.add_member_by_registration_id(text, text, text, te
 grant execute on function public.add_member_by_registration_id(text, text, text, text) to anon, authenticated;
 
 -- =====================================================================
+--  Live QR Rotation Config (synced across admin, scanner & attendee devices)
+-- =====================================================================
+
+create table if not exists public.workshop_qr_config (
+  id                  smallint primary key default 1 check (id = 1),
+  active_day_override smallint null check (active_day_override in (1, 2, 3)),
+  day_nonces          jsonb not null default '{"1":1,"2":1,"3":1}'::jsonb,
+  updated_at          timestamptz not null default now()
+);
+
+insert into public.workshop_qr_config (id, active_day_override, day_nonces)
+values (1, null, '{"1":1,"2":1,"3":1}'::jsonb)
+on conflict (id) do nothing;
+
+alter table public.workshop_qr_config enable row level security;
+
+drop policy if exists "workshop_qr_config_read" on public.workshop_qr_config;
+create policy "workshop_qr_config_read"
+  on public.workshop_qr_config for select
+  to anon, authenticated
+  using (true);
+
+drop policy if exists "workshop_qr_config_admin_write" on public.workshop_qr_config;
+create policy "workshop_qr_config_admin_write"
+  on public.workshop_qr_config for all
+  to authenticated
+  using ((select public.am_i_admin()))
+  with check ((select public.am_i_admin()));
+
+do $$
+begin
+  alter publication supabase_realtime add table public.workshop_qr_config;
+exception
+  when duplicate_object then null;
+  when undefined_object then null;
+end $$;
+
+-- =====================================================================
 --  CREATE THE ADMIN & SCANNER USERS (run after the schema above)
 -- =====================================================================
 --  1. Supabase Dashboard → Authentication → Users → "Add user"

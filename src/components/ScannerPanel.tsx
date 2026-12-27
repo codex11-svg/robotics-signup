@@ -35,6 +35,8 @@ import {
   isSlotPresent,
   isTeamFullyApproved,
   parseAndVerifyQrPayload,
+  subscribeQrRotationConfig,
+  syncQrRotationConfigFromServer,
   type QrRotationConfig,
   type WorkshopDay,
   type WorkshopSession,
@@ -103,8 +105,11 @@ export default function ScannerPanel({ onClose }: { onClose: () => void }) {
   const refresh = useCallback(async (showSpinner = false) => {
     if (showSpinner) setRefreshing(true);
     setLoadError(null);
-    setQrConfig(getQrRotationConfig());
-    const { teams: data, error } = await fetchTeamsResult();
+    const [qrCfg, { teams: data, error }] = await Promise.all([
+      syncQrRotationConfigFromServer(),
+      fetchTeamsResult(),
+    ]);
+    setQrConfig(qrCfg);
     if (error) setLoadError(error);
     else setAllTeams(data);
     setRefreshing(false);
@@ -143,16 +148,13 @@ export default function ScannerPanel({ onClose }: { onClose: () => void }) {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
-    const onSync = () => setQrConfig(getQrRotationConfig());
+    const unsubscribeQr = subscribeQrRotationConfig(setQrConfig);
     window.addEventListener("keydown", onKey);
-    window.addEventListener("eyw-sync", onSync);
-    window.addEventListener("storage", onSync);
     void refresh(false);
     return () => {
       document.body.style.overflow = prevOverflow;
       window.removeEventListener("keydown", onKey);
-      window.removeEventListener("eyw-sync", onSync);
-      window.removeEventListener("storage", onSync);
+      unsubscribeQr();
       void stopCamera();
     };
   }, [onClose, refresh, stopCamera]);
@@ -220,7 +222,7 @@ export default function ScannerPanel({ onClose }: { onClose: () => void }) {
 
   const handleDecodedQr = useCallback(
     async (decodedText: string, sourceLabel: string) => {
-      const latestCfg = getQrRotationConfig();
+      const latestCfg = await syncQrRotationConfigFromServer();
       setQrConfig(latestCfg);
       const verify = parseAndVerifyQrPayload(decodedText, activeDay, latestCfg);
       if (!verify.ok) {

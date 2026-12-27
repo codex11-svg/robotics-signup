@@ -54,6 +54,8 @@ import {
   getEffectiveWorkshopDay,
   getQrRotationConfig,
   isSlotPresent,
+  subscribeQrRotationConfig,
+  syncQrRotationConfigFromServer,
 } from "../lib/attendance";
 import {
   downloadText,
@@ -295,12 +297,10 @@ function TeamQR({ value }: { value: string }) {
   const [qrConfig, setQrConfig] = useState(() => getQrRotationConfig());
 
   useEffect(() => {
-    const onSync = () => setQrConfig(getQrRotationConfig());
-    window.addEventListener("eyw-sync", onSync);
-    window.addEventListener("storage", onSync);
+    const unsubscribeQr = subscribeQrRotationConfig(setQrConfig);
+    void syncQrRotationConfigFromServer().then(setQrConfig);
     return () => {
-      window.removeEventListener("eyw-sync", onSync);
-      window.removeEventListener("storage", onSync);
+      unsubscribeQr();
     };
   }, []);
 

@@ -4,10 +4,11 @@
 /*  • 6 attendance slots: D1 AM/PM, D2 AM/PM, D3 AM/PM.                */
 /*  • Daily QR payload: EYW-QR|<REG_ID>|D<1|2|3>|<TOKEN>               */
 /*  • Tokens change every workshop day and whenever admin rotates      */
-/*    a day's QR key, preventing screenshot sharing / cheating.        */
+/*    a day's QR key, synced live via Supabase + localStorage cache.   */
 /* ------------------------------------------------------------------ */
 
 import { DAY_DATES, fmtShort } from "../data/workshop";
+import { isSupabaseConfigured, supabase } from "./supabase";
 
 export type WorkshopDay = 1 | 2 | 3;
 export type WorkshopSession = 1 | 2;
@@ -174,22 +175,57 @@ const DEFAULT_QR_CONFIG: QrRotationConfig = {
   updatedAt: null,
 };
 
+function normalizeDayNonce(val: unknown): number {
+  const n = Number(val);
+  return Number.isFinite(n) && n >= 1 ? Math.floor(n) : 1;
+}
+
+function normalizeOverride(val: unknown): WorkshopDay | null {
+  return val === 1 || val === 2 || val === 3 ? val : null;
+}
+
+function normalizeRemoteQrConfig(row: {
+  active_day_override?: unknown;
+  day_nonces?: unknown;
+  updated_at?: unknown;
+}): QrRotationConfig {
+  const nonces =
+    row.day_nonces && typeof row.day_nonces === "object" && !Array.isArray(row.day_nonces)
+      ? (row.day_nonces as Record<string, unknown>)
+      : {};
+  return {
+    activeDayOverride: normalizeOverride(row.active_day_override),
+    dayNonces: {
+      1: normalizeDayNonce(nonces["1"] ?? nonces[1]),
+      2: normalizeDayNonce(nonces["2"] ?? nonces[2]),
+      3: normalizeDayNonce(nonces["3"] ?? nonces[3]),
+    },
+    updatedAt: typeof row.updated_at === "string" ? row.updated_at : null,
+  };
+}
+
+function writeLocalQrConfig(cfg: QrRotationConfig): QrRotationConfig {
+  try {
+    window.localStorage.setItem(QR_CONFIG_KEY, JSON.stringify(cfg));
+    window.dispatchEvent(new Event("eyw-sync"));
+  } catch {
+    /* ignore storage errors */
+  }
+  return cfg;
+}
+
 export function getQrRotationConfig(): QrRotationConfig {
   if (typeof window === "undefined") return { ...DEFAULT_QR_CONFIG };
   try {
     const raw = window.localStorage.getItem(QR_CONFIG_KEY);
     if (!raw) return { ...DEFAULT_QR_CONFIG };
     const parsed = JSON.parse(raw) as Partial<QrRotationConfig>;
-    const override =
-      parsed.activeDayOverride === 1 || parsed.activeDayOverride === 2 || parsed.activeDayOverride === 3
-        ? parsed.activeDayOverride
-        : null;
     return {
-      activeDayOverride: override,
+      activeDayOverride: normalizeOverride(parsed.activeDayOverride),
       dayNonces: {
-        1: Number(parsed.dayNonces?.[1]) > 0 ? Math.floor(Number(parsed.dayNonces?.[1])) : 1,
-        2: Number(parsed.dayNonces?.[2]) > 0 ? Math.floor(Number(parsed.dayNonces?.[2])) : 1,
-        3: Number(parsed.dayNonces?.[3]) > 0 ? Math.floor(Number(parsed.dayNonces?.[3])) : 1,
+        1: normalizeDayNonce(parsed.dayNonces?.[1]),
+        2: normalizeDayNonce(parsed.dayNonces?.[2]),
+        3: normalizeDayNonce(parsed.dayNonces?.[3]),
       },
       updatedAt: typeof parsed.updatedAt === "string" ? parsed.updatedAt : null,
     };
@@ -200,26 +236,105 @@ export function getQrRotationConfig(): QrRotationConfig {
 
 export function saveQrRotationConfig(next: QrRotationConfig): QrRotationConfig {
   const clean: QrRotationConfig = {
-    activeDayOverride: next.activeDayOverride,
+    activeDayOverride: normalizeOverride(next.activeDayOverride),
     dayNonces: {
-      1: Math.max(1, Math.floor(next.dayNonces[1] || 1)),
-      2: Math.max(1, Math.floor(next.dayNonces[2] || 1)),
-      3: Math.max(1, Math.floor(next.dayNonces[3] || 1)),
+      1: normalizeDayNonce(next.dayNonces[1]),
+      2: normalizeDayNonce(next.dayNonces[2]),
+      3: normalizeDayNonce(next.dayNonces[3]),
     },
-    updatedAt: new Date().toISOString(),
+    updatedAt: next.updatedAt ?? new Date().toISOString(),
   };
+  return writeLocalQrConfig(clean);
+}
+
+/** Fetches live QR rotation config from Supabase and caches it locally. */
+export async function syncQrRotationConfigFromServer(): Promise<QrRotationConfig> {
+  const local = getQrRotationConfig();
+  if (!isSupabaseConfigured || !supabase) return local;
   try {
-    window.localStorage.setItem(QR_CONFIG_KEY, JSON.stringify(clean));
-    window.dispatchEvent(new Event("eyw-sync"));
+    const { data, error } = await supabase
+      .from("workshop_qr_config")
+      .select("active_day_override, day_nonces, updated_at")
+      .eq("id", 1)
+      .maybeSingle();
+    if (error || !data) return local;
+    const remote = normalizeRemoteQrConfig(data);
+    const changed =
+      remote.activeDayOverride !== local.activeDayOverride ||
+      remote.dayNonces[1] !== local.dayNonces[1] ||
+      remote.dayNonces[2] !== local.dayNonces[2] ||
+      remote.dayNonces[3] !== local.dayNonces[3] ||
+      remote.updatedAt !== local.updatedAt;
+    if (changed) writeLocalQrConfig(remote);
+    return remote;
   } catch {
-    /* ignore storage errors */
+    return local;
   }
-  return clean;
+}
+
+/** Saves QR rotation config locally and persists to Supabase (admin-only). */
+export async function saveQrRotationConfigRemote(
+  next: QrRotationConfig
+): Promise<{ ok: boolean; config: QrRotationConfig; error?: string }> {
+  const nowIso = new Date().toISOString();
+  const clean: QrRotationConfig = {
+    activeDayOverride: normalizeOverride(next.activeDayOverride),
+    dayNonces: {
+      1: normalizeDayNonce(next.dayNonces[1]),
+      2: normalizeDayNonce(next.dayNonces[2]),
+      3: normalizeDayNonce(next.dayNonces[3]),
+    },
+    updatedAt: nowIso,
+  };
+  writeLocalQrConfig(clean);
+
+  if (!isSupabaseConfigured || !supabase) {
+    return { ok: true, config: clean };
+  }
+
+  const { data, error } = await supabase
+    .from("workshop_qr_config")
+    .upsert(
+      {
+        id: 1,
+        active_day_override: clean.activeDayOverride,
+        day_nonces: {
+          "1": clean.dayNonces[1],
+          "2": clean.dayNonces[2],
+          "3": clean.dayNonces[3],
+        },
+        updated_at: nowIso,
+      },
+      { onConflict: "id" }
+    )
+    .select("active_day_override, day_nonces, updated_at")
+    .maybeSingle();
+
+  if (error) {
+    return { ok: false, config: clean, error: error.message };
+  }
+  const persisted = data ? normalizeRemoteQrConfig(data) : clean;
+  writeLocalQrConfig(persisted);
+  return { ok: true, config: persisted };
 }
 
 export function rotateDayQrNonce(day: WorkshopDay): QrRotationConfig {
   const current = getQrRotationConfig();
   return saveQrRotationConfig({
+    ...current,
+    dayNonces: {
+      ...current.dayNonces,
+      [day]: current.dayNonces[day] + 1,
+    },
+    updatedAt: new Date().toISOString(),
+  });
+}
+
+export async function rotateDayQrNonceRemote(
+  day: WorkshopDay
+): Promise<{ ok: boolean; config: QrRotationConfig; error?: string }> {
+  const current = await syncQrRotationConfigFromServer();
+  return saveQrRotationConfigRemote({
     ...current,
     dayNonces: {
       ...current.dayNonces,
@@ -233,7 +348,63 @@ export function setActiveDayOverride(day: WorkshopDay | null): QrRotationConfig 
   return saveQrRotationConfig({
     ...current,
     activeDayOverride: day,
+    updatedAt: new Date().toISOString(),
   });
+}
+
+export async function setActiveDayOverrideRemote(
+  day: WorkshopDay | null
+): Promise<{ ok: boolean; config: QrRotationConfig; error?: string }> {
+  const current = await syncQrRotationConfigFromServer();
+  return saveQrRotationConfigRemote({
+    ...current,
+    activeDayOverride: day,
+  });
+}
+
+/** Subscribes to live QR rotation updates (Supabase Realtime + local tab sync). */
+export function subscribeQrRotationConfig(
+  onChange: (cfg: QrRotationConfig) => void
+): () => void {
+  if (typeof window === "undefined") return () => {};
+  const onLocal = () => onChange(getQrRotationConfig());
+  window.addEventListener("eyw-sync", onLocal);
+  window.addEventListener("storage", onLocal);
+
+  let channel: ReturnType<NonNullable<typeof supabase>["channel"]> | null = null;
+  if (isSupabaseConfigured && supabase) {
+    const client = supabase;
+    channel = client
+      .channel("workshop-qr-config-sync")
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "workshop_qr_config",
+          filter: "id=eq.1",
+        },
+        (payload) => {
+          const row = payload.new as {
+            active_day_override?: unknown;
+            day_nonces?: unknown;
+            updated_at?: unknown;
+          };
+          if (row && typeof row === "object") {
+            onChange(writeLocalQrConfig(normalizeRemoteQrConfig(row)));
+          }
+        }
+      )
+      .subscribe();
+  }
+
+  return () => {
+    window.removeEventListener("eyw-sync", onLocal);
+    window.removeEventListener("storage", onLocal);
+    if (channel && supabase) {
+      void supabase.removeChannel(channel);
+    }
+  };
 }
 
 function getISTDateString(d: Date = new Date()): string {

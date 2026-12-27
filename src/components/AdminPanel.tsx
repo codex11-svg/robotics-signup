@@ -66,8 +66,10 @@ import {
   getQrRotationConfig,
   isSlotPresent,
   isTeamFullyApproved,
-  rotateDayQrNonce,
-  setActiveDayOverride,
+  rotateDayQrNonceRemote,
+  setActiveDayOverrideRemote,
+  subscribeQrRotationConfig,
+  syncQrRotationConfigFromServer,
   type AttendanceSlotKey,
   type QrRotationConfig,
   type WorkshopDay,
@@ -167,15 +169,13 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
-    const onSync = () => setQrConfig(getQrRotationConfig());
+    const unsubscribeQr = subscribeQrRotationConfig(setQrConfig);
+    void syncQrRotationConfigFromServer().then(setQrConfig);
     window.addEventListener("keydown", onKey);
-    window.addEventListener("eyw-sync", onSync);
-    window.addEventListener("storage", onSync);
     return () => {
       document.body.style.overflow = "";
       window.removeEventListener("keydown", onKey);
-      window.removeEventListener("eyw-sync", onSync);
-      window.removeEventListener("storage", onSync);
+      unsubscribeQr();
     };
   }, [onClose]);
 
@@ -189,8 +189,11 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
     if (silent) setRefreshing(true);
     else setLoading(true);
     setLoadError(null);
-    setQrConfig(getQrRotationConfig());
-    const { teams: data, error } = await fetchTeamsResult();
+    const [qrCfg, { teams: data, error }] = await Promise.all([
+      syncQrRotationConfigFromServer(),
+      fetchTeamsResult(),
+    ]);
+    setQrConfig(qrCfg);
     if (error) {
       setLoadError(error);
     } else {
@@ -376,21 +379,35 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
     );
   };
 
-  const handleRotateDayQr = (day: WorkshopDay) => {
-    const next = rotateDayQrNonce(day);
-    setQrConfig(next);
+  const handleRotateDayQr = async (day: WorkshopDay) => {
+    const res = await rotateDayQrNonceRemote(day);
+    setQrConfig(res.config);
+    if (!res.ok) {
+      showToast(
+        `Rotated locally to v${res.config.dayNonces[day]}, but Supabase sync failed: ${res.error ?? "run SQL migration"}`,
+        true
+      );
+      return;
+    }
     showToast(
-      `Day ${day} QR rotated to v${next.dayNonces[day]} — old screenshots invalidated`
+      `Day ${day} QR rotated to v${res.config.dayNonces[day]} — synced across all devices`
     );
   };
 
-  const handleActiveDayOverride = (day: WorkshopDay | null) => {
-    const next = setActiveDayOverride(day);
-    setQrConfig(next);
+  const handleActiveDayOverride = async (day: WorkshopDay | null) => {
+    const res = await setActiveDayOverrideRemote(day);
+    setQrConfig(res.config);
+    if (!res.ok) {
+      showToast(
+        `Updated locally, but Supabase sync failed: ${res.error ?? "run SQL migration"}`,
+        true
+      );
+      return;
+    }
     showToast(
       day === null
-        ? `Active QR day set to Auto (Day ${getEffectiveWorkshopDay(next)})`
-        : `Active QR day overridden to Day ${day}`
+        ? `Active QR day set to Auto (Day ${getEffectiveWorkshopDay(res.config)}) — synced`
+        : `Active QR day overridden to Day ${day} — synced`
     );
   };
 
