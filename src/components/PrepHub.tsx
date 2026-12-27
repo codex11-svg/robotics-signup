@@ -106,7 +106,7 @@ export default function PrepHub() {
               <div className="mt-4 h-1 w-full bg-ink/10">
                 <div
                   className={cn(
-                    "h-full transition-all duration-700 ease-out bar-stripes bg-pink border-2 border-ink shadow-[3px_3px_0_#0c2b1b]",
+                    "h-full transition-all duration-700 ease-out bar-stripes bg-pink border-2 border-ink shadow-[3px_3px_0_#050811]",
                     complete ? "" : ""
                   )}
                   style={{ width: `${pct}%` }}
@@ -127,7 +127,7 @@ export default function PrepHub() {
                           className={cn(
                             "flex h-5 w-5 shrink-0 items-center justify-center rounded-lg border-2 transition-all duration-300",
                             checked
-                              ? "border-leaf bg-leaf text-ink"
+                              ? "border-leaf bg-leaf text-[#0B1020]"
                               : "border-ink/40 text-transparent group-hover:border-ink"
                           )}
                         >
@@ -165,7 +165,7 @@ export default function PrepHub() {
               </ul>
 
               {complete && (
-                <div className="mt-6 flex animate-pop items-center gap-3 border-t-2 border-t-pink pt-5 bg-ink/5 p-4 rounded-xl shadow-[3px_3px_0_#0c2b1b]">
+                <div className="mt-6 flex animate-pop items-center gap-3 border-t-2 border-t-pink pt-5 bg-ink/5 p-4 rounded-xl shadow-[3px_3px_0_#050811]">
                   <PartyPopper className="h-7 w-7 shrink-0 text-pink" />
                   <div>
                     <p className="font-display font-bold text-ink">You&apos;re Day-1 ready!</p>
@@ -192,7 +192,7 @@ export default function PrepHub() {
                 </p>
                 <a
                   href="#register"
-                  className="mt-5 inline-flex items-center gap-2 rounded-full bg-pink border-2 border-ink px-5 py-3 text-[13px] font-extrabold uppercase tracking-wider text-ink shadow-[5px_5px_0_#0c2b1b] transition hover:-translate-y-1 hover:shadow-[8px_8px_0_#0c2b1b]"
+                  className="mt-5 inline-flex items-center gap-2 rounded-full bg-pink border-2 border-ink px-5 py-3 text-[13px] font-extrabold uppercase tracking-wider text-[#0B1020] shadow-[5px_5px_0_#050811] transition hover:-translate-y-1 hover:shadow-[8px_8px_0_#050811]"
                 >
                   Register a Team of 4
                 </a>
@@ -215,7 +215,7 @@ export default function PrepHub() {
                   )}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="mt-4 inline-flex items-center gap-2 border-2 border-ink bg-cream px-4 py-2.5 text-[13px] font-bold text-ink shadow-[3px_3px_0_#0c2b1b] transition hover:-translate-y-1 hover:shadow-[5px_5px_0_#0c2b1b] hover:bg-pink hover:text-ink"
+                  className="mt-4 inline-flex items-center gap-2 border-2 border-ink bg-cream px-4 py-2.5 text-[13px] font-bold text-ink shadow-[3px_3px_0_#050811] transition hover:-translate-y-1 hover:shadow-[5px_5px_0_#050811] hover:bg-pink hover:text-[#0B1020]"
                 >
                   Open WhatsApp Updates
                   <ExternalLink className="h-3.5 w-3.5 fill-ink" />

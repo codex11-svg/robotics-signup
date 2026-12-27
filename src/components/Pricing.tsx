@@ -36,7 +36,7 @@ export default function Pricing() {
             </p>
 
             {/* comparison */}
-            <div className="mt-10 grid gap-y-2 overflow-hidden rounded-[1.75rem] border-2 border-ink bg-cream shadow-[5px_5px_0_#0c2b1b] text-left sm:grid-cols-2">
+            <div className="mt-10 grid gap-y-2 overflow-hidden rounded-[1.75rem] border-2 border-ink bg-cream shadow-[5px_5px_0_#050811] text-left sm:grid-cols-2">
               <div className="p-5">
                 <p className="text-[15px] font-extrabold text-ink">Movie + snacks for 4</p>
                 <p className="mt-1 text-sm text-ink/50">
@@ -67,7 +67,7 @@ export default function Pricing() {
             <div className="mt-10">
               <a
                 href="#register"
-                className="group inline-flex items-center gap-2 rounded-full bg-pink border-2 border-ink px-8 py-4 text-[15px] font-extrabold text-ink shadow-[5px_5px_0_#0c2b1b] transition hover:-translate-y-1 hover:shadow-[8px_8px_0_#0c2b1b]"
+                className="group inline-flex items-center gap-2 rounded-full bg-pink border-2 border-ink px-8 py-4 text-[15px] font-extrabold text-[#0B1020] shadow-[5px_5px_0_#050811] transition hover:-translate-y-1 hover:shadow-[8px_8px_0_#050811]"
               >
                 Claim Your Team Spot
                 <ArrowRight className="h-4.5 w-4.5 fill-ink transition-transform group-hover:translate-x-1" />

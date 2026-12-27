@@ -11,11 +11,13 @@
 /*                                                                     */
 /*  Security properties:                                               */
 /*  • Invite code: 6 chars from a 32-char alphabet ≈ 1B combinations.  */
-/*  • Links expire after 72 hours and can be revoked / regenerated.    */
+/*  • Links expire after 2 hours and can be revoked / regenerated.     */
 /*  • Integrity hash detects tampering with team, size or code.        */
 /*  • Leader's personal details (email, phone, college) never appear   */
 /*    in invite links — only the team ID, team name, seats taken,      */
 /*    expiry, invite code, and integrity hash.                         */
+/*  • Incomplete teams after 2 hours are surfaced to the Admin Console */
+/*    so organizers can assign members to complete the team.           */
 /*  • Max 4 members and duplicate checks enforced at accept time.      */
 /*  • Replay-safe: an already-added member is rejected as duplicate.   */
 /* ------------------------------------------------------------------ */
@@ -47,6 +49,8 @@ export interface ReceiptPayload {
   code: string;
   exp: number;
   ph: string;
+  /** Timestamp (ms) when the teammate submitted the join request. */
+  sa?: number;
   m: MemberDetails;
 }
 
@@ -83,7 +87,8 @@ export interface JoinedTeam {
   joinedAt: string;
 }
 
-export const INVITE_TTL_MS = 72 * 60 * 60 * 1000;
+/** Invite links are valid for 2 hours only. */
+export const INVITE_TTL_MS = 2 * 60 * 60 * 1000;
 const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // no 0 / O / 1 / I
 
 /* ------------------------------ crypto ------------------------------ */
@@ -208,6 +213,7 @@ export async function buildReceiptLink(
     code: invite.code,
     exp: invite.exp,
     ph: invite.ph,
+    sa: Date.now(),
     m: member,
   };
   const blob = b64urlEncode(JSON.stringify(receipt));
@@ -246,6 +252,22 @@ export function parseReceiptText(text: string): ReceiptPayload | null {
 
 export const isExpired = (exp: number) => Date.now() > exp;
 
+export const isTeamIncomplete = (size: number) => size < MAX_TEAM_SIZE;
+
+/** True when a team still has open seats AND its 2-hour invite window has elapsed. */
+export function needsAdminAssignment(team: {
+  size: number;
+  createdAt?: string | null;
+  invite?: { exp: number };
+}): boolean {
+  if (!isTeamIncomplete(team.size)) return false;
+  if (team.invite) return isExpired(team.invite.exp);
+  if (!team.createdAt) return false;
+  const createdMs = new Date(team.createdAt).getTime();
+  if (Number.isNaN(createdMs)) return false;
+  return Date.now() - createdMs > INVITE_TTL_MS;
+}
+
 export function timeLeft(exp: number): string {
   const ms = exp - Date.now();
   if (ms <= 0) return "expired";
@@ -254,7 +276,15 @@ export function timeLeft(exp: number): string {
   const d = Math.floor(h / 24);
   if (d > 0) return `${d}d ${h % 24}h`;
   if (h > 0) return `${h}h ${mins % 60}m`;
-  return `${mins}m`;
+  return `${Math.max(1, mins)}m`;
+}
+
+/** Remaining time in the team's 2-hour self-form window from creation. */
+export function adminWindowTimeLeft(createdAt?: string | null): string {
+  if (!createdAt) return "expired";
+  const createdMs = new Date(createdAt).getTime();
+  if (Number.isNaN(createdMs)) return "expired";
+  return timeLeft(createdMs + INVITE_TTL_MS);
 }
 
 const normEmail = (v: string) => v.trim().toLowerCase();
@@ -269,7 +299,7 @@ export function verifyReceipt(
     return {
       ok: false,
       error:
-        "No active invite link found on this device. Open your Team Pass and use \"Add Directly\" to add them immediately, or generate a new invite link.",
+        "No active invite link found on this device. Open your Team Pass and use \"Add Directly\" to add them immediately, or generate a new 2-hour invite link.",
     };
   if (r.tid !== pass.id)
     return { ok: false, error: "This request is for a different team." };
@@ -279,8 +309,16 @@ export function verifyReceipt(
       error:
         "This invite link was revoked or regenerated. Ask your friend to use the latest link, or add them directly from your Team Pass.",
     };
-  if (isExpired(r.exp))
-    return { ok: false, error: "This invite link has expired." };
+  /* Allow receipts submitted BEFORE the 2-hour link expired so the team
+   * leader never gets a false "expired" error when accepting a timely request. */
+  const submittedInTime =
+    typeof r.sa === "number" && r.sa <= r.exp && r.sa <= Date.now() + 5 * 60 * 1000;
+  if (!submittedInTime && isExpired(r.exp))
+    return {
+      ok: false,
+      error:
+        "This invite link has expired (links are valid for 2 hours). Incomplete teams are shown to the admin for team assignment — or add this teammate directly from your Team Pass.",
+    };
   if (pass.size >= MAX_TEAM_SIZE)
     return { ok: false, error: "Your team is already full (4 members)." };
 

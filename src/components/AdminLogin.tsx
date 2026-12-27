@@ -77,18 +77,18 @@ export default function AdminLogin({
       aria-labelledby="auth-login-title"
     >
       <div className="absolute inset-0 bg-ink/80" onClick={onClose} />
-      <div className="relative w-full max-w-md animate-pop rounded-t-[1.75rem] border-2 border-ink bg-cream p-6 shadow-[8px_8px_0_#0c2b1b] sm:rounded-[1.75rem] sm:p-8">
+      <div className="relative w-full max-w-md animate-pop rounded-t-[1.75rem] border-2 border-ink bg-cream p-6 shadow-[8px_8px_0_#050811] sm:rounded-[1.75rem] sm:p-8">
         <button
           type="button"
           onClick={onClose}
           aria-label="Close login dialog"
-          className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full border-2 border-ink bg-paper text-ink shadow-[2px_2px_0_#0c2b1b] transition hover:bg-pink"
+          className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full border-2 border-ink bg-paper text-ink shadow-[2px_2px_0_#050811] transition hover:bg-pink hover:text-[#0B1020]"
         >
           <X className="h-5 w-5" strokeWidth={2.5} />
         </button>
 
         <div className="flex items-center gap-2.5 pr-12">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border-2 border-ink bg-leaf text-cream shadow-[2px_2px_0_#0c2b1b]">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border-2 border-ink bg-leaf text-[#0B1020] shadow-[2px_2px_0_#050811]">
             <Icon className="h-5 w-5" />
           </span>
           <h2 id="auth-login-title" className="font-display text-2xl font-black text-ink">
@@ -118,15 +118,15 @@ export default function AdminLogin({
               />
             </label>
             {error && (
-              <p className="flex items-start gap-2 rounded-xl border-2 border-red-600/40 bg-red-600/10 p-3 text-sm font-semibold text-red-700">
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+              <p className="flex items-start gap-2 rounded-xl border-2 border-[#FCA5A5]/60 bg-[#7F1D1D]/40 p-3 text-sm font-semibold text-[#FCA5A5]">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#FCA5A5]" />
                 {error}
               </p>
             )}
             <button
               type="submit"
               disabled={busy || loading}
-              className="flex w-full items-center justify-center gap-2 rounded-full border-2 border-ink bg-pink px-6 py-4 text-[15px] font-extrabold text-ink shadow-[5px_5px_0_#0c2b1b] transition hover:-translate-y-0.5 hover:bg-pink-soft hover:shadow-[7px_7px_0_#0c2b1b] disabled:cursor-wait disabled:opacity-70"
+              className="flex w-full items-center justify-center gap-2 rounded-full border-2 border-ink bg-pink px-6 py-4 text-[15px] font-extrabold text-white shadow-[5px_5px_0_#050811] transition hover:-translate-y-0.5 hover:bg-pink-soft hover:shadow-[7px_7px_0_#050811] disabled:cursor-wait disabled:opacity-70"
             >
               <Icon className="h-4.5 w-4.5" />
               {busy || loading
@@ -171,8 +171,8 @@ export default function AdminLogin({
             </label>
 
             {error && (
-              <p className="flex items-start gap-2 rounded-xl border-2 border-red-600/40 bg-red-600/10 p-3 text-sm font-semibold text-red-700">
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+              <p className="flex items-start gap-2 rounded-xl border-2 border-[#FCA5A5]/60 bg-[#7F1D1D]/40 p-3 text-sm font-semibold text-[#FCA5A5]">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#FCA5A5]" />
                 {error}
               </p>
             )}
@@ -180,7 +180,7 @@ export default function AdminLogin({
             <button
               type="submit"
               disabled={busy || loading}
-              className="flex w-full items-center justify-center gap-2 rounded-full border-2 border-ink bg-pink px-6 py-4 text-[15px] font-extrabold text-ink shadow-[5px_5px_0_#0c2b1b] transition hover:-translate-y-0.5 hover:bg-pink-soft hover:shadow-[7px_7px_0_#0c2b1b] disabled:cursor-wait disabled:opacity-70"
+              className="flex w-full items-center justify-center gap-2 rounded-full border-2 border-ink bg-pink px-6 py-4 text-[15px] font-extrabold text-white shadow-[5px_5px_0_#050811] transition hover:-translate-y-0.5 hover:bg-pink-soft hover:shadow-[7px_7px_0_#050811] disabled:cursor-wait disabled:opacity-70"
             >
               <Icon className="h-4.5 w-4.5" />
               {busy
@@ -194,7 +194,7 @@ export default function AdminLogin({
             </p>
           </form>
         ) : (
-          <div className="mt-6 flex items-start gap-3 rounded-[1.75rem] border-2 border-ink bg-sun/25 p-4 shadow-[3px_3px_0_#0c2b1b]">
+          <div className="mt-6 flex items-start gap-3 rounded-[1.75rem] border-2 border-ink bg-sun/25 p-4 shadow-[3px_3px_0_#050811]">
             <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-ink" />
             <p className="text-sm leading-relaxed text-ink/80">
               Backend not configured. Set <code className="font-mono font-bold">VITE_SUPABASE_URL</code> and{" "}

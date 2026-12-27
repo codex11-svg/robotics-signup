@@ -49,7 +49,7 @@ export default function Roadmap() {
                   <span className="font-display font-black text-ink/10 transition-colors duration-300 group-hover:text-pink/30">
                     {s.num}
                   </span>
-                  <div className="p-1.5 rounded-md bg-leaf border-2 border-ink shadow-[2px_2px_0_#0c2b1b] text-leaf icon-square hover:-rotate-6">
+                  <div className="p-1.5 rounded-md bg-leaf border-2 border-ink shadow-[2px_2px_0_#050811] text-leaf icon-square hover:-rotate-6">
                     <s.icon className="h-5 w-5" />
                   </div>
                 </div>

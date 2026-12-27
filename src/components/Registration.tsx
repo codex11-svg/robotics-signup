@@ -10,6 +10,8 @@ import {
   Download,
   Link2,
   Lock,
+  Upload,
+  ScanLine,
   Mail,
   MessageCircle,
   Phone,
@@ -22,12 +24,15 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { DAY_DATES, MAX_TEAM_SIZE, PRICE_PER_HEAD, fmtDate } from "../data/workshop";
+import { COMMUNITY_WHATSAPP_URL, DAY_DATES, MAX_TEAM_SIZE, PRICE_PER_HEAD, fmtDate } from "../data/workshop";
+import { compressPaymentScreenshot, savePaymentProof, scanPaymentScreenshotForUtr } from "../lib/paymentProof";
 import {
+  adminWindowTimeLeft,
   applyReceiptToPass,
   buildInvite,
   inviteLink,
   isExpired,
+  needsAdminAssignment,
   parseReceiptText,
   payloadFromInviteState,
   timeLeft,
@@ -61,6 +66,7 @@ import {
 import { cn } from "../utils/cn";
 import Reveal from "./Reveal";
 import SectionHeading from "./SectionHeading";
+import upiQrImg from "../assets/upi-qr.png";
 
 const EMPTY: Person = { name: "", email: "", phone: "" };
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -69,10 +75,10 @@ const norm = (v: string) => v.trim().toLowerCase();
 const formatPhone = (d: string) => d.replace(/(\d{5})(\d{1,5})/, "$1 $2");
 
 /* UPI payment — replace UPI_ID / UPI_QR_IMAGE with your own before launch */
-const UPI_ID = import.meta.env.VITE_UPI_ID ?? "workshop@aiktc";
+const UPI_ID = import.meta.env.VITE_UPI_ID ?? "rawalrayyan100@okaxis";
 const UPI_NAME = import.meta.env.VITE_UPI_NAME ?? "Engineer Mode 2.0 Workshop";
 const UPI_AMOUNT = 600;
-const UPI_QR_IMAGE = import.meta.env.VITE_UPI_QR_IMAGE ?? "";
+const UPI_QR_IMAGE = import.meta.env.VITE_UPI_QR_IMAGE || upiQrImg;
 const upiLink = `upi://pay?pa=${encodeURIComponent(UPI_ID)}&pn=${encodeURIComponent(UPI_NAME)}&am=${UPI_AMOUNT}&cu=INR`;
 
 function safeWhatsAppGroupUrl(raw: string | null): string | null {
@@ -97,7 +103,7 @@ function WhatsAppUpdates({
 }) {
   const safeLink = safeWhatsAppGroupUrl(link);
   return (
-    <div className="rounded-[1.75rem] border-2 border-ink p-6 sm:p-8">
+    <div className="rounded-[1.75rem] border-2 border-ink bg-cream p-6 shadow-[5px_5px_0_#050811] sm:p-8">
       <h3 className="flex items-center gap-2 font-display font-black leading-[1.03] text-ink">
         <MessageCircle className="h-5 w-5 text-[#25D366]" />
         WhatsApp Workshop Updates
@@ -113,7 +119,7 @@ function WhatsAppUpdates({
             rel="noopener noreferrer"
             className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#25D366] px-4 py-3.5 text-sm font-extrabold text-[#062b16] transition hover:brightness-110"
           >
-            <MessageCircle className="h-4.5 w-4.5 fill-[#062b16]" />
+            <MessageCircle className="h-4.5 w-4.5 text-[#062b16]" />
             Join WhatsApp Group
           </a>
         </>
@@ -165,7 +171,7 @@ function TeamPassStatusBanner({
   return (
     <div
       role="alert"
-      className="rounded-2xl border-2 border-ink bg-sun/25 p-5 shadow-[4px_4px_0_#0c2b1b] sm:p-6"
+      className="rounded-2xl border-2 border-ink bg-sun/25 p-5 shadow-[4px_4px_0_#050811] sm:p-6"
     >
       <div className="flex items-start gap-3">
         <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-brand" />
@@ -194,7 +200,7 @@ function TeamPassStatusBanner({
               type="button"
               onClick={onRefresh}
               disabled={isChecking}
-              className="inline-flex items-center gap-2 rounded-full border-2 border-ink bg-cream px-4 py-2.5 text-xs font-extrabold text-ink shadow-[2px_2px_0_#0c2b1b] transition hover:bg-pink disabled:cursor-wait disabled:opacity-60"
+              className="inline-flex items-center gap-2 rounded-full border-2 border-ink bg-cream px-4 py-2.5 text-xs font-extrabold text-ink shadow-[2px_2px_0_#050811] transition hover:bg-pink hover:text-[#0B1020] disabled:cursor-wait disabled:opacity-60"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${isChecking ? "animate-spin" : ""}`} />
               {isChecking ? "Checking…" : "Retry status check"}
@@ -212,7 +218,7 @@ function TeamPassStatusBanner({
               href={`mailto:${ORGANIZER_EMAIL}?subject=${encodeURIComponent(
                 `Team pass status — ${record.registrationId}`
               )}`}
-              className="inline-flex items-center gap-2 rounded-full border-2 border-ink bg-cream px-4 py-2.5 text-xs font-bold text-ink shadow-[2px_2px_0_#0c2b1b] transition hover:bg-pink"
+              className="inline-flex items-center gap-2 rounded-full border-2 border-ink bg-cream px-4 py-2.5 text-xs font-bold text-ink shadow-[2px_2px_0_#050811] transition hover:bg-pink hover:text-[#0B1020]"
             >
               Email organizer
             </a>
@@ -251,7 +257,7 @@ function Field({
 }) {
   return (
     <label className="block">
-      <span className="mb-2 flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.18em] text-ink/50">
+      <span className="mb-2 flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.18em] text-ink/65">
         <Icon className="h-3.5 w-3.5 text-leaf" />
         {label}
         {valid && !error && (
@@ -259,17 +265,17 @@ function Field({
         )}
       </span>
       {children}
-      {error && <span className="mt-1.5 block text-xs font-extrabold text-red-600">{error}</span>}
+      {error && <span className="mt-1.5 block text-xs font-extrabold text-[#FDE047]">{error}</span>}
     </label>
   );
 }
 
 const inputCls = (err?: string) =>
   cn(
-    "w-full rounded-xl border-2 border-ink/20 bg-cream px-4 py-3.5 text-[15px] text-ink placeholder:text-ink/40 transition focus:outline-none focus:ring-2",
+    "w-full rounded-xl border-2 bg-paper px-4 py-3.5 text-base text-ink placeholder:text-ink/40 transition focus:outline-none focus:ring-2",
     err
-      ? "border-red-600/70 focus:border-red-600 focus:ring-red-600/20"
-      : "border-ink focus:border-leaf focus:ring-leaf/15"
+      ? "border-[#FDE047] focus:border-[#FDE047] focus:ring-red-600/20"
+      : "border-ink/25 focus:border-leaf focus:ring-leaf/15"
   );
 
 /* ------------------------------------------------------------------ */
@@ -285,7 +291,7 @@ function TeamQR({ value }: { value: string }) {
       errorCorrectionLevel: "M",
       margin: 1,
       width: 288,
-      color: { dark: "#090D16", light: "#FFFFFF" },
+      color: { dark: "#0B1020", light: "#FFFFFF" },
     })
       .then((url) => {
         if (active) setDataUrl(url);
@@ -331,7 +337,7 @@ function fireConfetti() {
   document.body.appendChild(canvas);
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
-  const colors = ["#00E5FF", "#FFB300", "#FFFFFF", "#FFCA28"];
+  const colors = ["#0B1020", "#141B34", "#F5C518", "#FFF8E7", "#F9D448"];
   const parts = Array.from({ length: 130 }, () => ({
     x: window.innerWidth / 2 + (Math.random() - 0.5) * 320,
     y: window.innerHeight * 0.35,
@@ -376,8 +382,8 @@ function Toast({ message }: { message: string | null }) {
         message ? "translate-y-0 opacity-100" : "translate-y-4 opacity-0"
       )}
     >
-      <div className="flex items-center gap-2 rounded-full border-2 border-ink bg-cream px-4 py-2.5 text-sm font-extrabold text-ink shadow-[5px_5px_0_#0c2b1b]">
-        <Check className="h-4 w-4 fill-leaf" />
+      <div className="flex items-center gap-2 rounded-full border-2 border-ink bg-cream px-4 py-2.5 text-sm font-extrabold text-ink shadow-[5px_5px_0_#050811]">
+        <Check className="h-4 w-4 text-leaf" />
         {message}
       </div>
     </div>
@@ -419,6 +425,40 @@ export default function Registration() {
   const [duplicateId, setDuplicateId] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [upiUtr, setUpiUtr] = useState("");
+  const [proofDataUrl, setProofDataUrl] = useState<string | null>(null);
+  const [proofScanning, setProofScanning] = useState(false);
+  const [proofDetectedUtr, setProofDetectedUtr] = useState<string | null>(null);
+  const [proofCandidates, setProofCandidates] = useState<string[]>([]);
+  const [proofOcrError, setProofOcrError] = useState("");
+
+  const handlePaymentScreenshot = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setProofOcrError("");
+    setProofDetectedUtr(null);
+    setProofCandidates([]);
+    try {
+      const compressed = await compressPaymentScreenshot(file);
+      setProofDataUrl(compressed);
+      setProofScanning(true);
+      const res = await scanPaymentScreenshotForUtr(compressed);
+      setProofDetectedUtr(res.best);
+      setProofCandidates(res.candidates);
+      if (res.best && !digits(upiUtr)) {
+        setUpiUtr(res.best);
+        setErrors((er) => ({ ...er, utr: "" }));
+      }
+      if (!res.best) {
+        setProofOcrError("Could not auto-read a 12-digit UTR — please enter it above. Admin can still verify from your screenshot.");
+      }
+    } catch {
+      setProofOcrError("Auto-OCR could not run offline. Your screenshot is attached for manual admin verification.");
+    } finally {
+      setProofScanning(false);
+      e.target.value = "";
+    }
+  };
+  const [upiCopied, setUpiCopied] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<"upi" | "cash">("upi");
 
   /* invite + receipt + direct-add state */
@@ -688,6 +728,19 @@ const showToast = (msg: string) => {
       attended: false,
       attendedAt: null,
     };
+    if (paymentMethod === "upi" && proofDataUrl) {
+      const cleanUtr = digits(upiUtr);
+      const proofObj = {
+        dataUrl: proofDataUrl,
+        detectedUtr: proofDetectedUtr,
+        candidates: proofCandidates,
+        enteredUtr: cleanUtr,
+        verified: Boolean(proofDetectedUtr && cleanUtr && proofDetectedUtr === cleanUtr),
+        checkedAt: Date.now(),
+      };
+      savePaymentProof(newPass.id, proofObj);
+      if (cleanUtr) savePaymentProof(`utr:${cleanUtr}`, proofObj);
+    }
     setPass(newPass);
     notifyPassChanged();
     fireConfetti();
@@ -717,6 +770,17 @@ const showToast = (msg: string) => {
   }
 };
 
+  const copyUpiId = async () => {
+    try {
+      await navigator.clipboard.writeText(UPI_ID);
+    } catch {
+      /* clipboard unavailable */
+    }
+    setUpiCopied(true);
+    window.setTimeout(() => setUpiCopied(false), 2000);
+    showToast("UPI ID copied");
+  };
+
   /* --------------------------- pass actions --------------------------- */
 
   const copyId = async () => {
@@ -735,7 +799,7 @@ const showToast = (msg: string) => {
     if (!pass) return;
     const lines = [
       "==================================================",
-      "  ENGINEER MODE 2.0 — ELITE CLUB • ELECTRONICS & COMPUTER SCIENCE ENGINEERING • ANJUMAN ISLAM KALSEKAR TECHNICAL CAMPUS",
+      "  ENGINEER MODE 2.0 — ELITE CLUB • ELECTRONICS & COMPUTER SCIENCE ENGINEERING • ANJUMAN-I-ISLAM’S KALSEKAR TECHNICAL CAMPUS",
       "  Learn to build - Build to create",
       "  TEAM EVENT PASS",
       "==================================================",
@@ -767,19 +831,23 @@ const showToast = (msg: string) => {
     if (!pass) return;
     setInvBusy(true);
     const inv = await buildInvite(pass.id, pass.teamName, pass.size);
-    setPass({
-      ...pass,
-      invite: {
-        code: inv.code,
-        exp: inv.exp,
-        ph: inv.ph,
-        sz: inv.sz,
-        createdAt: new Date().toISOString(),
-      },
-    });
+    setPass((prev) =>
+      prev && prev.id === pass.id
+        ? {
+            ...prev,
+            invite: {
+              code: inv.code,
+              exp: inv.exp,
+              ph: inv.ph,
+              sz: inv.sz,
+              createdAt: new Date().toISOString(),
+            },
+          }
+        : prev
+    );
     notifyPassChanged();
     setInvBusy(false);
-    showToast("Invite link generated — share it with your friend");
+    showToast("2-hour invite link generated — share it with your friend");
   };
 
   const ensureInviteLink = async (): Promise<string | null> => {
@@ -789,16 +857,20 @@ const showToast = (msg: string) => {
       return p ? inviteLink(p) : null;
     }
     const inv = await buildInvite(pass.id, pass.teamName, pass.size);
-    setPass({
-      ...pass,
-      invite: {
-        code: inv.code,
-        exp: inv.exp,
-        ph: inv.ph,
-        sz: inv.sz,
-        createdAt: new Date().toISOString(),
-      },
-    });
+    setPass((prev) =>
+      prev && prev.id === pass.id
+        ? {
+            ...prev,
+            invite: {
+              code: inv.code,
+              exp: inv.exp,
+              ph: inv.ph,
+              sz: inv.sz,
+              createdAt: new Date().toISOString(),
+            },
+          }
+        : prev
+    );
     notifyPassChanged();
     return inviteLink(inv);
   };
@@ -809,7 +881,7 @@ const showToast = (msg: string) => {
     if (!link) return;
     const seatsLeft = MAX_TEAM_SIZE - pass.size;
     const msg = [
-      `Hey! Join my team for Engineer Mode 2.0 by Elite Club • Electronics & Computer Science Engineering • Anjuman Islam Kalsekar Technical Campus.`,
+      `Hey! Join my team for Engineer Mode 2.0 by Elite Club • Electronics & Computer Science Engineering • Anjuman-I-Islam’s Kalsekar Technical Campus.`,
       ``,
       `Team: ${pass.teamName}`,
       `We have ${seatsLeft} seat${seatsLeft > 1 ? "s" : ""} open — claim yours here:`,
@@ -962,7 +1034,7 @@ const showToast = (msg: string) => {
     const joinedWhatsappLink = joinedRecord?.whatsappGroupLink ?? null;
     const sendReceipt = () => {
       const msg = [
-        `Hi! I just claimed a seat on team "${joinedTeamName}" for Engineer Mode 2.0 by Elite Club (ECS, AIKTC), Anjuman Islam Kalsekar Technical Campus.`,
+        `Hi! I just claimed a seat on team "${joinedTeamName}" for Engineer Mode 2.0 by Elite Club (ECS, AIKTC), Anjuman-I-Islam’s Kalsekar Technical Campus.`,
         ``,
         `Please confirm my seat by opening this join receipt on your device:`,
         joined.receiptLink,
@@ -994,15 +1066,15 @@ const showToast = (msg: string) => {
           <Reveal delay={120}>
             <div className="mx-auto mt-14 max-w-2xl animate-pop">
               <WhatsAppUpdates approved={joinedApproved} link={joinedWhatsappLink} />
-              <div className="overflow-hidden rounded-[1.75rem] border-2 border-ink bg-cream shadow-[5px_5px_0_#0c2b1b]">
+              <div className="overflow-hidden rounded-[1.75rem] border-2 border-ink bg-cream shadow-[5px_5px_0_#050811]">
                 <div className="flex items-center justify-between gap-3 border-b-2 border-b-dashed border-b-ink px-6 py-5 sm:px-8">
                   <div className="flex items-center gap-3">
-                    <Ticket className="h-5 w-5 fill-leaf" />
+                    <Ticket className="h-5 w-5 text-leaf" />
                     <div>
                       <p className="font-display text-base font-black text-ink sm:text-lg">
                         TEAM MEMBER PASS
                       </p>
-                      <p className="micro-label mt-0.5 text-ink/50">
+                      <p className="micro-label mt-0.5 text-ink/65">
                         Elite Club (ECS, AIKTC)
                       </p>
                     </div>
@@ -1014,40 +1086,40 @@ const showToast = (msg: string) => {
 
                 <div className="grid gap-8 px-6 py-7 sm:grid-cols-[1fr_auto] sm:px-8">
                   <div>
-                    <p className="micro-label text-ink/50">Team Name</p>
+                    <p className="micro-label text-ink/65">Team Name</p>
                     <p className="mt-1.5 font-display text-2xl font-black text-ink sm:text-3xl">
                       {joinedTeamName}
                     </p>
 
-                    <p className="micro-label mt-6 text-ink/50">Registration ID</p>
+                    <p className="micro-label mt-6 text-ink/65">Registration ID</p>
                     <code className="mt-2 inline-block rounded-lg border-2 border-ink bg-cream px-4 py-2.5 font-mono text-lg font-bold tracking-wider text-leaf">
                       {joinedPassId}
                     </code>
 
                     <div className="mt-7 space-y-2.5">
                       <p className="flex items-center gap-2 text-sm text-ink/60">
-                        <User className="h-4 w-4 fill-leaf" />
+                        <User className="h-4 w-4 text-leaf" />
                         <span className="font-extrabold text-ink">{joinedMember.name}</span>
-                        <span className="-rotate-1 sticker rounded-full px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-ink">
+                        <span className="rounded-full border border-ink/25 bg-paper px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-ink/75">
                           Member
                         </span>
                       </p>
-                      <p className="text-sm text-ink/50">
+                      <p className="text-sm text-ink/65">
                         {joined.member.college} • {joined.member.dept}
                       </p>
                     </div>
 
                     <p className="mt-7 flex items-center gap-1.5 text-sm text-ink/60">
-                      <CalendarDays className="h-4 w-4 fill-leaf" />
+                      <CalendarDays className="h-4 w-4 text-leaf" />
                       {fmtDate(DAY_DATES[0])} • 9:00 AM
                     </p>
                   </div>
 
                   <div className="flex flex-col items-center gap-2">
-                    <div className="h-32 w-32 rounded-xl bg-cream p-2.5 sm:h-36 sm:w-36 border-2 border-ink shadow-[3px_3px_0_#0c2b1b]">
+                    <div className="h-32 w-32 rounded-xl bg-cream p-2.5 sm:h-36 sm:w-36 border-2 border-ink shadow-[3px_3px_0_#050811]">
                       <TeamQR value={joinedPassId} />
                     </div>
-                    <p className="micro-label text-ink/50">Show at check-in</p>
+                    <p className="micro-label text-ink/65">Show at check-in</p>
                   </div>
                 </div>
 
@@ -1056,21 +1128,21 @@ const showToast = (msg: string) => {
                     onClick={sendReceipt}
                     className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-[#25D366] px-4 py-3 text-sm font-extrabold text-[#062b16] transition hover:brightness-110"
                   >
-                    <MessageCircle className="h-4.5 w-4.5 fill-[#062b16]" />
+                    <MessageCircle className="h-4.5 w-4.5 text-[#062b16]" />
                     Send Receipt to Team Leader
                   </button>
                   <button
                     onClick={copyReceipt}
-                    className="inline-flex items-center justify-center gap-2 rounded-full border-2 border-ink bg-cream px-4 py-3 text-sm font-extrabold text-ink shadow-[3px_3px_0_#0c2b1b] transition hover:-translate-y-1 hover:shadow-[5px_5px_0_#0c2b1b] hover:bg-pink"
+                    className="inline-flex items-center justify-center gap-2 rounded-full border-2 border-ink bg-cream px-4 py-3 text-sm font-extrabold text-ink shadow-[3px_3px_0_#050811] transition hover:-translate-y-1 hover:shadow-[5px_5px_0_#050811] hover:bg-pink hover:text-[#0B1020]"
                   >
-                    {receiptCopied ? <Check className="h-4 w-4 fill-ink" /> : <Copy className="h-4 w-4 fill-ink" />}
+                    {receiptCopied ? <Check className="h-4 w-4 text-ink" /> : <Copy className="h-4 w-4 text-ink" />}
                     {receiptCopied ? "Copied!" : "Copy Receipt"}
                   </button>
                 </div>
               </div>
             </div>
 
-            <p className="mt-6 text-center text-xs text-ink/50">
+            <p className="mt-6 text-center text-xs text-ink/65">
               Your team leader confirms your seat from their device. Show this Registration ID
               at check-in on Day 1.
             </p>
@@ -1116,15 +1188,15 @@ const showToast = (msg: string) => {
               />
 
               {/* ------------------------- pass card ------------------------- */}
-              <div id="team-pass" className="overflow-hidden rounded-[1.75rem] border-2 border-ink bg-cream shadow-[5px_5px_0_#0c2b1b]">
+              <div id="team-pass" className="overflow-hidden rounded-[1.75rem] border-2 border-ink bg-cream shadow-[5px_5px_0_#050811]">
                 <div className="flex items-center justify-between gap-3 border-b-2 border-b-dashed border-b-ink px-6 py-5 sm:px-8">
                   <div className="flex items-center gap-3">
-                    <Ticket className="h-5 w-5 fill-leaf" />
+                    <Ticket className="h-5 w-5 text-leaf" />
                     <div>
                       <p className="font-display text-base font-black text-ink sm:text-lg">
                         TEAM EVENT PASS
                       </p>
-                      <p className="micro-label mt-0.5 text-ink/50">
+                      <p className="micro-label mt-0.5 text-ink/65">
                         Elite Club (ECS, AIKTC)
                       </p>
                     </div>
@@ -1136,12 +1208,12 @@ const showToast = (msg: string) => {
 
                 <div className="grid gap-8 px-6 py-7 sm:grid-cols-[1fr_auto] sm:px-8">
                   <div>
-                    <p className="micro-label text-ink/50">Team Name</p>
+                    <p className="micro-label text-ink/65">Team Name</p>
                     <p className="mt-1.5 font-display text-2xl font-black text-ink sm:text-3xl">
                       {viewRecord?.teamName ?? pass.teamName}
                     </p>
 
-                    <p className="micro-label mt-6 text-ink/50">Registration ID</p>
+                    <p className="micro-label mt-6 text-ink/65">Registration ID</p>
                     <div className="mt-2 flex flex-wrap items-center gap-2">
                       <code className="rounded-lg border-2 border-ink bg-cream px-4 py-2.5 font-mono text-lg font-bold tracking-wider text-leaf">
                         {viewRecord?.registrationId ?? pass.id}
@@ -1149,13 +1221,13 @@ const showToast = (msg: string) => {
                       <button
                         onClick={copyId}
                         className={cn(
-                          "inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2.5 text-sm font-extrabold transition shadow-[3px_3px_0_#0c2b1b]",
+                          "inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2.5 text-sm font-extrabold transition shadow-[3px_3px_0_#050811]",
                           copied
-                            ? "bg-pink text-ink hover:bg-pink-soft"
+                            ? "bg-pink text-white hover:bg-pink-soft"
                             : "border-2 border-ink bg-cream text-ink hover:bg-leaf/10 hover:border-leaf"
                         )}
                       >
-                        {copied ? <Check className="h-4 w-4 fill-ink" /> : <Copy className="h-4 w-4 fill-ink" />}
+                        {copied ? <Check className="h-4 w-4 text-ink" /> : <Copy className="h-4 w-4 text-ink" />}
                         {copied ? "Copied!" : "Copy"}
                       </button>
                     </div>
@@ -1168,13 +1240,13 @@ const showToast = (msg: string) => {
                             key={m.id}
                             className={cn(
                               "flex items-center gap-2 text-sm",
-                              isLeader ? "text-ink/60" : "text-ink/50"
+                              isLeader ? "text-ink/60" : "text-ink/65"
                             )}
                           >
                             <User
                               className={cn(
                                 "h-4 w-4",
-                                isLeader ? "fill-leaf" : "fill-ink/50"
+                                isLeader ? "text-leaf" : "text-ink/55"
                               )}
                             />
                             <span className={isLeader ? "font-extrabold text-ink" : ""}>
@@ -1182,8 +1254,8 @@ const showToast = (msg: string) => {
                             </span>
                             <span
                               className={cn(
-                                "-rotate-1 sticker rounded-full px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider",
-                                isLeader ? "bg-leaf text-cream" : "bg-ink/10 text-ink/70"
+                                "rounded-full border border-ink/25 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider",
+                                isLeader ? "border-leaf bg-leaf text-[#0B1020]" : "bg-paper text-ink/70"
                               )}
                             >
                               {isLeader ? "Leader" : "Member"}
@@ -1195,11 +1267,11 @@ const showToast = (msg: string) => {
 
                     <div className="mt-7 flex flex-wrap gap-x-6 gap-y-2 text-sm">
                       <span className="inline-flex items-center gap-1.5 text-ink/60">
-                        <CalendarDays className="h-4 w-4 fill-leaf" />
+                        <CalendarDays className="h-4 w-4 text-leaf" />
                         {fmtDate(DAY_DATES[0])} • 9:00 AM
                       </span>
                       <span className="inline-flex items-center gap-1.5 text-ink/60">
-                        <Users className="h-4 w-4 fill-leaf" />
+                        <Users className="h-4 w-4 text-leaf" />
                         {viewRecord?.members.length ?? pass.size} member
                         {viewRecord && viewRecord.members.length > 1 ? "s" : ""}
                       </span>
@@ -1210,23 +1282,23 @@ const showToast = (msg: string) => {
                   </div>
 
                   <div className="flex flex-col items-center gap-2">
-                    <div className="h-32 w-32 rounded-xl bg-cream p-2.5 sm:h-36 sm:w-36 border-2 border-ink shadow-[3px_3px_0_#0c2b1b]">
+                    <div className="h-32 w-32 rounded-xl bg-cream p-2.5 sm:h-36 sm:w-36 border-2 border-ink shadow-[3px_3px_0_#050811]">
                       <TeamQR value={viewRecord?.registrationId ?? pass.id} />
                     </div>
-                    <p className="micro-label text-ink/50">Show at check-in</p>
+                    <p className="micro-label text-ink/65">Show at check-in</p>
                   </div>
                 </div>
 
                 {/* perforation */}
                 <div className="relative mx-6 border-t-2 border-t-dashed border-t-ink sm:mx-8">
-                  <span className="absolute -left-[34px] -top-[9px] h-[18px] w-[18px] rounded-full bg-ink sm:-left-[42px]" />
-                  <span className="absolute -right-[34px] -top-[9px] h-[18px] w-[18px] rounded-full bg-ink sm:-right-[42px]" />
+                  <span className="absolute -left-[34px] -top-[9px] h-[18px] w-[18px] rounded-full border-2 border-ink bg-paper sm:-left-[42px]" />
+                  <span className="absolute -right-[34px] -top-[9px] h-[18px] w-[18px] rounded-full border-2 border-ink bg-paper sm:-right-[42px]" />
                 </div>
 
                 {/* barcode */}
                 <div className="px-6 pb-6 pt-5 sm:px-8">
                   <div className="barcode h-10 w-full opacity-90" />
-                  <p className="mt-2 text-center font-mono font-bold text-[11px] tracking-[0.35em] text-ink/50">
+                  <p className="mt-2 text-center font-mono font-bold text-[11px] tracking-[0.35em] text-ink/65">
                     {viewRecord?.registrationId ?? pass.id}
                   </p>
                 </div>
@@ -1237,108 +1309,126 @@ const showToast = (msg: string) => {
                       onClick={shareInviteWhatsApp}
                       className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-[#25D366] px-4 py-3 text-sm font-extrabold text-[#062b16] transition hover:brightness-110"
                     >
-                      <MessageCircle className="h-4.5 w-4.5 fill-[#062b16]" />
+                      <MessageCircle className="h-4.5 w-4.5 text-[#062b16]" />
                       Share Invite on WhatsApp
                     </button>
                   )}
                   <button
                     onClick={downloadPass}
-                    className="inline-flex items-center justify-center gap-2 rounded-full border-2 border-ink bg-cream px-4 py-3 text-sm font-extrabold text-ink shadow-[3px_3px_0_#0c2b1b] transition hover:-translate-y-1 hover:shadow-[5px_5px_0_#0c2b1b] hover:bg-pink"
+                    className="inline-flex items-center justify-center gap-2 rounded-full border-2 border-ink bg-cream px-4 py-3 text-sm font-extrabold text-ink shadow-[3px_3px_0_#050811] transition hover:-translate-y-1 hover:shadow-[5px_5px_0_#050811] hover:bg-pink hover:text-[#0B1020]"
                   >
-                    <Download className="h-4 w-4 fill-ink" />
+                    <Download className="h-4 w-4 text-ink" />
                     Download
                   </button>
                   <button
                     onClick={() => window.print()}
-                    className="inline-flex items-center justify-center gap-2 rounded-full border-2 border-ink bg-cream px-4 py-3 text-sm font-extrabold text-ink shadow-[3px_3px_0_#0c2b1b] transition hover:-translate-y-1 hover:shadow-[5px_5px_0_#0c2b1b] hover:bg-pink"
+                    className="inline-flex items-center justify-center gap-2 rounded-full border-2 border-ink bg-cream px-4 py-3 text-sm font-extrabold text-ink shadow-[3px_3px_0_#050811] transition hover:-translate-y-1 hover:shadow-[5px_5px_0_#050811] hover:bg-pink hover:text-[#0B1020]"
                   >
-                    <Printer className="h-4 w-4 fill-ink" />
+                    <Printer className="h-4 w-4 text-ink" />
                     Print
                   </button>
                 </div>
               </div>
 
               {/* ------------------------- invite card ------------------------ */}
-              <div className="rounded-[1.75rem] border-2 border-ink bg-cream shadow-[5px_5px_0_#0c2b1b] p-6 sm:p-8">
+              <div className="rounded-[1.75rem] border-2 border-ink bg-cream shadow-[5px_5px_0_#050811] p-6 sm:p-8">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="flex items-center gap-2 font-display text-lg font-black text-ink">
-                    <Link2 className="h-5 w-5 fill-leaf" />
+                    <Link2 className="h-5 w-5 text-leaf" />
                     Team Invites
                   </h3>
-                  <span className="text-xs font-extrabold text-ink/50">
+                  <span className="text-xs font-extrabold text-ink/65">
                     {viewRecord?.members.length ?? pass.size} of {MAX_TEAM_SIZE} seats taken
                   </span>
                 </div>
                 <p className="mt-2 text-sm leading-relaxed text-ink/60">
                   Share a secure invite link with a friend. They claim a seat with their own
                   details and send you a join receipt — you confirm it here. Links expire in
-                  72 hours and can be revoked anytime.
+                  2 hours and can be revoked anytime. If your team isn&apos;t full after 2 hours,
+                  it is shown to the admin so organizers can assign members.
                 </p>
-                <p className="mt-3 flex items-start gap-2 text-xs leading-relaxed text-ink/50">
-                  <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 fill-leaf" />
+                {!teamFull && !needsAdminAssignment(pass) && (
+                  <p className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-leaf/40 bg-leaf/10 px-3 py-1 text-[11px] font-extrabold text-[#FFF8E7]">
+                    <ShieldCheck className="h-3.5 w-3.5 text-leaf" />
+                    Self-form window: {adminWindowTimeLeft(pass.createdAt)} left
+                  </p>
+                )}
+                <p className="mt-3 flex items-start gap-2 text-xs leading-relaxed text-ink/65">
+                  <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-leaf" />
                   You are in full control of your team — no one can join without your
                   approval, and every team has exactly 4 members.
                 </p>
 
                 {teamFull ? (
-                  <p className="mt-5 rounded-[1.75rem] border-2 border-ink bg-ink/10 p-4 text-sm text-ink/60 shadow-[3px_3px_0_#0c2b1b]">
+                  <p className="mt-5 rounded-[1.75rem] border-2 border-ink bg-ink/10 p-4 text-sm text-ink/60 shadow-[3px_3px_0_#050811]">
                     Team full — all {MAX_TEAM_SIZE} seats are taken. Invite links are disabled.
                   </p>
                 ) : inviteActive && inviteUrl && pass.invite ? (
                   <>
                     <div className="mt-5 flex items-center gap-2">
-                      <code className="min-w-0 flex-1 truncate rounded-xl border-2 border-ink bg-cream px-3.5 py-3 font-mono font-bold text-xs tracking-wider text-leaf shadow-[2px_2px_0_#0c2b1b]">
+                      <code className="min-w-0 flex-1 truncate rounded-xl border-2 border-ink bg-cream px-3.5 py-3 font-mono font-bold text-xs tracking-wider text-leaf shadow-[2px_2px_0_#050811]">
                         {inviteUrl}
                       </code>
                       <button
                         onClick={copyInviteLink}
                         className={cn(
-                          "inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-3 text-sm font-extrabold transition shadow-[3px_3px_0_#0c2b1b]",
+                          "inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-3 text-sm font-extrabold transition shadow-[3px_3px_0_#050811]",
                           linkCopied
-                            ? "bg-pink text-ink hover:bg-pink-soft"
+                            ? "bg-pink text-white hover:bg-pink-soft"
                             : "border-2 border-ink bg-cream text-ink hover:bg-leaf/10 hover:border-leaf"
                         )}
                       >
-                        {linkCopied ? <Check className="h-4 w-4 fill-ink" /> : <Copy className="h-4 w-4 fill-ink" />}
+                        {linkCopied ? <Check className="h-4 w-4 text-ink" /> : <Copy className="h-4 w-4 text-ink" />}
                         {linkCopied ? "Copied" : "Copy"}
                       </button>
                     </div>
-                    <div className="mt-3.5 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-ink/50">
+                    <div className="mt-3.5 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-ink/65">
                       <span>
                         Code{" "}
                         <span className="font-mono font-bold tracking-[0.2em] text-leaf">
                           {pass.invite.code}
                         </span>
                       </span>
-                      <span>Expires in {timeLeft(pass.invite.exp)}</span>
+                      <span>Expires in {timeLeft(pass.invite.exp)} (2h window)</span>
                       <button
                         onClick={generateInvite}
                         disabled={invBusy}
-                        className="inline-flex items-center gap-1.5 font-extrabold text-ink/50 transition hover:text-pink disabled:opacity-60"
+                        className="inline-flex items-center gap-1.5 font-extrabold text-ink/65 transition hover:text-pink disabled:opacity-60"
                       >
-                        <RefreshCw className="h-3.5 w-3.5 fill-ink" />
+                        <RefreshCw className="h-3.5 w-3.5 text-ink" />
                         Revoke &amp; regenerate
                       </button>
                     </div>
-                    <p className="mt-4 flex items-start gap-2 text-xs leading-relaxed text-ink/50">
-                      <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 fill-leaf" />
+                    <p className="mt-4 flex items-start gap-2 text-xs leading-relaxed text-ink/65">
+                      <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-leaf" />
                       Your personal contact details (email, phone, college) stay private — the
                       link carries only the team name, team ID, and a one-time invite code.
                     </p>
                   </>
                 ) : (
                   <>
-                    {pass.invite && isExpired(pass.invite.exp) && (
-                      <p className="mt-5 text-sm text-pink">
-                        Your previous invite link expired. Generate a fresh one below.
-                      </p>
+                    {needsAdminAssignment(pass) && (
+                      <div className="mt-5 flex items-start gap-2.5 rounded-2xl border-2 border-ink bg-sun/25 p-4 text-xs font-semibold leading-relaxed text-ink/85 shadow-[3px_3px_0_#050811]">
+                        <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-ink" />
+                        <div>
+                          <p className="font-extrabold text-ink">
+                            2-hour invite window expired — visible to Admin
+                          </p>
+                          <p className="mt-0.5">
+                            Your team still has {MAX_TEAM_SIZE - pass.size} open seat
+                            {MAX_TEAM_SIZE - pass.size > 1 ? "s" : ""}. Organizers can now
+                            assign members to complete your team from the Admin Console. You
+                            can also generate a new 2-hour link or add teammates directly below.
+                          </p>
+                        </div>
+                      </div>
                     )}
                     <button
                       onClick={generateInvite}
                       disabled={invBusy}
-                      className="mt-5 flex w-full items-center justify-center gap-2 rounded-full bg-pink border-2 border-ink px-4 py-3.5 text-sm font-extrabold text-ink shadow-[5px_5px_0_#0c2b1b] transition hover:-translate-y-1 hover:shadow-[8px_8px_0_#0c2b1b] disabled:cursor-wait disabled:opacity-70"
+                      className="mt-5 flex w-full items-center justify-center gap-2 rounded-full bg-pink border-2 border-ink px-4 py-3.5 text-sm font-extrabold text-[#0B1020] shadow-[5px_5px_0_#050811] transition hover:-translate-y-1 hover:shadow-[8px_8px_0_#050811] disabled:cursor-wait disabled:opacity-70"
                     >
-                      <Link2 className="h-4 w-4 fill-ink" />
+                      <Link2 className="h-4 w-4 text-ink" />
                       {invBusy ? "Generating…" : "Generate Invite Link"}
                     </button>
                   </>
@@ -1347,7 +1437,7 @@ const showToast = (msg: string) => {
 
               {/* ------------------------ accept / direct-add card ------------------------- */}
               {!teamFull && (
-                <div className="rounded-[1.75rem] border-2 border-ink bg-cream shadow-[5px_5px_0_#0c2b1b] p-6 sm:p-8">
+                <div className="rounded-[1.75rem] border-2 border-ink bg-cream shadow-[5px_5px_0_#050811] p-6 sm:p-8">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <h3 className="flex items-center gap-2 font-display text-lg font-black text-ink">
                       <UserPlus className="h-5 w-5 text-leaf" />
@@ -1362,7 +1452,7 @@ const showToast = (msg: string) => {
                         }}
                         className={cn(
                           "rounded-full px-3 py-1 transition",
-                          addMode === "direct" ? "bg-leaf text-cream" : "text-ink/70 hover:text-ink"
+                          addMode === "direct" ? "bg-leaf text-[#0B1020]" : "text-ink/70 hover:text-ink"
                         )}
                       >
                         Add Directly
@@ -1375,7 +1465,7 @@ const showToast = (msg: string) => {
                         }}
                         className={cn(
                           "rounded-full px-3 py-1 transition",
-                          addMode === "receipt" ? "bg-leaf text-cream" : "text-ink/70 hover:text-ink"
+                          addMode === "receipt" ? "bg-leaf text-[#0B1020]" : "text-ink/70 hover:text-ink"
                         )}
                       >
                         Paste Receipt
@@ -1397,7 +1487,7 @@ const showToast = (msg: string) => {
                             setDirectError(null);
                           }}
                           placeholder="Full name"
-                          className="rounded-xl border-2 border-ink/25 bg-paper px-4 py-3 text-[15px] text-ink placeholder:text-ink/40 transition focus:border-leaf focus:outline-none focus:ring-2 focus:ring-leaf/15"
+                          className="rounded-xl border-2 border-ink/25 bg-paper px-4 py-3 text-base text-ink placeholder:text-ink/40 transition focus:border-leaf focus:outline-none focus:ring-2 focus:ring-leaf/15"
                         />
                         <input
                           type="email"
@@ -1407,7 +1497,7 @@ const showToast = (msg: string) => {
                             setDirectError(null);
                           }}
                           placeholder="Email"
-                          className="rounded-xl border-2 border-ink/25 bg-paper px-4 py-3 text-[15px] text-ink placeholder:text-ink/40 transition focus:border-leaf focus:outline-none focus:ring-2 focus:ring-leaf/15"
+                          className="rounded-xl border-2 border-ink/25 bg-paper px-4 py-3 text-base text-ink placeholder:text-ink/40 transition focus:border-leaf focus:outline-none focus:ring-2 focus:ring-leaf/15"
                         />
                         <input
                           type="tel"
@@ -1421,19 +1511,19 @@ const showToast = (msg: string) => {
                             setDirectError(null);
                           }}
                           placeholder="10-digit phone"
-                          className="rounded-xl border-2 border-ink/25 bg-paper px-4 py-3 text-[15px] text-ink placeholder:text-ink/40 transition focus:border-leaf focus:outline-none focus:ring-2 focus:ring-leaf/15"
+                          className="rounded-xl border-2 border-ink/25 bg-paper px-4 py-3 text-base text-ink placeholder:text-ink/40 transition focus:border-leaf focus:outline-none focus:ring-2 focus:ring-leaf/15"
                         />
                       </div>
                       {directError && (
-                        <p className="flex items-start gap-2 text-sm font-semibold text-red-700">
-                          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+                        <p className="flex items-start gap-2 text-sm font-semibold text-[#FDE047]">
+                          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#FDE047]" />
                           {directError}
                         </p>
                       )}
                       <button
                         type="submit"
                         disabled={directBusy}
-                        className="inline-flex w-full items-center justify-center gap-2 rounded-full border-2 border-ink bg-pink px-5 py-3.5 text-sm font-extrabold text-ink shadow-[4px_4px_0_#0c2b1b] transition hover:-translate-y-0.5 hover:shadow-[6px_6px_0_#0c2b1b] disabled:cursor-wait disabled:opacity-70 sm:w-auto"
+                        className="inline-flex w-full items-center justify-center gap-2 rounded-full border-2 border-ink bg-pink px-5 py-3.5 text-sm font-extrabold text-[#0B1020] shadow-[4px_4px_0_#050811] transition hover:-translate-y-0.5 hover:shadow-[6px_6px_0_#050811] disabled:cursor-wait disabled:opacity-70 sm:w-auto"
                       >
                         <UserPlus className="h-4 w-4" />
                         {directBusy ? "Adding…" : "Add Teammate"}
@@ -1454,27 +1544,27 @@ const showToast = (msg: string) => {
                             setReceiptError(null);
                           }}
                           placeholder="Paste the join receipt link your friend sent"
-                          className="min-w-0 flex-1 rounded-xl border-2 border-ink/25 bg-paper px-4 py-3.5 text-[15px] text-ink placeholder:text-ink/40 transition focus:border-leaf focus:outline-none focus:ring-2 focus:ring-leaf/15"
+                          className="min-w-0 flex-1 rounded-xl border-2 border-ink/25 bg-paper px-4 py-3.5 text-base text-ink placeholder:text-ink/40 transition focus:border-leaf focus:outline-none focus:ring-2 focus:ring-leaf/15"
                         />
                         <button
                           type="button"
                           onClick={reviewReceipt}
-                          className="shrink-0 rounded-xl border-2 border-ink bg-paper px-5 py-3.5 text-sm font-extrabold text-ink shadow-[3px_3px_0_#0c2b1b] transition hover:-translate-y-0.5 hover:bg-leaf/10 hover:border-leaf"
+                          className="shrink-0 rounded-xl border-2 border-ink bg-paper px-5 py-3.5 text-sm font-extrabold text-ink shadow-[3px_3px_0_#050811] transition hover:-translate-y-0.5 hover:bg-leaf/10 hover:border-leaf"
                         >
                           Review
                         </button>
                       </div>
 
                       {receiptError && (
-                        <p className="mt-3 flex items-start gap-2 text-sm font-semibold text-red-700">
-                          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+                        <p className="mt-3 flex items-start gap-2 text-sm font-semibold text-[#FDE047]">
+                          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#FDE047]" />
                           {receiptError}
                         </p>
                       )}
 
                       {pendingReceipt && (
-                        <div className="mt-5 animate-slide-in rounded-[1.75rem] border-2 border-leaf bg-leaf/10 p-5 shadow-[3px_3px_0_#0c2b1b]">
-                          <p className="micro-label text-leaf-deep">Join request — review</p>
+                        <div className="mt-5 animate-slide-in rounded-[1.75rem] border-2 border-leaf bg-leaf/10 p-5 shadow-[3px_3px_0_#050811]">
+                          <p className="micro-label text-[#FFF8E7]">Join request — review</p>
                           <dl className="mt-3 space-y-2 text-sm">
                             <div className="flex justify-between gap-4">
                               <dt className="text-ink/60">Name</dt>
@@ -1503,7 +1593,7 @@ const showToast = (msg: string) => {
                             <button
                               type="button"
                               onClick={confirmReceipt}
-                              className="flex flex-1 items-center justify-center gap-2 rounded-full bg-pink border-2 border-ink px-4 py-3 text-sm font-extrabold text-ink shadow-[4px_4px_0_#0c2b1b] transition hover:-translate-y-0.5"
+                              className="flex flex-1 items-center justify-center gap-2 rounded-full bg-pink border-2 border-ink px-4 py-3 text-sm font-extrabold text-[#0B1020] shadow-[4px_4px_0_#050811] transition hover:-translate-y-0.5"
                             >
                               <Check className="h-4 w-4" strokeWidth={3} />
                               Add to Team
@@ -1511,7 +1601,7 @@ const showToast = (msg: string) => {
                             <button
                               type="button"
                               onClick={() => setPendingReceipt(null)}
-                              className="rounded-full border-2 border-ink bg-cream px-5 py-3 text-sm font-extrabold text-ink shadow-[3px_3px_0_#0c2b1b] transition hover:bg-leaf/10 hover:border-leaf"
+                              className="rounded-full border-2 border-ink bg-cream px-5 py-3 text-sm font-extrabold text-ink shadow-[3px_3px_0_#050811] transition hover:bg-leaf/10 hover:border-leaf"
                             >
                               Decline
                             </button>
@@ -1524,7 +1614,7 @@ const showToast = (msg: string) => {
               )}
             </div>
 
-            <p className="mt-6 text-center text-xs text-ink/50">
+            <p className="mt-6 text-center text-xs text-ink/65">
               One registration per team — to avoid duplicate kits, re-registration is disabled
               on this device. Need changes? Contact the organizing team.
             </p>
@@ -1532,23 +1622,23 @@ const showToast = (msg: string) => {
           <Toast message={toast} />
         </div>
         {registrationComplete && (
-          <div className="fixed inset-0 z-[65] flex items-center justify-center bg-ink/80 p-5 backdrop-blur-sm">
+          <div className="fixed inset-0 z-[65] flex items-center justify-center bg-[#050811]/80 p-5 backdrop-blur-sm">
             <div
               role="dialog"
               aria-modal="true"
               aria-labelledby="registration-success-title"
-              className="relative w-full max-w-md rounded-[1.75rem] border-2 border-ink bg-cream p-6 shadow-[8px_8px_0_#0c2b1b] sm:p-8"
+              className="relative w-full max-w-md rounded-[1.75rem] border-2 border-ink bg-cream p-6 shadow-[8px_8px_0_#050811] sm:p-8"
             >
               <button
                 type="button"
                 onClick={() => setRegistrationComplete(false)}
                 aria-label="Close registration confirmation"
-                className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full border-2 border-ink/40 text-ink/50 transition hover:text-ink hover:bg-ink/10"
+                className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full border-2 border-ink/40 text-ink/65 transition hover:text-ink hover:bg-ink/10"
               >
-                <X className="h-4 w-4 fill-ink" />
+                <X className="h-4 w-4 text-ink" />
               </button>
-              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-pink border-2 border-ink text-ink shadow-[3px_3px_0_#0c2b1b]">
-                <Check className="h-6 w-6 fill-ink" strokeWidth={3} />
+              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-pink border-2 border-ink text-[#0B1020] shadow-[3px_3px_0_#050811]">
+                <Check className="h-6 w-6 text-ink" strokeWidth={3} />
               </div>
               <p className="micro-label mt-5 text-pink">Registration submitted</p>
               <h2
@@ -1561,16 +1651,16 @@ const showToast = (msg: string) => {
                 Use this ID anytime to find your pass. The WhatsApp updates group link will
                 become available here after admin approval.
               </p>
-              <code className="mt-5 block break-all rounded-xl border-2 border-leaf bg-cream px-4 py-3 font-mono font-bold text-lg tracking-wider text-leaf shadow-[2px_2px_0_#0c2b1b]">
+              <code className="mt-5 block break-all rounded-xl border-2 border-leaf bg-cream px-4 py-3 font-mono font-bold text-lg tracking-wider text-leaf shadow-[2px_2px_0_#050811]">
                 {pass.id}
               </code>
               <div className="mt-5 flex flex-col gap-2.5">
                 <button
                   type="button"
                   onClick={copyId}
-                  className="inline-flex items-center justify-center gap-2 rounded-full border-2 border-ink bg-cream px-4 py-3 text-sm font-extrabold text-ink shadow-[3px_3px_0_#0c2b1b] transition hover:-translate-y-1 hover:shadow-[5px_5px_0_#0c2b1b] hover:bg-leaf/10 hover:border-leaf"
+                  className="inline-flex items-center justify-center gap-2 rounded-full border-2 border-ink bg-cream px-4 py-3 text-sm font-extrabold text-ink shadow-[3px_3px_0_#050811] transition hover:-translate-y-1 hover:shadow-[5px_5px_0_#050811] hover:bg-leaf/10 hover:border-leaf"
                 >
-                  {copied ? <Check className="h-4 w-4 fill-ink" /> : <Copy className="h-4 w-4 fill-ink" />}
+                  {copied ? <Check className="h-4 w-4 text-ink" /> : <Copy className="h-4 w-4 text-ink" />}
                   {copied ? "Copied!" : "Copy Registration ID"}
                 </button>
                 <button
@@ -1582,7 +1672,7 @@ const showToast = (msg: string) => {
                       50
                     );
                   }}
-                  className="rounded-full bg-pink border-2 border-ink px-4 py-3 text-sm font-extrabold text-ink shadow-[5px_5px_0_#0c2b1b] transition hover:-translate-y-1 hover:shadow-[8px_8px_0_#0c2b1b]"
+                  className="rounded-full bg-pink border-2 border-ink px-4 py-3 text-sm font-extrabold text-[#0B1020] shadow-[5px_5px_0_#050811] transition hover:-translate-y-1 hover:shadow-[8px_8px_0_#050811]"
                 >
                   View Team Pass
                 </button>
@@ -1606,9 +1696,9 @@ const showToast = (msg: string) => {
 
         <Reveal delay={120}>
           {/* find my pass */}
-          <div className="mx-auto mt-12 max-w-2xl rounded-[1.75rem] border-2 border-ink bg-cream p-5 shadow-[5px_5px_0_#0c2b1b]">
+          <div className="mx-auto mt-12 max-w-2xl rounded-[1.75rem] border-2 border-ink bg-cream p-5 shadow-[5px_5px_0_#050811]">
             <p className="text-sm font-extrabold text-ink">Already registered?</p>
-            <p className="mt-1 text-xs text-ink/50">
+            <p className="mt-1 text-xs text-ink/65">
               Enter your Registration ID to view your team pass on this device.
             </p>
             <div className="mt-3 flex flex-col gap-2 sm:flex-row">
@@ -1617,17 +1707,17 @@ const showToast = (msg: string) => {
                 onChange={(e) => setFindId(e.target.value.toUpperCase())}
                 onKeyDown={(e) => e.key === "Enter" && findPass()}
                 placeholder="EYW-2027-XXXXXX"
-                className="min-w-0 flex-1 rounded-xl border-2 border-ink/20 bg-cream px-4 py-3 font-mono text-sm uppercase tracking-wider text-ink placeholder:text-ink/40 transition focus:border-leaf focus:outline-none focus:ring-2 focus:ring-leaf/15"
+                className="min-w-0 flex-1 rounded-xl border-2 border-ink/25 bg-paper px-4 py-3 font-mono text-sm uppercase tracking-wider text-ink placeholder:text-ink/40 transition focus:border-leaf focus:outline-none focus:ring-2 focus:ring-leaf/15"
               />
               <button
                 onClick={findPass}
                 disabled={finding}
-                className="shrink-0 rounded-xl border-2 border-ink bg-cream px-5 py-3 text-sm font-extrabold text-ink shadow-[3px_3px_0_#0c2b1b] transition hover:-translate-y-1 hover:shadow-[5px_5px_0_#0c2b1b] hover:bg-leaf/10 hover:border-leaf disabled:opacity-60"
+                className="shrink-0 rounded-xl border-2 border-ink bg-cream px-5 py-3 text-sm font-extrabold text-ink shadow-[3px_3px_0_#050811] transition hover:-translate-y-1 hover:shadow-[5px_5px_0_#050811] hover:bg-leaf/10 hover:border-leaf disabled:opacity-60"
               >
                 {finding ? "Finding…" : "Find Pass"}
               </button>
             </div>
-            {findError && <p className="mt-2 text-xs text-red-600">{findError}</p>}
+            {findError && <p className="mt-2 text-xs text-[#FDE047]">{findError}</p>}
           </div>
 
           {/* how it works — 3 steps */}
@@ -1639,31 +1729,71 @@ const showToast = (msg: string) => {
             ].map((s) => (
               <div
                 key={s.n}
-                className="rounded-[1.75rem] border-2 border-ink bg-cream p-4 text-center shadow-[3px_3px_0_#0c2b1b]"
+                className="rounded-[1.75rem] border-2 border-ink bg-cream p-4 text-center shadow-[3px_3px_0_#050811]"
               >
-                <span className="mx-auto flex h-8 w-8 items-center justify-center rounded-full bg-pink border-2 border-ink font-display text-sm font-extrabold text-ink shadow-[2px_2px_0_#0c2b1b]">
+                <span className="mx-auto flex h-8 w-8 items-center justify-center rounded-full bg-pink border-2 border-ink font-display text-sm font-extrabold text-[#0B1020] shadow-[2px_2px_0_#050811]">
                   {s.n}
                 </span>
                 <p className="mt-2.5 text-sm font-extrabold text-ink">{s.t}</p>
-                <p className="mt-0.5 text-xs text-ink/50">{s.d}</p>
+                <p className="mt-0.5 text-xs text-ink/65">{s.d}</p>
               </div>
             ))}
           </div>
 
-          <form onSubmit={submit} noValidate className="mx-auto mt-10 max-w-2xl">
+          {/* Highlight: 2-Hour Team Allotment */}
+          <div className="mx-auto mt-6 max-w-2xl rounded-2xl border-2 border-[#22D3EE] bg-[#102436]/95 p-4 shadow-[4px_4px_0_#050811] sm:p-5">
+            <p className="text-xs font-extrabold uppercase tracking-[0.14em] text-[#22D3EE]">
+              Solo or Incomplete Team? 2-Hour Guarantee
+            </p>
+            <p className="mt-1 text-xs font-medium leading-relaxed text-[#FFF8E7]/85 sm:text-sm">
+              Can&apos;t find teammates within <span className="font-extrabold text-[#FFF8E7]">2 hours</span>?
+              Our admin or working team will connect with you to confirm whether you want to stay solo or join a team.
+              Say yes, and your assigned team will appear directly on your <span className="font-extrabold text-[#FFF8E7]">Team Pass</span>.
+            </p>
+          </div>
+
+          {/* Important WhatsApp highlight */}
+          <div className="mx-auto mt-8 max-w-2xl rounded-2xl border-2 border-ink bg-sun/25 p-4 shadow-[4px_4px_0_#050811] sm:p-5">
+            <div className="flex items-start gap-3">
+              <MessageCircle className="mt-0.5 h-5 w-5 shrink-0 text-leaf" />
+              <div className="text-sm leading-relaxed text-ink/85">
+                <p className="font-extrabold text-ink">
+                  Official Workshop Group unlocks after Admin Approval
+                </p>
+                <p className="mt-1">
+                  Once approved, your official workshop WhatsApp group link appears directly on
+                  your Team Pass. Everyone visiting the site can join the open community for
+                  general announcements &amp; updates.
+                </p>
+                {COMMUNITY_WHATSAPP_URL && (
+                  <a
+                    href={COMMUNITY_WHATSAPP_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-3 inline-flex min-h-[44px] items-center gap-2 rounded-full border-2 border-ink bg-[#25D366] px-4 py-2 text-xs font-extrabold text-[#062b16] shadow-[2px_2px_0_#050811] transition hover:brightness-110"
+                  >
+                    <MessageCircle className="h-4 w-4" />
+                    Join Community for Updates
+                  </a>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <form onSubmit={submit} noValidate className="mx-auto mt-8 max-w-2xl space-y-6">
             {/* form progress */}
-            <div className="mb-8">
+            <div className="rounded-2xl border-2 border-ink bg-cream p-4 shadow-[4px_4px_0_#050811]">
               <div className="flex items-center justify-between text-[11px] font-extrabold uppercase tracking-[0.18em]">
-                <span className="text-ink/50">Registration form</span>
+                <span className="text-ink/65">Registration form</span>
                 <span className={cn(formPct === 100 ? "text-pink" : "text-leaf")}>
                   {formPct}% complete
                 </span>
               </div>
-              <div className="mt-2.5 h-1 w-full overflow-hidden rounded-full border-2 border-ink bg-ink/10">
+              <div className="mt-2.5 h-2.5 w-full overflow-hidden rounded-full border-2 border-ink bg-paper">
                 <div
                   className={cn(
-                    "h-full rounded-full transition-all duration-500 ease-out bar-stripes bg-pink",
-                    formPct === 100 ? "bg-pink" : "bg-leaf"
+                    "h-full rounded-full transition-all duration-500 ease-out",
+                    formPct === 100 ? "bar-stripes bg-pink" : "bg-leaf"
                   )}
                   style={{ width: `${formPct}%` }}
                 />
@@ -1673,7 +1803,7 @@ const showToast = (msg: string) => {
             {duplicateId && (
               <div
                 id="duplicate-banner"
-                className="mb-8 flex animate-slide-in items-start gap-3 rounded-[1.75rem] border-2 border-pink bg-pink/10 p-4.5 shadow-[3px_3px_0_#0c2b1b]"
+                className="mb-8 flex animate-slide-in items-start gap-3 rounded-[1.75rem] border-2 border-pink bg-pink/10 p-4.5 shadow-[3px_3px_0_#050811]"
               >
                 <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-pink" />
                 <div className="text-sm leading-relaxed text-ink/60">
@@ -1688,8 +1818,22 @@ const showToast = (msg: string) => {
               </div>
             )}
 
-            <Field
-              label="Team Name"
+            <div className="rounded-[1.75rem] border-2 border-ink bg-cream p-5 shadow-[5px_5px_0_#050811] sm:p-7">
+              <div className="mb-5 flex items-center gap-3 border-b-2 border-ink/15 pb-3.5">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border-2 border-ink bg-pink font-display text-sm font-black text-[#0B1020]">
+                  1
+                </span>
+                <div>
+                  <h3 className="font-display text-lg font-black leading-tight text-ink">
+                    Team Details
+                  </h3>
+                  <p className="text-xs font-semibold text-ink/65">
+                    Pick a unique team name and starting size
+                  </p>
+                </div>
+              </div>
+              <Field
+                label="Team Name"
               icon={Users}
               error={errors.teamName}
               valid={isValid("teamName", teamName)}
@@ -1710,8 +1854,8 @@ const showToast = (msg: string) => {
             </Field>
 
             <div className="mt-8">
-              <span className="mb-2 flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.18em] text-ink/50">
-                <Users className="h-3.5 w-3.5 fill-leaf" />
+              <span className="mb-2 flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.18em] text-ink/65">
+                <Users className="h-3.5 w-3.5 text-leaf" />
                 Team Size
               </span>
               <div className="flex gap-2">
@@ -1721,22 +1865,22 @@ const showToast = (msg: string) => {
                     type="button"
                     onClick={() => setMemberCount(n)}
                     className={cn(
-                      "h-10 w-12 rounded-xl border-2 border-ink font-display text-sm font-extrabold transition shadow-[2px_2px_0_#0c2b1b]",
+                      "h-10 w-12 rounded-xl border-2 border-ink font-display text-sm font-extrabold transition shadow-[2px_2px_0_#050811]",
                       memberCount === n
-                        ? "border-ink bg-leaf text-cream hover:bg-leaf-deep"
-                        : "border-ink/30 text-ink/50 hover:border-ink hover:bg-ink/5"
+                        ? "border-ink bg-leaf text-[#0B1020] hover:bg-leaf-deep"
+                        : "border-ink/30 text-ink/65 hover:border-ink hover:bg-ink/5"
                     )}
                   >
                     {1 + n}
                   </button>
                 ))}
               </div>
-              <p className="mt-2.5 text-xs text-ink/50">
+              <p className="mt-2.5 text-xs text-ink/65">
                 Register solo (₹600 covers all 4 seats) and add teammates later, or
                 register the full team now. ₹150 per head.
               </p>
               <div className="mt-3 flex items-center justify-between border-t-2 border-t-ink pt-3.5 text-sm">
-                <span className="text-ink/50">
+                <span className="text-ink/65">
                   Team fee (up to 4 seats)
                 </span>
                 <span className="font-display text-lg font-black text-ink">
@@ -1745,11 +1889,22 @@ const showToast = (msg: string) => {
               </div>
             </div>
 
-            <div className="mt-10 border-t-2 border-t-ink pt-8">
-              <h3 className="flex items-center gap-2 font-display text-lg font-black text-ink">
-                <ShieldCheck className="h-5 w-5 fill-leaf" />
-                Team Leader Details
-              </h3>
+            </div>
+
+            <div className="rounded-[1.75rem] border-2 border-ink bg-cream p-5 shadow-[5px_5px_0_#050811] sm:p-7">
+              <div className="mb-5 flex items-center gap-3 border-b-2 border-ink/15 pb-3.5">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border-2 border-ink bg-pink font-display text-sm font-black text-[#0B1020]">
+                  2
+                </span>
+                <div>
+                  <h3 className="font-display text-lg font-black leading-tight text-ink">
+                    Team Leader Details
+                  </h3>
+                  <p className="text-xs font-semibold text-ink/65">
+                    Primary contact &amp; pass owner
+                  </p>
+                </div>
+              </div>
               <div className="mt-6 grid gap-6 sm:grid-cols-2">
                 <Field
                   label="Full Name"
@@ -1844,15 +1999,24 @@ const showToast = (msg: string) => {
             </div>
 
             {memberCount > 0 && (
-              <>
-                <p className="mb-2 flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.18em] text-ink/50">
-                  <UserPlus className="h-3.5 w-3.5 fill-leaf" />
-                  Additional Teammates (optional — add now or later via invite)
-                </p>
+              <div className="rounded-[1.75rem] border-2 border-ink bg-cream p-5 shadow-[5px_5px_0_#050811] sm:p-7">
+                <div className="mb-5 flex items-center gap-3 border-b-2 border-ink/15 pb-3.5">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border-2 border-ink bg-pink font-display text-sm font-black text-[#0B1020]">
+                    3
+                  </span>
+                  <div>
+                    <h3 className="font-display text-lg font-black leading-tight text-ink">
+                      Additional Teammates
+                    </h3>
+                    <p className="text-xs font-semibold text-ink/65">
+                      Add now or invite later with your 2-hour link
+                    </p>
+                  </div>
+                </div>
                 {members.slice(0, memberCount).map((m, i) => (
                   <div key={i} className="mt-10 animate-slide-in border-t-2 border-t-ink pt-8">
                     <h3 className="flex items-center gap-2 font-display text-lg font-black text-ink">
-                      <User className="h-5 w-5 fill-pink" />
+                      <User className="h-5 w-5 text-pink" />
                       Team Member {i + 2}
                     </h3>
                     <div className="mt-6 grid gap-6 sm:grid-cols-3">
@@ -1919,87 +2083,165 @@ const showToast = (msg: string) => {
                     </div>
                   </div>
                 ))}
-              </>
+              </div>
             )}
 
             {/* ------------------------- Payment method ------------------------- */}
-            <div className="mt-10 border-t-2 border-t-ink pt-8">
-              <h3 className="flex items-center gap-2 font-display text-lg font-black text-ink">
-                <Mail className="h-5 w-5 fill-leaf" />
-                Payment Method
-              </h3>
-              <p className="mt-2 text-sm text-ink/60">
-                Total fee: ₹{total} (covers up to 4 seats = ₹150 per head). Choose how you
-                want to pay.
-              </p>
-              <div className="mt-4 flex flex-wrap gap-3">
-                <label className="flex items-center gap-2 cursor-pointer rounded-xl border-2 border-ink/20 px-3 py-2 text-sm transition shadow-[2px_2px_0_#0c2b1b] hover:bg-ink/5">
+            <div className="rounded-[1.75rem] border-2 border-ink bg-cream p-5 shadow-[5px_5px_0_#050811] sm:p-7">
+              <div className="mb-5 flex items-center gap-3 border-b-2 border-ink/15 pb-3.5">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border-2 border-ink bg-pink font-display text-sm font-black text-[#0B1020]">
+                  {memberCount > 0 ? "4" : "3"}
+                </span>
+                <div>
+                  <h3 className="font-display text-lg font-black leading-tight text-ink">
+                    Payment Method
+                  </h3>
+                  <p className="text-xs font-semibold text-ink/65">
+                    Fixed ₹{total} per team (covers up to 4 seats)
+                  </p>
+                </div>
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <label
+                  className={cn(
+                    "flex min-h-[54px] cursor-pointer items-center gap-3 rounded-2xl border-2 px-4 py-3 text-sm transition",
+                    paymentMethod === "upi"
+                      ? "border-leaf bg-leaf/10 text-ink shadow-[3px_3px_0_#050811]"
+                      : "border-ink/20 bg-paper text-ink/75 hover:border-ink/40"
+                  )}
+                >
                   <input
                     type="radio"
+                    name="paymentMethod"
                     checked={paymentMethod === "upi"}
                     onChange={() => {
                       setPaymentMethod("upi");
                       setErrors((e) => ({ ...e, utr: "" }));
                     }}
-                    className="accent-leaf"
+                    className="h-4 w-4 shrink-0 accent-leaf"
                   />
-                  <span className="font-extrabold text-ink">UPI (online)</span>
+                  <span className="min-w-0">
+                    <span className="block font-extrabold leading-tight text-ink">
+                      UPI (Online)
+                    </span>
+                    <span className="block text-[11px] font-semibold text-ink/60">
+                      Instant QR / UPI App • Enter UTR
+                    </span>
+                  </span>
                 </label>
-                <label className="flex items-center gap-2 cursor-pointer rounded-xl border-2 border-ink/20 px-3 py-2 text-sm transition shadow-[2px_2px_0_#0c2b1b] hover:bg-ink/5">
+
+                <label
+                  className={cn(
+                    "flex min-h-[54px] cursor-pointer items-center gap-3 rounded-2xl border-2 px-4 py-3 text-sm transition",
+                    paymentMethod === "cash"
+                      ? "border-leaf bg-leaf/10 text-ink shadow-[3px_3px_0_#050811]"
+                      : "border-ink/20 bg-paper text-ink/75 hover:border-ink/40"
+                  )}
+                >
                   <input
                     type="radio"
+                    name="paymentMethod"
                     checked={paymentMethod === "cash"}
                     onChange={() => {
                       setPaymentMethod("cash");
                       setErrors((e) => ({ ...e, utr: "" }));
                     }}
-                    className="accent-leaf"
+                    className="h-4 w-4 shrink-0 accent-leaf"
                   />
-                  <span className="font-extrabold text-ink">Cash (pay at venue)</span>
+                  <span className="min-w-0">
+                    <span className="block font-extrabold leading-tight text-ink">
+                      Cash (At Venue)
+                    </span>
+                    <span className="block text-[11px] font-semibold text-ink/60">
+                      Pay Technical Head • No UTR needed
+                    </span>
+                  </span>
                 </label>
               </div>
 
               {paymentMethod === "upi" && (
-                <>
-                  <div className="mt-5 grid gap-3 sm:grid-cols-2">
-                    <div>
-                      <p className="micro-label text-ink/50">UPI ID</p>
-                      <p className="mt-1 font-mono font-bold text-sm text-leaf">{UPI_ID}</p>
+                <div className="mt-5 rounded-2xl border-2 border-ink bg-paper/70 p-4 shadow-[4px_4px_0_#050811] sm:p-5">
+                  <div className="grid items-center gap-5 sm:grid-cols-[auto_1fr]">
+                    <div className="mx-auto flex flex-col items-center">
+                      <div className="w-40 max-w-full rounded-xl border-2 border-ink bg-white p-2 shadow-[3px_3px_0_#050811] sm:w-44">
+                        <img
+                          src={UPI_QR_IMAGE}
+                          alt={`UPI QR code to pay ₹${UPI_AMOUNT} to ${UPI_ID}`}
+                          className="aspect-square h-auto w-full object-contain"
+                        />
+                      </div>
+                      <p className="micro-label mt-2 text-ink/65">Scan to pay ₹{UPI_AMOUNT}</p>
                     </div>
-                    <div>
-                      <p className="micro-label text-ink/50">Amount</p>
-                      <p className="mt-1 font-display text-lg font-black text-ink">
-                        ₹{UPI_AMOUNT}
-                      </p>
+
+                    <div className="min-w-0 space-y-3.5">
+                      <div>
+                        <p className="micro-label text-ink/65">UPI ID</p>
+                        <div className="mt-1.5 flex flex-col gap-2 sm:flex-row sm:items-stretch">
+                          <code className="flex min-h-[44px] flex-1 items-center break-all rounded-xl border-2 border-ink/20 bg-cream px-3.5 py-2 font-mono text-sm font-bold text-[#FFF8E7]">
+                            {UPI_ID}
+                          </code>
+                          <button
+                            type="button"
+                            onClick={copyUpiId}
+                            className={cn(
+                              "inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-xl border-2 border-ink px-4 py-2 text-xs font-extrabold shadow-[2px_2px_0_#050811] transition",
+                              upiCopied
+                                ? "bg-leaf text-[#0B1020]"
+                                : "bg-cream text-ink hover:border-leaf hover:bg-leaf/10"
+                            )}
+                          >
+                            {upiCopied ? (
+                              <Check className="h-3.5 w-3.5" />
+                            ) : (
+                              <Copy className="h-3.5 w-3.5" />
+                            )}
+                            {upiCopied ? "Copied" : "Copy UPI"}
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2 rounded-xl border border-ink/15 bg-cream px-3.5 py-2.5">
+                        <span className="micro-label text-ink/65">Team Fee</span>
+                        <span className="font-display text-2xl font-black leading-none text-ink">
+                          ₹{UPI_AMOUNT}
+                        </span>
+                      </div>
+
+                      <a
+                        href={upiLink}
+                        className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-full border-2 border-ink bg-leaf px-5 py-2.5 text-sm font-extrabold text-[#0B1020] shadow-[3px_3px_0_#050811] transition hover:bg-leaf-deep"
+                      >
+                        Pay ₹{UPI_AMOUNT} via UPI App
+                      </a>
                     </div>
                   </div>
-                  {UPI_QR_IMAGE ? (
-                    <div className="mt-4">
-                      <p className="micro-label text-ink/50">Scan to pay</p>
-                      <img
-                        src={UPI_QR_IMAGE}
-                        alt="UPI QR"
-                        className="mt-1 h-32 w-32 rounded-xl border-2 border-ink bg-cream shadow-[3px_3px_0_#0c2b1b]"
-                      />
+
+                  {/* Integrated, properly aligned UTR input */}
+                  <div className="mt-5 border-t-2 border-ink/10 pt-5">
+                    <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                      <label
+                        htmlFor="upi-utr-input"
+                        className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.16em] text-ink/80"
+                      >
+                        <Lock className="h-3.5 w-3.5 shrink-0 text-leaf" />
+                        UPI Reference (UTR)
+                      </label>
+                      <span
+                        className={cn(
+                          "inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-extrabold tabular-nums",
+                          /^\d{12}$/.test(digits(upiUtr))
+                            ? "border-leaf bg-leaf text-[#0B1020]"
+                            : "border-ink/20 bg-cream text-ink/70"
+                        )}
+                      >
+                        {/^\d{12}$/.test(digits(upiUtr)) && (
+                          <Check className="h-3 w-3" strokeWidth={3} />
+                        )}
+                        {digits(upiUtr).length}/12 digits
+                      </span>
                     </div>
-                  ) : (
-                    <div className="mt-4 rounded-[1.75rem] border-2 border-ink bg-cream p-4 text-center shadow-[3px_3px_0_#0c2b1b]">
-                      <p className="micro-label text-ink/50">
-                        UPI QR (set VITE_UPI_QR_IMAGE to replace)
-                      </p>
-                      <p className="mt-1 text-xs text-ink/50 break-all">{upiLink}</p>
-                      <p className="mt-1 text-xs text-ink/50">
-                        Replace this placeholder with your QR image.
-                      </p>
-                    </div>
-                  )}
-                  <Field
-                    label={`UPI Transaction Reference — 12 Digits (${digits(upiUtr).length}/12)`}
-                    icon={Lock}
-                    error={errors.utr}
-                    valid={/^\d{12}$/.test(digits(upiUtr))}
-                  >
                     <input
+                      id="upi-utr-input"
                       data-field="utr"
                       type="text"
                       inputMode="numeric"
@@ -2019,16 +2261,108 @@ const showToast = (msg: string) => {
                           }));
                         }
                       }}
-                      placeholder="12-digit UTR number (e.g. 432156789012)"
+                      placeholder="432156789012"
                       aria-invalid={!!errors.utr}
-                      className={cn(inputCls(errors.utr), "font-mono tracking-wider")}
+                      className={cn(
+                        inputCls(errors.utr),
+                        "min-h-[50px] bg-cream text-center font-mono text-base font-bold tracking-[0.18em] tabular-nums placeholder:tracking-[0.12em] sm:text-left sm:text-lg"
+                      )}
                     />
-                  </Field>
-                </>
+                    {errors.utr ? (
+                      <span className="mt-1.5 block text-xs font-extrabold text-[#FDE047]">
+                        {errors.utr}
+                      </span>
+                    ) : (
+                      <p className="mt-2 text-xs leading-relaxed text-ink/65">
+                        Find the 12-digit UTR / Ref ID in your GPay, PhonePe, or Paytm payment
+                        receipt to unlock registration.
+                      </p>
+                    )}
+
+                    {/* Optional Payment Screenshot Upload + Free Auto-UTR Verification */}
+                    <div className="mt-4 rounded-xl border-2 border-dashed border-[#22D3EE]/50 bg-[#0B1020]/45 p-3.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.14em] text-[#22D3EE]">
+                          <ScanLine className="h-3.5 w-3.5" />
+                          Payment Screenshot (Auto-UTR Check)
+                        </span>
+                        <label className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-full border-2 border-[#0B1020] bg-[#22D3EE] px-3.5 py-1.5 text-[11px] font-extrabold text-[#0B1020] shadow-[2px_2px_0_#050811] transition hover:brightness-110">
+                          <Upload className="h-3.5 w-3.5" />
+                          {proofDataUrl ? "Replace Screenshot" : "Upload Screenshot"}
+                          <input
+                            type="file"
+                            accept="image/*"
+                            onChange={handlePaymentScreenshot}
+                            className="sr-only"
+                          />
+                        </label>
+                      </div>
+
+                      {!proofDataUrl ? (
+                        <p className="mt-2 text-[11px] leading-relaxed text-[#FFF8E7]/65">
+                          Upload your GPay / PhonePe / Paytm receipt to auto-detect &amp; verify the
+                          12-digit UTR for faster admin approval (100% free in-browser OCR).
+                        </p>
+                      ) : (
+                        <div className="mt-3 flex flex-wrap items-start gap-3">
+                          <img
+                            src={proofDataUrl}
+                            alt="Uploaded payment screenshot preview"
+                            className="h-20 w-20 shrink-0 rounded-lg border-2 border-[#FFF8E7]/30 bg-black/30 object-cover"
+                          />
+                          <div className="min-w-0 flex-1 space-y-1.5">
+                            {proofScanning ? (
+                              <p className="text-xs font-bold text-[#22D3EE]">
+                                Scanning screenshot for 12-digit UTR…
+                              </p>
+                            ) : proofDetectedUtr && digits(upiUtr) === proofDetectedUtr ? (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-[#10B981] px-2.5 py-1 text-[11px] font-extrabold text-[#0B1020]">
+                                <Check className="h-3.5 w-3.5" strokeWidth={3} />
+                                UTR Verified Match ({proofDetectedUtr})
+                              </span>
+                            ) : proofDetectedUtr ? (
+                              <div className="space-y-1.5">
+                                <span className="inline-flex items-center gap-1 rounded-full bg-[#FF5D5D] px-2.5 py-1 text-[11px] font-extrabold text-[#0B1020]">
+                                  Detected: {proofDetectedUtr}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setUpiUtr(proofDetectedUtr);
+                                    setErrors((er) => ({ ...er, utr: "" }));
+                                  }}
+                                  className="block text-xs font-extrabold text-[#F5C518] underline hover:text-[#FFF8E7]"
+                                >
+                                  Use detected UTR ({proofDetectedUtr})
+                                </button>
+                              </div>
+                            ) : (
+                              <p className="text-xs font-semibold text-[#F5C518]">
+                                {proofOcrError || "Screenshot attached for admin verification."}
+                              </p>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setProofDataUrl(null);
+                                setProofDetectedUtr(null);
+                                setProofCandidates([]);
+                                setProofOcrError("");
+                              }}
+                              className="block text-[11px] font-bold text-[#FFF8E7]/60 underline hover:text-[#FF5D5D]"
+                            >
+                              Remove screenshot
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
               )}
 
               {paymentMethod === "cash" && (
-                <div className="mt-5 rounded-[1.75rem] border-2 border-pink bg-pink/10 p-4 shadow-[3px_3px_0_#0c2b1b]">
+                <div className="mt-5 rounded-[1.75rem] border-2 border-pink bg-pink/10 p-4 shadow-[3px_3px_0_#050811]">
                   <p className="micro-label text-pink">Pay by cash — connect with Technical Head</p>
                   <p className="mt-1 text-sm text-ink/60">
                     No UTR needed. Bring ₹{total} in cash and connect with the Technical
@@ -2039,8 +2373,8 @@ const showToast = (msg: string) => {
               )}
             </div>
 
-            <div className="mt-10">
-              <label className="flex cursor-pointer items-start gap-3 border-t-2 border-t-ink pt-6">
+            <div className="rounded-[1.75rem] border-2 border-ink bg-cream p-5 shadow-[5px_5px_0_#050811] sm:p-7">
+              <label className="flex cursor-pointer items-start gap-3">
                 <input
                   data-field="agree"
                   type="checkbox"
@@ -2057,29 +2391,29 @@ const showToast = (msg: string) => {
                 </span>
               </label>
               {errors.agree && (
-                <span className="mt-1.5 block text-xs font-extrabold text-red-600">{errors.agree}</span>
+                <span className="mt-1.5 block text-xs font-extrabold text-[#FDE047]">{errors.agree}</span>
               )}
-            </div>
 
-            {/* ---- is payment complete? ---- */}
-            <button
-              type="submit"
-              disabled={
-                submitting ||
-                (paymentMethod === "upi" && !/^\d{12}$/.test(digits(upiUtr)))
-              }
-              className="btn-shine mt-8 flex w-full items-center justify-center gap-2 rounded-full bg-pink border-2 border-ink px-6 py-4.5 text-[15px] font-extrabold text-ink shadow-[5px_5px_0_#0c2b1b] transition hover:-translate-y-1 hover:shadow-[8px_8px_0_#0c2b1b] disabled:cursor-wait disabled:opacity-70"
-            >
-              <Lock className="h-5 w-5 fill-ink" />
-              {submitting ? "Locking in your spot…" : `Lock In Team Spot — ₹${total}`}
-            </button>
-            <p className="mt-4 text-center text-xs text-ink/50">
+              {/* ---- is payment complete? ---- */}
+              <button
+                type="submit"
+                disabled={
+                  submitting ||
+                  (paymentMethod === "upi" && !/^\d{12}$/.test(digits(upiUtr)))
+                }
+                className="btn-shine mt-6 flex w-full items-center justify-center gap-2 rounded-full bg-pink border-2 border-ink px-6 py-4.5 text-[15px] font-extrabold text-[#0B1020] shadow-[5px_5px_0_#050811] transition hover:-translate-y-1 hover:shadow-[8px_8px_0_#050811] disabled:cursor-wait disabled:opacity-70"
+              >
+                <Lock className="h-5 w-5 text-ink" />
+                {submitting ? "Locking in your spot…" : `Lock In Team Spot — ₹${total}`}
+              </button>
+            <p className="mt-4 text-center text-xs text-ink/65">
               {paymentMethod === "upi" && !/^\d{12}$/.test(digits(upiUtr))
                 ? "Enter your 12-digit UPI UTR above to unlock registration."
                 : paymentMethod === "cash"
                 ? `Bring ₹${total} in cash and connect with the Technical Head of Elite Club for payment and team approval.`
                 : `Pay by UPI above and paste the UTR. Your Registration ID is generated instantly; the admin verifies payment and approves your team.`}
             </p>
+            </div>
           </form>
         </Reveal>
         <Toast message={toast} />

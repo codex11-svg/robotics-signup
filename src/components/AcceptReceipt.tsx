@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { AlertCircle, Check, Smartphone, User, X } from "lucide-react";
+import { AlertCircle, Check, Clock, Smartphone, User, UserPlus, X } from "lucide-react";
+import { MAX_TEAM_SIZE } from "../data/workshop";
 import {
   applyReceiptToPass,
   verifyReceipt,
@@ -9,6 +10,9 @@ import {
 } from "../lib/teamJoin";
 import { notifyPassChanged, useLocalStorage } from "../hooks";
 import { addMemberToTeam, fetchTeam, type TeamPass } from "../lib/db";
+
+const normEmail = (v: string) => v.trim().toLowerCase();
+const digitsOnly = (v: string) => v.replace(/\D/g, "");
 
 export default function AcceptReceipt({
   receipt,
@@ -40,14 +44,59 @@ export default function AcceptReceipt({
     [pass, receipt, registry]
   );
 
-  const confirm = async () => {
+  /* If the leader opened a receipt on the exact same team whose 2h invite
+   * expired or was regenerated/cleared locally, still allow them to confirm
+   * the teammate as long as the team has open seats and no duplicates exist. */
+  const canLeaderOverride = useMemo(() => {
+    if (!pass || (check && check.ok)) return false;
+    if (receipt.tid !== pass.id) return false;
+    if (pass.size >= MAX_TEAM_SIZE) return false;
+    const em = normEmail(receipt.m.email);
+    const ph = digitsOnly(receipt.m.phone);
+    if (
+      normEmail(pass.leader.email) === em ||
+      digitsOnly(pass.leader.phone) === ph ||
+      pass.members.some((m) => normEmail(m.email) === em || digitsOnly(m.phone) === ph)
+    ) {
+      return false;
+    }
+    return true;
+  }, [pass, check, receipt]);
+
+  const confirm = async (override = false) => {
     if (!pass || busy) return;
     setSaveError(null);
-    const res = applyReceiptToPass(pass, receipt, registry);
-    if (!res.ok) {
-      setSaveError(res.error);
-      return;
+
+    let fallbackPass: TeamPass | null = null;
+    let newEntry: RegistryEntry | null = null;
+
+    if (!override) {
+      const res = applyReceiptToPass(pass, receipt, registry);
+      if (!res.ok) {
+        setSaveError(res.error);
+        return;
+      }
+      fallbackPass = res.pass;
+      newEntry = res.entry;
+    } else {
+      const newSize = pass.size + 1;
+      fallbackPass = {
+        ...pass,
+        size: newSize,
+        members: [
+          ...pass.members,
+          { name: receipt.m.name, email: receipt.m.email, phone: receipt.m.phone },
+        ],
+        invite: newSize >= MAX_TEAM_SIZE ? undefined : pass.invite,
+      };
+      newEntry = {
+        id: pass.id,
+        email: normEmail(receipt.m.email),
+        phone: digitsOnly(receipt.m.phone),
+        teamName: normEmail(pass.teamName),
+      };
     }
+
     setBusy(true);
     const saved = await addMemberToTeam(pass.id, {
       name: receipt.m.name,
@@ -62,16 +111,19 @@ export default function AcceptReceipt({
     const fresh = await fetchTeam(pass.id);
     setPass(
       fresh
-        ? { ...fresh, invite: fresh.size >= 4 ? undefined : pass.invite }
-        : res.pass
+        ? { ...fresh, invite: fresh.size >= MAX_TEAM_SIZE ? undefined : pass.invite }
+        : fallbackPass
     );
-    setRegistry((prev) => [...prev, res.entry]);
+    if (newEntry) {
+      setRegistry((prev) => [...prev, newEntry as RegistryEntry]);
+    }
     notifyPassChanged();
     setDone(true);
     window.setTimeout(onClose, 1800);
   };
 
   const m = receipt.m;
+  const hardBlock = !!check && !check.ok && !canLeaderOverride;
 
   return createPortal(
     <div
@@ -80,23 +132,25 @@ export default function AcceptReceipt({
       aria-modal="true"
       aria-labelledby="accept-receipt-title"
     >
-      <div className="absolute inset-0 bg-ink/80 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative max-h-[92vh] w-full max-w-lg animate-pop overflow-y-auto rounded-t-[1.75rem] border-2 border-ink bg-cream p-6 sm:rounded-[1.75rem] sm:p-8 shadow-[8px_8px_0_#0c2b1b]">
+      <div className="absolute inset-0 bg-[#050811]/80 backdrop-blur-sm" onClick={onClose} />
+      <div className="relative max-h-[92dvh] w-full max-w-lg animate-pop flex-scroll-safe safe-bottom overflow-y-auto rounded-t-[1.75rem] border-2 border-ink bg-cream p-6 text-ink shadow-[8px_8px_0_#050811] sm:rounded-[1.75rem] sm:p-8">
         <button
           onClick={onClose}
           aria-label="Close join request"
-          className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full border-2 border-ink/30 text-ink/60 transition hover:border-ink hover:text-ink hover:bg-ink/5"
+          className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full border-2 border-ink/25 bg-paper text-ink/70 transition hover:border-ink hover:bg-pink hover:text-[#0B1020]"
         >
-          <X className="h-4 w-4" />
+          <X className="h-4 w-4" strokeWidth={2.5} />
         </button>
 
-        <div className="flex items-center gap-2.5">
-          <User className="h-5 w-5 text-leaf" />
+        <div className="flex items-center gap-2.5 pr-10">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border-2 border-ink bg-leaf/15 text-leaf">
+            <User className="h-4.5 w-4.5" />
+          </span>
           <h2 id="accept-receipt-title" className="font-display text-xl font-black text-ink">
             Join Request
           </h2>
         </div>
-        <p className="mt-2 text-sm text-ink/70">
+        <p className="mt-2.5 text-sm leading-relaxed text-ink/75">
           A friend claimed a seat on team{" "}
           <span className="font-extrabold text-ink">“{receipt.tn}”</span>. Review their details
           and confirm to add them.
@@ -104,8 +158,8 @@ export default function AcceptReceipt({
 
         {done ? (
           <div className="mt-8 flex flex-col items-center text-center">
-            <span className="flex h-14 w-14 items-center justify-center rounded-full bg-leaf/15 ring-1 ring-leaf/40">
-              <Check className="h-7 w-7 text-leaf" strokeWidth={3} />
+            <span className="flex h-14 w-14 items-center justify-center rounded-full border-2 border-ink bg-leaf text-[#0B1020] shadow-[3px_3px_0_#050811]">
+              <Check className="h-7 w-7" strokeWidth={3} />
             </span>
             <p className="mt-4 font-display text-xl font-black text-ink">
               {m.name} added to your team!
@@ -115,70 +169,90 @@ export default function AcceptReceipt({
             </p>
           </div>
         ) : !pass ? (
-          <div className="mt-6 flex items-start gap-3 rounded-[1.75rem] border-2 border-pink bg-pink/10 p-4 shadow-[3px_3px_0_#0c2b1b]">
-            <Smartphone className="mt-0.5 h-5 w-5 shrink-0 text-pink" />
-            <p className="text-sm leading-relaxed text-ink/70">
+          <div className="mt-6 flex items-start gap-3 rounded-2xl border-2 border-ink bg-sun/25 p-4 shadow-[3px_3px_0_#050811]">
+            <Smartphone className="mt-0.5 h-5 w-5 shrink-0 text-ink" />
+            <p className="text-sm leading-relaxed text-ink/80">
               <span className="font-extrabold text-ink">This request belongs to another device.</span>
               <br />
-              If you&apos;re the team leader, open this receipt link on the same device where
-              you registered your team — or open your Team Pass and use Add Directly.
+              Open this receipt link on the same device where you registered your team — or
+              open your Team Pass, find your team with its Registration ID, and use{" "}
+              <span className="font-bold text-ink">Add Directly</span>.
             </p>
           </div>
-        ) : check && !check.ok ? (
-          <div className="mt-6 flex items-start gap-3 rounded-[1.75rem] border-2 border-red-600 bg-red-600/10 p-4 shadow-[3px_3px_0_#0c2b1b]">
+        ) : hardBlock ? (
+          <div className="mt-6 flex items-start gap-3 rounded-2xl border-2 border-red-600 bg-red-50 p-4 shadow-[3px_3px_0_#050811]">
             <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-red-600" />
-            <p className="text-sm leading-relaxed text-ink/70">{check.error}</p>
+            <p className="text-sm font-semibold leading-relaxed text-red-800">{check?.error}</p>
           </div>
         ) : (
           <>
-            <div className="mt-6 rounded-[1.75rem] border-2 border-ink bg-cream p-5 shadow-[5px_5px_0_#0c2b1b]">
-              <p className="micro-label text-ink/50">Teammate details</p>
+            {canLeaderOverride && check && !check.ok && (
+              <div className="mt-5 flex items-start gap-2.5 rounded-2xl border-2 border-ink bg-sun/25 p-3.5 text-xs font-semibold leading-relaxed text-ink/85 shadow-[3px_3px_0_#050811]">
+                <Clock className="mt-0.5 h-4 w-4 shrink-0 text-ink" />
+                <span>
+                  The original 2-hour invite link is no longer active ({check.error.toLowerCase()}),
+                  but you&apos;re verified as this team&apos;s leader. You can still approve and
+                  add this teammate directly below.
+                </span>
+              </div>
+            )}
+
+            <div className="mt-6 rounded-2xl border-2 border-ink bg-paper p-5 shadow-[4px_4px_0_#050811]">
+              <p className="micro-label text-ink/60">Teammate details</p>
               <dl className="mt-3 space-y-2.5 text-sm">
                 <div className="flex justify-between gap-4">
-                  <dt className="text-ink/50">Name</dt>
+                  <dt className="text-ink/65">Name</dt>
                   <dd className="font-extrabold text-ink">{m.name}</dd>
                 </div>
                 <div className="flex justify-between gap-4">
-                  <dt className="text-ink/50">Email</dt>
+                  <dt className="text-ink/65">Email</dt>
                   <dd className="break-all text-right font-extrabold text-ink">{m.email}</dd>
                 </div>
                 <div className="flex justify-between gap-4">
-                  <dt className="text-ink/50">Phone</dt>
+                  <dt className="text-ink/65">Phone</dt>
                   <dd className="font-mono font-bold text-ink">{m.phone}</dd>
                 </div>
                 <div className="flex justify-between gap-4">
-                  <dt className="text-ink/50">College</dt>
+                  <dt className="text-ink/65">College</dt>
                   <dd className="text-right font-extrabold text-ink">{m.college}</dd>
                 </div>
                 <div className="flex justify-between gap-4">
-                  <dt className="text-ink/50">Dept / Year</dt>
+                  <dt className="text-ink/65">Dept / Year</dt>
                   <dd className="font-extrabold text-ink">{m.dept}</dd>
                 </div>
               </dl>
-              <p className="mt-4 border-t-2 border-t-ink pt-3 text-xs text-ink/50">
-                Team will go from {pass.size} to {pass.size + 1} of 4 members.
+              <p className="mt-4 border-t-2 border-ink/20 pt-3 text-xs font-semibold text-ink/65">
+                Team will go from {pass.size} to {pass.size + 1} of {MAX_TEAM_SIZE} members.
               </p>
             </div>
 
             {saveError && (
-              <div className="mt-4 flex items-start gap-2.5 rounded-[1.75rem] border-2 border-red-600 bg-red-600/10 p-3.5 text-sm text-red-600 shadow-[3px_3px_0_#0c2b1b]">
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+              <div className="mt-4 flex items-start gap-2.5 rounded-2xl border-2 border-red-600 bg-red-50 p-3.5 text-sm font-semibold text-red-800 shadow-[3px_3px_0_#050811]">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
                 <span>{saveError}</span>
               </div>
             )}
 
             <div className="mt-5 flex gap-2.5">
               <button
-                onClick={() => void confirm()}
+                onClick={() => void confirm(canLeaderOverride)}
                 disabled={busy}
-                className="flex flex-1 items-center justify-center gap-2 rounded-full bg-pink border-2 border-ink px-4 py-3.5 text-sm font-extrabold text-ink shadow-[5px_5px_0_#0c2b1b] transition hover:-translate-y-1 hover:shadow-[8px_8px_0_#0c2b1b] disabled:cursor-wait disabled:opacity-70"
+                className="flex flex-1 items-center justify-center gap-2 rounded-full border-2 border-ink bg-pink px-4 py-3.5 text-sm font-extrabold text-white shadow-[4px_4px_0_#050811] transition hover:-translate-y-0.5 hover:bg-pink-soft hover:shadow-[6px_6px_0_#050811] disabled:cursor-wait disabled:opacity-70"
               >
-                <Check className="h-4.5 w-4.5 " strokeWidth={3} />
-                {busy ? "Adding…" : "Add to Team"}
+                {canLeaderOverride ? (
+                  <UserPlus className="h-4.5 w-4.5" strokeWidth={2.5} />
+                ) : (
+                  <Check className="h-4.5 w-4.5" strokeWidth={3} />
+                )}
+                {busy
+                  ? "Adding…"
+                  : canLeaderOverride
+                    ? "Approve & Add Directly"
+                    : "Add to Team"}
               </button>
               <button
                 onClick={onClose}
-                className="rounded-full border-2 border-ink bg-cream px-5 py-3.5 text-sm font-extrabold text-ink shadow-[3px_3px_0_#0c2b1b] transition hover:-translate-y-1 hover:shadow-[5px_5px_0_#0c2b1b] hover:bg-leaf/10 hover:border-leaf"
+                className="rounded-full border-2 border-ink bg-paper px-5 py-3.5 text-sm font-extrabold text-ink shadow-[3px_3px_0_#050811] transition hover:-translate-y-0.5 hover:bg-leaf/10 hover:border-leaf"
               >
                 Decline
               </button>

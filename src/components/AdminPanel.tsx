@@ -1,7 +1,15 @@
+import { type AllotPref, buildOutreachWhatsAppUrl, getAllotPrefs, getRegistrationWindow, setAllotPref, setRegistrationWindow } from "../lib/registrationWindow";
+import { getPaymentProof, savePaymentProof, scanPaymentScreenshotForUtr } from "../lib/paymentProof";
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   AlertCircle,
+  CheckCircle2,
+  ScanLine,
+  Image,
+  Sparkles,
+  MessageCircle,
+  Lock,
   Barcode,
   Check,
   Download,
@@ -15,6 +23,7 @@ import {
   X,
 } from "lucide-react";
 import { MAX_TEAM_SIZE } from "../data/workshop";
+import { adminWindowTimeLeft, isTeamIncomplete, needsAdminAssignment } from "../lib/teamJoin";
 import {
   addMemberToTeam,
   clearAllData,
@@ -38,7 +47,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const digits = (v: string) => v.replace(/\D/g, "");
 const EMPTY: Person = { name: "", email: "", phone: "" };
 
-type FilterKey = "all" | "pending" | "approved" | "verified" | "cash" | "attended";
+type FilterKey = "all" | "needs-team" | "pending" | "approved" | "verified" | "cash" | "attended";
 
 const inputCls = (err?: string) =>
   cn(
@@ -70,6 +79,53 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
   /* search / filter */
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<FilterKey>("all");
+  const [regWin, setRegWin] = useState(() => getRegistrationWindow());
+  const [allotPrefs, setAllotPrefsState] = useState<Record<string, AllotPref>>(() => getAllotPrefs());
+  const [proofLightbox, setProofLightbox] = useState<{ src: string; teamName: string; utr?: string | null } | null>(null);
+  const [rescanningProof, setRescanningProof] = useState<Record<string, boolean>>({});
+  const handleRescanProof = async (teamId: string, utr: string | null | undefined, dataUrl: string) => {
+    setRescanningProof((s) => ({ ...s, [teamId]: true }));
+    try {
+      const result = await scanPaymentScreenshotForUtr(dataUrl);
+      const cleanUtr = digits(utr ?? "");
+      const verified = Boolean(result.best && cleanUtr && result.best === cleanUtr);
+      savePaymentProof(teamId, {
+        dataUrl,
+        detectedUtr: result.best,
+        candidates: result.candidates,
+        enteredUtr: cleanUtr,
+        verified,
+        checkedAt: Date.now(),
+      });
+      showToast(
+        verified
+          ? `OCR Match ✓ (${result.best})`
+          : result.best
+          ? `Detected ${result.best} — check mismatch`
+          : "No 12-digit UTR found — verify visually"
+      );
+    } catch {
+      showToast("OCR unavailable — inspect screenshot manually");
+    } finally {
+      setRescanningProof((s) => ({ ...s, [teamId]: false }));
+    }
+  };
+  const saveRegWin = (next = regWin) => {
+    const saved = setRegistrationWindow(next);
+    setRegWin(saved);
+    showToast(saved.closed ? "Registration CLOSED (Hype Mode ON)" : "Registration OPEN (live)");
+  };
+  const updateAllotPref = (teamId: string, pref: AllotPref) => {
+    const next = setAllotPref(teamId, pref);
+    setAllotPrefsState({ ...next });
+    showToast(
+      pref === "wants_team"
+        ? "Marked: Wants Team"
+        : pref === "stay_solo"
+        ? "Marked: Staying Solo"
+        : "Marked: Pending Contact"
+    );
+  };
   const [showCreate, setShowCreate] = useState(false);
 
   /* create-team form */
@@ -130,6 +186,8 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
 
   const stats = useMemo(() => {
     const totalMembers = teams.reduce((acc, t) => acc + t.size, 0);
+    const needsTeamCount = teams.filter((t) => needsAdminAssignment(t)).length;
+    const incompleteCount = teams.filter((t) => isTeamIncomplete(t.size)).length;
     const approvedCount = teams.filter((t) => t.approved).length;
     const verifiedCount = teams.filter((t) => t.paymentStatus === "verified").length;
     const attendedCount = teams.filter((t) => t.attended).length;
@@ -139,6 +197,8 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
       .reduce((acc, t) => acc + t.total, 0);
     return {
       totalMembers,
+      needsTeamCount,
+      incompleteCount,
       approvedCount,
       verifiedCount,
       attendedCount,
@@ -150,6 +210,7 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
   const filteredTeams = useMemo(() => {
     const q = query.trim().toLowerCase();
     return teams.filter((t) => {
+      if (filter === "needs-team" && !needsAdminAssignment(t)) return false;
       if (filter === "pending" && t.approved) return false;
       if (filter === "approved" && !t.approved) return false;
       if (filter === "verified" && t.paymentStatus !== "verified") return false;
@@ -293,6 +354,74 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
     setAddErrors((e) => ({ ...e, [teamId]: "" }));
     await refresh(true);
     showToast(`${form.name.trim()} added to ${team.teamName}`);
+  };
+
+  /* -------------------- assign from incomplete team ------------------ */
+
+  const handleMoveMember = async (
+    targetTeam: TeamPass,
+    sourceTeam: TeamPass,
+    member: Person,
+    isLeader: boolean
+  ) => {
+    if (targetTeam.size >= MAX_TEAM_SIZE) {
+      setAddErrors((e) => ({ ...e, [targetTeam.id]: "Target team is already full (4 members)." }));
+      return;
+    }
+    const label = isLeader
+      ? `Move solo/leader "${member.name}" from "${sourceTeam.teamName}" to "${targetTeam.teamName}"?`
+      : `Move "${member.name}" from "${sourceTeam.teamName}" to "${targetTeam.teamName}"?`;
+    if (!window.confirm(label)) return;
+
+    setActionBusy((b) => ({ ...b, [`move-${targetTeam.id}-${member.email}`]: true }));
+    setAddErrors((e) => ({ ...e, [targetTeam.id]: "" }));
+
+    if (isLeader) {
+      if (sourceTeam.members.length > 0) {
+        setActionBusy((b) => ({ ...b, [`move-${targetTeam.id}-${member.email}`]: false }));
+        setAddErrors((e) => ({
+          ...e,
+          [targetTeam.id]:
+            `Cannot move leader "${member.name}" while "${sourceTeam.teamName}" still has other members.`,
+        }));
+        return;
+      }
+      const delRes = await deleteTeam(sourceTeam.id);
+      if (!delRes.ok) {
+        setActionBusy((b) => ({ ...b, [`move-${targetTeam.id}-${member.email}`]: false }));
+        setAddErrors((e) => ({
+          ...e,
+          [targetTeam.id]: delRes.error ?? "Could not release member from source team.",
+        }));
+        return;
+      }
+    } else {
+      const rmRes = await removeMember(sourceTeam.id, member.email);
+      if (!rmRes.ok) {
+        setActionBusy((b) => ({ ...b, [`move-${targetTeam.id}-${member.email}`]: false }));
+        setAddErrors((e) => ({
+          ...e,
+          [targetTeam.id]: rmRes.error ?? "Could not remove member from source team.",
+        }));
+        return;
+      }
+    }
+
+    const addRes = await addMemberToTeam(targetTeam.id, member);
+    setActionBusy((b) => ({ ...b, [`move-${targetTeam.id}-${member.email}`]: false }));
+    if (!addRes.ok) {
+      setAddErrors((e) => ({
+        ...e,
+        [targetTeam.id]:
+          addRes.error ??
+          `Removed from "${sourceTeam.teamName}", but could not add to "${targetTeam.teamName}". Please add manually.`,
+      }));
+      await refresh(true);
+      return;
+    }
+
+    await refresh(true);
+    showToast(`Assigned ${member.name} to "${targetTeam.teamName}"`);
   };
 
   /* -------------------------- remove member -------------------------- */
@@ -493,11 +622,12 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
 
   const errText = (k: string) =>
     createErrors[k] ? (
-      <p className="mt-1 text-xs font-extrabold text-red-700">{createErrors[k]}</p>
+      <p className="mt-1 text-xs font-extrabold text-[#FCA5A5]">{createErrors[k]}</p>
     ) : null;
 
   const filters: { key: FilterKey; label: string; count: number }[] = [
     { key: "all", label: "All", count: teams.length },
+    { key: "needs-team", label: "Needs Team", count: stats.needsTeamCount },
     { key: "pending", label: "Pending", count: teams.length - stats.approvedCount },
     { key: "approved", label: "Approved", count: stats.approvedCount },
     { key: "verified", label: "Paid", count: stats.verifiedCount },
@@ -509,7 +639,7 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
     cn(
       "inline-flex items-center gap-1.5 rounded-full border-2 px-3 py-1.5 text-[11px] font-extrabold uppercase tracking-wider transition",
       active
-        ? "border-ink bg-leaf text-cream shadow-[2px_2px_0_#0c2b1b]"
+        ? "border-ink bg-leaf text-[#0B1020] shadow-[2px_2px_0_#050811]"
         : "border-ink/25 bg-paper text-ink/75 hover:border-ink hover:text-ink"
     );
 
@@ -520,8 +650,8 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
       aria-modal="true"
       aria-labelledby="admin-panel-title"
     >
-      <div className="absolute inset-0 bg-ink/80" onClick={onClose} />
-      <div className="relative flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-t-[1.75rem] border-2 border-ink bg-cream text-ink shadow-[8px_8px_0_#0c2b1b] sm:rounded-[1.75rem]">
+      <div className="absolute inset-0 bg-[#050811]/80 backdrop-blur-sm" onClick={onClose} />
+      <div className="relative flex max-h-[92dvh] w-full max-w-4xl flex-col overflow-hidden rounded-t-[1.75rem] border-2 border-ink bg-cream text-ink shadow-[8px_8px_0_#050811] sm:rounded-[1.75rem]">
         {/* sticky header */}
         <div className="flex shrink-0 flex-wrap items-center gap-2.5 border-b-2 border-ink bg-cream px-5 py-4 sm:px-7">
           <div className="flex min-w-0 items-center gap-2.5">
@@ -531,7 +661,7 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
             <h2 id="admin-panel-title" className="font-display text-lg font-black text-ink sm:text-xl">
               Admin Console
             </h2>
-            <span className="hidden -rotate-1 sticker px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-ink sm:inline-flex">
+            <span className="hidden -rotate-1 sticker px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-[#0B1020] sm:inline-flex">
               Organizer
             </span>
           </div>
@@ -541,7 +671,7 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
               type="button"
               onClick={() => void refresh(true)}
               disabled={refreshing}
-              className="inline-flex h-10 items-center gap-1.5 rounded-full border-2 border-ink bg-paper px-3.5 text-xs font-extrabold text-ink shadow-[2px_2px_0_#0c2b1b] transition hover:bg-leaf/10 disabled:opacity-60"
+              className="inline-flex h-10 items-center gap-1.5 rounded-full border-2 border-ink bg-paper px-3.5 text-xs font-extrabold text-ink shadow-[2px_2px_0_#050811] transition hover:bg-leaf/10 disabled:opacity-60"
             >
               <RefreshCw className={cn("h-3.5 w-3.5", refreshing && "animate-spin")} />
               <span className="hidden sm:inline">Refresh</span>
@@ -551,7 +681,7 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
               onClick={() => {
                 window.location.hash = "#scanner";
               }}
-              className="inline-flex h-10 items-center gap-1.5 rounded-full border-2 border-ink bg-paper px-3.5 text-xs font-extrabold text-ink shadow-[2px_2px_0_#0c2b1b] transition hover:bg-leaf/10"
+              className="inline-flex h-10 items-center gap-1.5 rounded-full border-2 border-ink bg-paper px-3.5 text-xs font-extrabold text-ink shadow-[2px_2px_0_#050811] transition hover:bg-leaf/10"
             >
               <Barcode className="h-4 w-4" />
               <span className="hidden sm:inline">Scanner</span>
@@ -560,7 +690,7 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
               type="button"
               onClick={onClose}
               aria-label="Close admin panel"
-              className="inline-flex h-11 min-w-[44px] items-center justify-center gap-1.5 rounded-full border-2 border-ink bg-paper px-3.5 text-xs font-extrabold text-ink shadow-[2px_2px_0_#0c2b1b] transition hover:bg-pink"
+              className="inline-flex h-11 min-w-[44px] items-center justify-center gap-1.5 rounded-full border-2 border-ink bg-paper px-3.5 text-xs font-extrabold text-ink shadow-[2px_2px_0_#050811] transition hover:bg-pink hover:text-[#0B1020]"
             >
               <span className="hidden sm:inline">Close</span>
               <X className="h-4 w-4" strokeWidth={2.5} />
@@ -568,8 +698,12 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
           </div>
         </div>
 
-        {/* scrollable body */}
-        <div className="flex-1 overflow-y-auto px-5 py-5 sm:px-7 sm:py-6">
+        {/* scrollable body — Lenis-isolated so mouse wheel & touch scroll smoothly */}
+        <div
+          data-lenis-prevent
+          className="flex-1 min-h-0 overflow-y-auto overscroll-contain safe-bottom px-4 py-5 sm:px-7 sm:py-6"
+          style={{ WebkitOverflowScrolling: "touch" }}
+        >
           <p className="text-xs font-semibold text-ink/65">
             {isSupabaseConfigured
               ? `Signed in as ${user?.email ?? "admin"} • Synced with Supabase`
@@ -577,8 +711,8 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
           </p>
 
           {loadError && (
-            <div className="mt-4 flex items-start gap-2.5 rounded-2xl border-2 border-red-600 bg-red-50 p-4 text-sm font-semibold text-red-800 shadow-[3px_3px_0_#0c2b1b]">
-              <AlertCircle className="mt-0.5 h-4.5 w-4.5 shrink-0 text-red-600" />
+            <div className="mt-4 flex items-start gap-2.5 rounded-2xl border-2 border-[#FCA5A5] bg-[#7F1D1D]/45 p-4 text-sm font-semibold text-[#FFF8E7] shadow-[3px_3px_0_#050811]">
+              <AlertCircle className="mt-0.5 h-4.5 w-4.5 shrink-0 text-[#FCA5A5]" />
               <span>{loadError}</span>
             </div>
           )}
@@ -592,12 +726,12 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
             <>
               {/* KPI stats */}
               <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                <div className="rounded-2xl border-2 border-ink bg-paper p-4 shadow-[3px_3px_0_#0c2b1b]">
+                <div className="rounded-2xl border-2 border-ink bg-paper p-4 shadow-[3px_3px_0_#050811]">
                   <p className="micro-label text-ink/60">Teams</p>
                   <p className="mt-1 font-display text-2xl font-black text-ink">{teams.length}</p>
                   <p className="text-xs font-medium text-ink/60">{stats.totalMembers} members</p>
                 </div>
-                <div className="rounded-2xl border-2 border-ink bg-paper p-4 shadow-[3px_3px_0_#0c2b1b]">
+                <div className="rounded-2xl border-2 border-ink bg-paper p-4 shadow-[3px_3px_0_#050811]">
                   <p className="micro-label text-ink/60">Approved</p>
                   <p className="mt-1 font-display text-2xl font-black text-leaf">
                     {stats.approvedCount}
@@ -606,14 +740,14 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
                     {teams.length - stats.approvedCount} pending
                   </p>
                 </div>
-                <div className="rounded-2xl border-2 border-ink bg-paper p-4 shadow-[3px_3px_0_#0c2b1b]">
+                <div className="rounded-2xl border-2 border-ink bg-paper p-4 shadow-[3px_3px_0_#050811]">
                   <p className="micro-label text-ink/60">Verified</p>
                   <p className="mt-1 font-display text-2xl font-black text-ink">
                     ₹{stats.verifiedFees}
                   </p>
                   <p className="text-xs font-medium text-ink/60">of ₹{stats.totalFees}</p>
                 </div>
-                <div className="rounded-2xl border-2 border-ink bg-paper p-4 shadow-[3px_3px_0_#0c2b1b]">
+                <div className="rounded-2xl border-2 border-ink bg-paper p-4 shadow-[3px_3px_0_#050811]">
                   <p className="micro-label text-ink/60">Checked In</p>
                   <p className="mt-1 font-display text-2xl font-black text-ink">
                     {stats.attendedCount}
@@ -621,6 +755,200 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
                   <p className="text-xs font-medium text-ink/60">of {teams.length} teams</p>
                 </div>
               </div>
+
+              {/* Registration Window / Hype Mode Control */}
+              <div className="mt-5 rounded-2xl border-2 border-[#F5C518]/60 bg-[#10172B] p-4 shadow-[4px_4px_0_#050811] sm:p-5">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <span
+                      className={cn(
+                        "flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border-2 border-[#0B1020]",
+                        regWin.closed ? "bg-[#FF5D5D] text-[#0B1020]" : "bg-[#10B981] text-[#0B1020]"
+                      )}
+                    >
+                      {regWin.closed ? <Lock className="h-4.5 w-4.5" /> : <Sparkles className="h-4.5 w-4.5" />}
+                    </span>
+                    <div>
+                      <p className="text-xs font-extrabold uppercase tracking-[0.14em] text-[#FFF8E7]">
+                        Registration Window
+                      </p>
+                      <p className="text-[11px] font-semibold text-[#FFF8E7]/70">
+                        {regWin.closed
+                          ? "CLOSED • Visitors see Hype / Opening Soon screen"
+                          : "OPEN • Visitors can register teams normally"}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => saveRegWin({ ...regWin, closed: !regWin.closed })}
+                    className={cn(
+                      "min-h-[40px] rounded-full border-2 border-[#0B1020] px-4 py-1.5 text-xs font-extrabold uppercase tracking-wider shadow-[2px_2px_0_#050811] transition",
+                      regWin.closed
+                        ? "bg-[#10B981] text-[#0B1020] hover:brightness-110"
+                        : "bg-[#FF5D5D] text-[#0B1020] hover:brightness-110"
+                    )}
+                  >
+                    {regWin.closed ? "Re-open Registration" : "Close for Hype"}
+                  </button>
+                </div>
+
+                {regWin.closed && (
+                  <div className="mt-4 grid gap-3 border-t border-[#FFF8E7]/15 pt-4 sm:grid-cols-2">
+                    <label className="block sm:col-span-2">
+                      <span className="mb-1 block text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#F5C518]">
+                        Hype Headline
+                      </span>
+                      <input
+                        value={regWin.headline}
+                        onChange={(e) => setRegWin((p) => ({ ...p, headline: e.target.value }))}
+                        placeholder="Registrations Opening Soon"
+                        className={inputCls()}
+                      />
+                    </label>
+                    <label className="block sm:col-span-2">
+                      <span className="mb-1 block text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#F5C518]">
+                        Hype Message
+                      </span>
+                      <input
+                        value={regWin.subtext}
+                        onChange={(e) => setRegWin((p) => ({ ...p, subtext: e.target.value }))}
+                        placeholder="Limited seats drop shortly..."
+                        className={inputCls()}
+                      />
+                    </label>
+                    <div className="sm:col-span-2">
+                      <span className="mb-1.5 block text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#22D3EE]">
+                        Countdown Target (Optional)
+                      </span>
+                      {(() => {
+                        const [datePart = "", timePart = ""] = (regWin.opensAt || "").split("T");
+                        const pad = (n: number) => String(n).padStart(2, "0");
+                        const toLocalVal = (d: Date) =>
+                          `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+                        const updateDate = (nextDate: string) => {
+                          if (!nextDate) {
+                            setRegWin((p) => ({ ...p, opensAt: "" }));
+                            return;
+                          }
+                          setRegWin((p) => ({
+                            ...p,
+                            opensAt: `${nextDate}T${timePart || "10:00"}`,
+                          }));
+                        };
+                        const updateTime = (nextTime: string) => {
+                          const baseDate =
+                            datePart ||
+                            (() => {
+                              const d = new Date();
+                              return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+                            })();
+                          if (!nextTime) return;
+                          setRegWin((p) => ({ ...p, opensAt: `${baseDate}T${nextTime}` }));
+                        };
+                        const setPresetHours = (hours: number) => {
+                          const d = new Date(Date.now() + hours * 3600000);
+                          d.setSeconds(0, 0);
+                          setRegWin((p) => ({ ...p, opensAt: toLocalVal(d) }));
+                        };
+                        const setTomorrow10 = () => {
+                          const d = new Date();
+                          d.setDate(d.getDate() + 1);
+                          d.setHours(10, 0, 0, 0);
+                          setRegWin((p) => ({ ...p, opensAt: toLocalVal(d) }));
+                        };
+                        return (
+                          <div className="space-y-2.5">
+                            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                              <input
+                                type="date"
+                                aria-label="Countdown opening date"
+                                value={datePart}
+                                onChange={(e) => updateDate(e.target.value)}
+                                style={{ colorScheme: "dark" }}
+                                className={cn(inputCls(), "min-h-[44px]")}
+                              />
+                              <input
+                                type="time"
+                                aria-label="Countdown opening time"
+                                value={timePart.slice(0, 5)}
+                                onChange={(e) => updateTime(e.target.value)}
+                                style={{ colorScheme: "dark" }}
+                                className={cn(inputCls(), "min-h-[44px]")}
+                              />
+                            </div>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {[
+                                ["+2 hrs", () => setPresetHours(2)],
+                                ["+6 hrs", () => setPresetHours(6)],
+                                ["Tomorrow 10 AM", setTomorrow10],
+                              ].map(([label, fn]) => (
+                                <button
+                                  key={label as string}
+                                  type="button"
+                                  onClick={fn as () => void}
+                                  className="rounded-full border border-[#22D3EE]/50 bg-[#102436] px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-[#22D3EE] transition hover:bg-[#22D3EE] hover:text-[#0B1020]"
+                                >
+                                  {label as string}
+                                </button>
+                              ))}
+                              {regWin.opensAt && (
+                                <button
+                                  type="button"
+                                  onClick={() => setRegWin((p) => ({ ...p, opensAt: "" }))}
+                                  className="rounded-full border border-[#FFF8E7]/25 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-[#FFF8E7]/70 hover:border-[#FF5D5D] hover:text-[#FF5D5D]"
+                                >
+                                  Clear
+                                </button>
+                              )}
+                            </div>
+                            {regWin.opensAt && !Number.isNaN(new Date(regWin.opensAt).getTime()) && (
+                              <p className="text-[11px] font-semibold text-[#10B981]">
+                                Opening at:{" "}
+                                {new Date(regWin.opensAt).toLocaleString("en-IN", {
+                                  dateStyle: "medium",
+                                  timeStyle: "short",
+                                })}
+                              </p>
+                            )}
+                          </div>
+                        );
+                      })()}
+                    </div>
+                    <div className="flex items-end">
+                      <button
+                        type="button"
+                        onClick={() => saveRegWin(regWin)}
+                        className="min-h-[44px] w-full rounded-xl border-2 border-[#0B1020] bg-[#F5C518] px-4 py-2 text-xs font-extrabold uppercase tracking-wider text-[#0B1020] shadow-[3px_3px_0_#050811] transition hover:bg-[#F9D448]"
+                      >
+                        Save Hype Settings
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {stats.needsTeamCount > 0 && (
+                <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-ink bg-sun/30 px-4 py-3.5 shadow-[3px_3px_0_#050811]">
+                  <div className="flex items-start gap-2.5 text-sm text-ink">
+                    <AlertCircle className="mt-0.5 h-4.5 w-4.5 shrink-0 text-ink" />
+                    <p className="font-semibold leading-snug">
+                      <span className="font-extrabold">
+                        {stats.needsTeamCount} incomplete team
+                        {stats.needsTeamCount > 1 ? "s" : ""}
+                      </span>{" "}
+                      passed the 2-hour invite window and need members assigned.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setFilter(filter === "needs-team" ? "all" : "needs-team")}
+                    className="shrink-0 rounded-full border-2 border-ink bg-cream px-3.5 py-1.5 text-xs font-extrabold text-ink shadow-[2px_2px_0_#050811] transition hover:bg-pink hover:text-[#0B1020]"
+                  >
+                    {filter === "needs-team" ? "Show All Teams" : "View Needs Team"}
+                  </button>
+                </div>
+              )}
 
               {/* toolbar: search + create toggle */}
               <div className="mt-6 flex flex-col gap-3 sm:flex-row">
@@ -638,10 +966,10 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
                   type="button"
                   onClick={() => setShowCreate((v) => !v)}
                   className={cn(
-                    "inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border-2 border-ink px-4 py-2.5 text-sm font-extrabold shadow-[3px_3px_0_#0c2b1b] transition",
+                    "inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border-2 border-ink px-4 py-2.5 text-sm font-extrabold shadow-[3px_3px_0_#050811] transition",
                     showCreate
-                      ? "bg-leaf text-cream hover:bg-leaf-deep"
-                      : "bg-paper text-ink hover:bg-pink"
+                      ? "bg-leaf text-[#0B1020] hover:bg-leaf-deep"
+                      : "bg-paper text-ink hover:bg-pink hover:text-[#0B1020]"
                   )}
                 >
                   <UserPlus className="h-4 w-4" />
@@ -669,7 +997,7 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
                 <form
                   onSubmit={handleCreate}
                   noValidate
-                  className="mt-5 rounded-2xl border-2 border-ink bg-paper p-5 shadow-[4px_4px_0_#0c2b1b]"
+                  className="mt-5 rounded-2xl border-2 border-ink bg-paper p-5 shadow-[4px_4px_0_#050811]"
                 >
                   <h3 className="flex items-center gap-2 font-display text-base font-black text-ink">
                     <UserPlus className="h-4.5 w-4.5 text-leaf" />
@@ -748,9 +1076,9 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
                               type="button"
                               onClick={() => setCreatePayMethod(m)}
                               className={cn(
-                                "flex-1 rounded-xl border-2 py-2 text-[11px] font-extrabold uppercase tracking-wider shadow-[2px_2px_0_#0c2b1b] transition",
+                                "flex-1 rounded-xl border-2 py-2 text-[11px] font-extrabold uppercase tracking-wider shadow-[2px_2px_0_#050811] transition",
                                 createPayMethod === m
-                                  ? "border-ink bg-leaf text-cream"
+                                  ? "border-ink bg-leaf text-[#0B1020]"
                                   : "border-ink/25 bg-cream text-ink/75 hover:border-ink hover:text-ink"
                               )}
                             >
@@ -790,9 +1118,9 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
                             type="button"
                             onClick={() => setMemberCount(n)}
                             className={cn(
-                              "h-9 w-11 rounded-xl border-2 font-display text-sm font-extrabold shadow-[2px_2px_0_#0c2b1b] transition",
+                              "h-9 w-11 rounded-xl border-2 font-display text-sm font-extrabold shadow-[2px_2px_0_#050811] transition",
                               memberCount === n
-                                ? "border-ink bg-leaf text-cream"
+                                ? "border-ink bg-leaf text-[#0B1020]"
                                 : "border-ink/25 bg-cream text-ink/75 hover:border-ink hover:text-ink"
                             )}
                           >
@@ -856,8 +1184,8 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
                     ))}
 
                     {createErrors.dup && (
-                      <p className="flex items-start gap-2 text-sm font-extrabold text-red-700">
-                        <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+                      <p className="flex items-start gap-2 text-sm font-extrabold text-[#FCA5A5]">
+                        <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#FCA5A5]" />
                         {createErrors.dup}
                       </p>
                     )}
@@ -865,7 +1193,7 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
                     <button
                       type="submit"
                       disabled={creating}
-                      className="flex w-full items-center justify-center gap-2 rounded-full border-2 border-ink bg-pink px-6 py-3.5 text-sm font-extrabold text-ink shadow-[4px_4px_0_#0c2b1b] transition hover:-translate-y-0.5 hover:shadow-[6px_6px_0_#0c2b1b] disabled:cursor-wait disabled:opacity-70"
+                      className="flex w-full items-center justify-center gap-2 rounded-full border-2 border-ink bg-pink px-6 py-3.5 text-sm font-extrabold text-[#0B1020] shadow-[4px_4px_0_#050811] transition hover:-translate-y-0.5 hover:shadow-[6px_6px_0_#050811] disabled:cursor-wait disabled:opacity-70"
                     >
                       <Check className="h-4 w-4" strokeWidth={3} />
                       {creating ? "Creating…" : "Create Team"}
@@ -898,7 +1226,7 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
                       return (
                         <div
                           key={t.id}
-                          className="rounded-2xl border-2 border-ink bg-paper p-4 shadow-[4px_4px_0_#0c2b1b] sm:p-5"
+                          className="rounded-2xl border-2 border-ink bg-paper p-4 shadow-[4px_4px_0_#050811] sm:p-5"
                         >
                           <div className="flex flex-wrap items-start justify-between gap-3">
                             <div className="min-w-0">
@@ -910,19 +1238,28 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
                                   className={cn(
                                     "rounded-full border px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider",
                                     t.approved
-                                      ? "border-leaf bg-leaf/15 text-leaf-deep"
+                                      ? "border-leaf bg-leaf/15 text-[#F5C518]"
                                       : "border-ink/25 bg-cream text-ink/65"
                                   )}
                                 >
                                   {t.approved ? "Approved" : "Pending"}
                                 </span>
+                                {needsAdminAssignment(t) ? (
+                                  <span className="rounded-full border border-ink bg-sun px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-ink">
+                                    Needs Assignment • {MAX_TEAM_SIZE - t.size} open
+                                  </span>
+                                ) : isTeamIncomplete(t.size) ? (
+                                  <span className="rounded-full border border-leaf/40 bg-leaf/10 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#F5C518]">
+                                    Forming ({adminWindowTimeLeft(t.createdAt)} left)
+                                  </span>
+                                ) : null}
                                 {t.attended && (
                                   <span className="rounded-full border border-ink bg-sun px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-ink">
                                     Checked In
                                   </span>
                                 )}
                               </div>
-                              <p className="mt-0.5 font-mono text-xs font-bold text-leaf-deep">
+                              <p className="mt-0.5 font-mono text-xs font-bold text-[#F5C518]">
                                 {t.id}
                                 <span className="ml-2 font-sans font-semibold text-ink/60">
                                   {t.size}/{MAX_TEAM_SIZE} seats • ₹{t.total} •{" "}
@@ -936,7 +1273,7 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
                                   type="button"
                                   onClick={() => void handleMarkAttendance(t)}
                                   disabled={actionBusy[`att-${t.id}`]}
-                                  className="rounded-full border-2 border-ink bg-cream px-3 py-1 text-[11px] font-extrabold text-ink transition hover:bg-leaf hover:text-cream disabled:opacity-60"
+                                  className="rounded-full border-2 border-ink bg-cream px-3 py-1 text-[11px] font-extrabold text-[#FFF8E7] transition hover:bg-leaf hover:text-[#0B1020] disabled:opacity-60"
                                 >
                                   Check In
                                 </button>
@@ -945,7 +1282,7 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
                                 type="button"
                                 onClick={() => void handleDeleteTeam(t.id, t.teamName)}
                                 aria-label={`Delete team ${t.teamName}`}
-                                className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-ink/25 text-ink/65 transition hover:border-red-600 hover:bg-red-50 hover:text-red-600"
+                                className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-ink/25 text-ink/65 transition hover:border-red-600 hover:bg-red-50 hover:text-[#FCA5A5]"
                               >
                                 <Trash2 className="h-3.5 w-3.5" />
                               </button>
@@ -954,7 +1291,7 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
 
                           <ul className="mt-4 space-y-1.5 text-sm">
                             <li className="flex flex-wrap items-center gap-2">
-                              <span className="rounded-full border border-ink/30 bg-leaf/10 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-leaf-deep">
+                              <span className="rounded-full border border-ink/30 bg-leaf/10 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#F5C518]">
                                 Leader
                               </span>
                               <span className="min-w-0 flex-1 break-all font-medium text-ink">
@@ -977,7 +1314,7 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
                                   onClick={() => void handleRemoveMember(t.id, m.email, m.name)}
                                   disabled={actionBusy[`rm-${t.id}-${m.email}`]}
                                   aria-label={`Remove ${m.name}`}
-                                  className="shrink-0 rounded-full p-1 text-ink/50 transition hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
+                                  className="shrink-0 rounded-full p-1 text-ink/50 transition hover:bg-red-50 hover:text-[#FCA5A5] disabled:opacity-50"
                                 >
                                   <X className="h-4 w-4" />
                                 </button>
@@ -995,6 +1332,63 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
                                   : t.paymentUTR
                                     ? `UTR ${t.paymentUTR}`
                                     : "No UTR submitted"}
+                                {t.paymentMethod !== "cash" && (() => {
+                                  const proof = getPaymentProof(t.id, t.paymentUTR);
+                                  if (!proof) return null;
+                                  const cleanEntered = digits(t.paymentUTR ?? "");
+                                  const isMatch = Boolean(proof.detectedUtr && cleanEntered && proof.detectedUtr === cleanEntered);
+                                  return (
+                                    <span className="mt-2 flex flex-wrap items-center gap-2 rounded-xl border border-[#FFF8E7]/20 bg-[#0B1020]/60 p-2">
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setProofLightbox({
+                                            src: proof.dataUrl,
+                                            teamName: t.teamName,
+                                            utr: t.paymentUTR,
+                                          })
+                                        }
+                                        className="group relative h-12 w-12 shrink-0 overflow-hidden rounded-lg border border-[#FFF8E7]/30"
+                                        title="View payment screenshot"
+                                      >
+                                        <img
+                                          src={proof.dataUrl}
+                                          alt={`Payment proof for ${t.teamName}`}
+                                          className="h-full w-full object-cover transition group-hover:scale-105"
+                                        />
+                                      </button>
+                                      <span className="min-w-0 flex-1 text-[11px] leading-snug">
+                                        {isMatch ? (
+                                          <span className="inline-flex items-center gap-1 rounded-full bg-[#10B981] px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#0B1020]">
+                                            <CheckCircle2 className="h-3 w-3" />
+                                            OCR UTR Match
+                                          </span>
+                                        ) : proof.detectedUtr ? (
+                                          <span className="inline-flex items-center gap-1 rounded-full bg-[#FF5D5D] px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#0B1020]">
+                                            <AlertCircle className="h-3 w-3" />
+                                            Mismatch: {proof.detectedUtr}
+                                          </span>
+                                        ) : (
+                                          <span className="inline-flex items-center gap-1 rounded-full border border-[#F5C518]/60 bg-[#F5C518]/15 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#F5C518]">
+                                            <Image className="h-3 w-3" />
+                                            Verify Manually
+                                          </span>
+                                        )}
+                                        <span className="mt-1 block">
+                                          <button
+                                            type="button"
+                                            disabled={rescanningProof[t.id]}
+                                            onClick={() => void handleRescanProof(t.id, t.paymentUTR, proof.dataUrl)}
+                                            className="inline-flex items-center gap-1 text-[10px] font-bold text-[#22D3EE] underline decoration-[#22D3EE]/50 hover:text-[#FFF8E7] disabled:opacity-50"
+                                          >
+                                            <ScanLine className="h-3 w-3" />
+                                            {rescanningProof[t.id] ? "Scanning…" : "Re-scan UTR (OCR)"}
+                                          </button>
+                                        </span>
+                                      </span>
+                                    </span>
+                                  );
+                                })()}
                                 {t.attended && t.attendedAt && (
                                   <span className="ml-2 text-ink/60">
                                     • Checked in {fmtIST(t.attendedAt)}
@@ -1008,8 +1402,8 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
                                 className={cn(
                                   "rounded-full border-2 px-3 py-1 text-[11px] font-extrabold transition disabled:opacity-60",
                                   t.paymentStatus === "verified"
-                                    ? "border-leaf bg-leaf/15 text-leaf-deep hover:bg-leaf/25"
-                                    : "border-ink/30 bg-cream text-ink/80 hover:border-leaf hover:text-leaf-deep"
+                                    ? "border-leaf bg-leaf/15 text-[#F5C518] hover:bg-leaf/25"
+                                    : "border-ink/30 bg-cream text-ink/80 hover:border-leaf hover:text-[#F5C518]"
                                 )}
                               >
                                 {t.paymentStatus === "verified"
@@ -1032,7 +1426,7 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
                               className={`${inputCls()} mt-3`}
                             />
                             {approvalErrors[t.id] && (
-                              <p className="mt-1.5 text-xs font-extrabold text-red-700">
+                              <p className="mt-1.5 text-xs font-extrabold text-[#FCA5A5]">
                                 {approvalErrors[t.id]}
                               </p>
                             )}
@@ -1041,7 +1435,7 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
                                 type="button"
                                 onClick={() => void handleApproveTeam(t)}
                                 disabled={approvalBusy[t.id]}
-                                className="rounded-full border-2 border-ink bg-pink px-4 py-2 text-[11px] font-extrabold text-ink shadow-[2px_2px_0_#0c2b1b] transition hover:-translate-y-0.5 disabled:cursor-wait disabled:opacity-70"
+                                className="rounded-full border-2 border-ink bg-pink px-4 py-2 text-[11px] font-extrabold text-[#0B1020] shadow-[2px_2px_0_#050811] transition hover:-translate-y-0.5 disabled:cursor-wait disabled:opacity-70"
                               >
                                 {approvalBusy[t.id]
                                   ? "Saving…"
@@ -1054,7 +1448,7 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
                                   type="button"
                                   onClick={() => void handleRevokeApproval(t)}
                                   disabled={approvalBusy[t.id]}
-                                  className="rounded-full border-2 border-ink bg-cream px-4 py-2 text-[11px] font-extrabold text-ink shadow-[2px_2px_0_#0c2b1b] transition hover:bg-red-50 hover:text-red-700 disabled:opacity-70"
+                                  className="rounded-full border-2 border-ink bg-cream px-4 py-2 text-[11px] font-extrabold text-ink shadow-[2px_2px_0_#050811] transition hover:bg-red-50 hover:text-[#FCA5A5] disabled:opacity-70"
                                 >
                                   Revoke Approval
                                 </button>
@@ -1104,7 +1498,7 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
                                 />
                               </div>
                               {addErrors[t.id] && (
-                                <p className="mt-1.5 text-xs font-extrabold text-red-700">
+                                <p className="mt-1.5 text-xs font-extrabold text-[#FCA5A5]">
                                   {addErrors[t.id]}
                                 </p>
                               )}
@@ -1112,11 +1506,106 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
                                 type="button"
                                 onClick={() => void handleAddMember(t.id)}
                                 disabled={actionBusy[`add-${t.id}`]}
-                                className="mt-2.5 inline-flex items-center gap-2 rounded-full border-2 border-ink bg-cream px-4 py-2 text-xs font-extrabold text-ink shadow-[2px_2px_0_#0c2b1b] transition hover:bg-leaf/15 disabled:opacity-70"
+                                className="mt-2.5 inline-flex items-center gap-2 rounded-full border-2 border-ink bg-cream px-4 py-2 text-xs font-extrabold text-ink shadow-[2px_2px_0_#050811] transition hover:bg-leaf/15 disabled:opacity-70"
                               >
                                 <UserPlus className="h-3.5 w-3.5" />
                                 Add Member
                               </button>
+                              {(() => {
+                                const assignable = teams.flatMap((srcTeam) => {
+                                  if (srcTeam.id === t.id || !isTeamIncomplete(srcTeam.size)) return [];
+                                  const items: { source: TeamPass; person: Person; isLeader: boolean }[] = [];
+                                  if (srcTeam.members.length === 0) {
+                                    items.push({
+                                      source: srcTeam,
+                                      person: {
+                                        name: srcTeam.leader.name,
+                                        email: srcTeam.leader.email,
+                                        phone: srcTeam.leader.phone,
+                                      },
+                                      isLeader: true,
+                                    });
+                                  } else {
+                                    srcTeam.members.forEach((mem) =>
+                                      items.push({ source: srcTeam, person: mem, isLeader: false })
+                                    );
+                                  }
+                                  return items;
+                                });
+                                if (assignable.length === 0) return null;
+                                return (
+                                  <>
+                                  <div className="mt-3 rounded-xl border border-[#22D3EE]/50 bg-[#102436]/90 p-3">
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                      <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#22D3EE]">
+                                        2-Hour Follow-up Status
+                                      </p>
+                                      <a
+                                        href={buildOutreachWhatsAppUrl(t.leader.phone, t.leader.name, t.teamName)}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="inline-flex items-center gap-1.5 rounded-full border border-[#0B1020] bg-[#25D366] px-3 py-1 text-[11px] font-extrabold text-[#0B1020] transition hover:brightness-110"
+                                      >
+                                        <MessageCircle className="h-3 w-3" />
+                                        WhatsApp Leader
+                                      </a>
+                                    </div>
+                                    <div className="mt-2 flex flex-wrap gap-1.5">
+                                      {(
+                                        [
+                                          ["pending", "Pending Contact"],
+                                          ["wants_team", "Wants Team"],
+                                          ["stay_solo", "Staying Solo"],
+                                        ] as [AllotPref, string][]
+                                      ).map(([val, lbl]) => {
+                                        const active = (allotPrefs[t.id] ?? "pending") === val;
+                                        return (
+                                          <button
+                                            key={val}
+                                            type="button"
+                                            onClick={() => updateAllotPref(t.id, val)}
+                                            className={cn(
+                                              "rounded-full border px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider transition",
+                                              active
+                                                ? val === "wants_team"
+                                                  ? "border-[#22D3EE] bg-[#22D3EE] text-[#0B1020]"
+                                                  : val === "stay_solo"
+                                                  ? "border-[#F5C518] bg-[#F5C518] text-[#0B1020]"
+                                                  : "border-[#FFF8E7] bg-[#FFF8E7] text-[#0B1020]"
+                                                : "border-[#FFF8E7]/25 bg-[#0B1020]/50 text-[#FFF8E7]/75 hover:border-[#FFF8E7]/60"
+                                            )}
+                                          >
+                                            {lbl}
+                                          </button>
+                                        );
+                                      })}
+                                    </div>
+                                  </div>
+                                  <div className="mt-3 rounded-xl border border-ink/20 bg-cream/80 p-3">
+                                    <p className="text-[11px] font-extrabold uppercase tracking-wider text-ink/65">
+                                      Quick-assign from other incomplete teams
+                                    </p>
+                                    <div className="mt-2 flex flex-wrap gap-1.5">
+                                      {assignable.map(({ source, person, isLeader }) => (
+                                        <button
+                                          key={`${source.id}-${person.email}`}
+                                          type="button"
+                                          disabled={actionBusy[`move-${t.id}-${person.email}`]}
+                                          onClick={() => void handleMoveMember(t, source, person, isLeader)}
+                                          className="inline-flex items-center gap-1 rounded-full border border-ink/30 bg-paper px-2.5 py-1 text-[11px] font-bold text-ink transition hover:border-leaf hover:bg-leaf/15 disabled:opacity-50"
+                                        >
+                                          <UserPlus className="h-3 w-3 text-leaf" />
+                                          {person.name}
+                                          <span className="text-ink/55">
+                                            ({source.teamName}{isLeader ? " • solo" : ""})
+                                          </span>
+                                        </button>
+                                      ))}
+                                    </div>
+                                  </div>
+                                  </>
+                                );
+                              })()}
                             </div>
                           )}
                         </div>
@@ -1132,7 +1621,7 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
                   type="button"
                   onClick={exportCSV}
                   disabled={teams.length === 0}
-                  className="inline-flex flex-1 items-center justify-center gap-2 rounded-full border-2 border-ink bg-pink px-4 py-3 text-sm font-extrabold text-ink shadow-[3px_3px_0_#0c2b1b] transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="inline-flex flex-1 items-center justify-center gap-2 rounded-full border-2 border-ink bg-pink px-4 py-3 text-sm font-extrabold text-[#0B1020] shadow-[3px_3px_0_#050811] transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <Download className="h-4 w-4" />
                   Export Full CSV
@@ -1141,7 +1630,7 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
                   type="button"
                   onClick={() => void handleClearAll()}
                   disabled={teams.length === 0}
-                  className="inline-flex items-center justify-center gap-2 rounded-full border-2 border-red-600 bg-red-50 px-4 py-3 text-sm font-extrabold text-red-700 shadow-[3px_3px_0_#0c2b1b] transition hover:-translate-y-0.5 hover:bg-red-100 disabled:opacity-45"
+                  className="inline-flex items-center justify-center gap-2 rounded-full border-2 border-[#FCA5A5] bg-[#7F1D1D]/50 px-4 py-3 text-sm font-extrabold text-[#FFF8E7] shadow-[3px_3px_0_#050811] transition hover:-translate-y-0.5 hover:bg-[#991B1B] disabled:opacity-45"
                 >
                   <Trash2 className="h-4 w-4" />
                   Clear All
@@ -1153,7 +1642,7 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
                       await signOut();
                       onClose();
                     }}
-                    className="inline-flex items-center justify-center gap-2 rounded-full border-2 border-ink bg-paper px-4 py-3 text-sm font-extrabold text-ink shadow-[3px_3px_0_#0c2b1b] transition hover:-translate-y-0.5 hover:bg-leaf/10"
+                    className="inline-flex items-center justify-center gap-2 rounded-full border-2 border-ink bg-paper px-4 py-3 text-sm font-extrabold text-ink shadow-[3px_3px_0_#050811] transition hover:-translate-y-0.5 hover:bg-leaf/10"
                   >
                     <LogOut className="h-4 w-4" />
                     Sign Out
@@ -1164,14 +1653,53 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
           )}
         </div>
 
+        {proofLightbox && (
+          <div
+            className="fixed inset-0 z-[130] flex items-center justify-center bg-[#050811]/90 p-4 backdrop-blur-sm"
+            onClick={() => setProofLightbox(null)}
+            role="dialog"
+            aria-modal="true"
+          >
+            <div
+              className="relative max-h-[90dvh] w-full max-w-lg overflow-hidden rounded-2xl border-2 border-[#F5C518] bg-[#141B34] p-4 shadow-[8px_8px_0_#050811]"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="truncate font-display text-base font-black text-[#FFF8E7]">
+                    {proofLightbox.teamName}
+                  </p>
+                  {proofLightbox.utr && (
+                    <p className="font-mono text-xs font-bold text-[#22D3EE]">
+                      Entered UTR: {proofLightbox.utr}
+                    </p>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setProofLightbox(null)}
+                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 border-[#FFF8E7]/30 bg-[#0B1020] text-[#FFF8E7] hover:border-[#F5C518]"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <img
+                src={proofLightbox.src}
+                alt={`Payment screenshot for ${proofLightbox.teamName}`}
+                className="max-h-[70dvh] w-full rounded-xl bg-black/40 object-contain"
+              />
+            </div>
+          </div>
+        )}
+
         {toast && (
           <div className="pointer-events-none fixed bottom-6 left-1/2 z-[110] -translate-x-1/2">
             <div
               className={cn(
-                "flex items-center gap-2 rounded-full border-2 px-4 py-2.5 text-sm font-extrabold shadow-[4px_4px_0_#0c2b1b]",
+                "flex items-center gap-2 rounded-full border-2 px-4 py-2.5 text-sm font-extrabold shadow-[4px_4px_0_#050811]",
                 toastError
                   ? "border-red-700 bg-red-50 text-red-800"
-                  : "border-ink bg-leaf text-cream"
+                  : "border-ink bg-leaf text-[#0B1020]"
               )}
             >
               {toastError ? (

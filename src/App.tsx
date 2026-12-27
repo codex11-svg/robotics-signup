@@ -8,17 +8,10 @@ import Stats from "./components/Stats";
 import Roadmap from "./components/Roadmap";
 import Schedule from "./components/Schedule";
 import Highlights from "./components/Highlights";
-import GalleryMarquee from "./components/GalleryMarquee";
-import Visit from "./components/Visit";
-import PrepHub from "./components/PrepHub";
 import Pricing from "./components/Pricing";
-import EyantraLab from "./components/EyantraLab";
 import JoinPaths from "./components/JoinPaths";
 import RegistrationLauncher from "./components/RegistrationLauncher";
-import FAQ from "./components/FAQ";
-import FinalCTA from "./components/FinalCTA";
 import Organizer from "./components/Organizer";
-import Footer from "./components/Footer";
 import MobileCTA from "./components/MobileCTA";
 import ScrollProvider from "./components/ScrollProvider";
 import ScrollTop from "./components/ScrollTop";
@@ -34,6 +27,13 @@ import {
 } from "./lib/teamJoin";
 
 /* Code-split heavy overlays so html5-qrcode and admin tooling never slow the landing page */
+const GalleryMarquee = lazy(() => import("./components/GalleryMarquee"));
+const Visit = lazy(() => import("./components/Visit"));
+const PrepHub = lazy(() => import("./components/PrepHub"));
+const EyantraLab = lazy(() => import("./components/EyantraLab"));
+const FAQ = lazy(() => import("./components/FAQ"));
+const FinalCTA = lazy(() => import("./components/FinalCTA"));
+const Footer = lazy(() => import("./components/Footer"));
 const JoinTeam = lazy(() => import("./components/JoinTeam"));
 const AcceptReceipt = lazy(() => import("./components/AcceptReceipt"));
 const AdminPanel = lazy(() => import("./components/AdminPanel"));
@@ -56,9 +56,9 @@ function OverlayFallback({ label }: { label: string }) {
     <div
       role="status"
       aria-live="polite"
-      className="fixed inset-0 z-[70] flex items-center justify-center bg-ink/80 backdrop-blur-sm"
+      className="fixed inset-0 z-[70] flex items-center justify-center bg-[#050811]/80 backdrop-blur-sm"
     >
-      <div className="inline-flex items-center gap-3 rounded-full border-2 border-ink bg-pink px-5 py-3 text-xs font-extrabold uppercase text-ink shadow-[3px_3px_0_#0c2b1b]">
+      <div className="inline-flex items-center gap-3 rounded-full border-2 border-ink bg-pink px-5 py-3 text-xs font-extrabold uppercase text-[#0B1020] shadow-[3px_3px_0_#050811]">
         <span className="h-2 w-2 rounded-full bg-leaf animate-blink" />
         {label}
       </div>
@@ -133,7 +133,7 @@ function Site() {
   };
 
   return (
-    <div className="relative min-h-screen bg-paper font-sans text-ink">
+    <div className="relative min-h-[100dvh] overflow-x-clip bg-paper font-sans text-ink">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-full focus:bg-accent focus:px-4 focus:py-2 focus:text-sm focus:font-extrabold focus:text-obsidian"
@@ -144,7 +144,7 @@ function Site() {
       <PCBBackground />
       <Navbar />
 
-      <main id="main-content" className="relative z-10">
+      <main id="main-content" className="relative z-10 mx-auto w-full max-w-[1440px]">
         <Hero />
         <Ticker />
         <div className="section-defer">
@@ -163,37 +163,37 @@ function Site() {
           <Highlights />
         </div>
         <div className="section-defer">
-          <GalleryMarquee />
+          <Suspense fallback={null}><GalleryMarquee /></Suspense>
         </div>
         <div className="section-defer">
-          <Visit />
+          <Suspense fallback={null}><Visit /></Suspense>
         </div>
         <div className="section-defer">
           <Organizer />
         </div>
         <div className="section-defer">
-          <PrepHub />
+          <Suspense fallback={null}><PrepHub /></Suspense>
         </div>
         <div className="section-defer">
           <Pricing />
         </div>
         <div className="section-defer">
-          <EyantraLab />
+          <Suspense fallback={null}><EyantraLab /></Suspense>
         </div>
         <div className="section-defer">
           <JoinPaths />
         </div>
         <RegistrationLauncher />
         <div className="section-defer">
-          <FAQ />
+          <Suspense fallback={null}><FAQ /></Suspense>
         </div>
         <div className="section-defer">
-          <FinalCTA />
+          <Suspense fallback={null}><FinalCTA /></Suspense>
         </div>
       </main>
 
       <div className="relative z-10 section-defer">
-        <Footer />
+        <Suspense fallback={null}><Footer /></Suspense>
       </div>
 
       <MobileCTA />

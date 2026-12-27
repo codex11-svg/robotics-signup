@@ -37,7 +37,7 @@ const KIT_CARDS = [
     alt: "Trophies for teams competing in the Mystery Box challenge",
     title: "Mystery Box Trophies",
     desc: "Compete for podium recognition at the Test & Challenge.",
-    tone: "green" as const,
+    tone: "coral" as const,
   },
   {
     icon: Cpu,
@@ -45,31 +45,45 @@ const KIT_CARDS = [
     alt: "Hardware prompting with AI and robotic arm components",
     title: "Hardware Prompting",
     desc: "Use AI to design and interface real hardware components.",
-    tone: "accent" as const,
+    tone: "violet" as const,
   },
 ];
 
 const CARD_STYLES = {
   green: {
-    article: "bg-leaf text-cream shadow-[6px_6px_0_#ff7847]",
-    gradient: "from-leaf/45",
-    badge: "bg-pink text-ink",
-    title: "text-cream",
-    desc: "text-cream/90",
+    article: "bg-[#10B981] text-[#0B1020] shadow-[6px_6px_0_#050811]",
+    gradient: "from-[#10B981]/45",
+    badge: "bg-[#0B1020] text-[#10B981]",
+    title: "text-[#0B1020]",
+    desc: "text-[#0B1020]/85",
   },
   accent: {
-    article: "bg-pink text-ink shadow-[6px_6px_0_#045c2c]",
-    gradient: "from-pink/40",
-    badge: "bg-leaf text-cream",
-    title: "text-ink",
-    desc: "text-ink/85",
+    article: "bg-[#F5C518] text-[#0B1020] shadow-[6px_6px_0_#050811]",
+    gradient: "from-[#F5C518]/45",
+    badge: "bg-[#0B1020] text-[#F5C518]",
+    title: "text-[#0B1020]",
+    desc: "text-[#0B1020]/85",
   },
   sun: {
-    article: "bg-sun text-ink shadow-[6px_6px_0_#045c2c]",
-    gradient: "from-sun/40",
-    badge: "bg-leaf text-cream",
-    title: "text-ink",
-    desc: "text-ink/85",
+    article: "bg-[#22D3EE] text-[#0B1020] shadow-[6px_6px_0_#050811]",
+    gradient: "from-[#22D3EE]/45",
+    badge: "bg-[#0B1020] text-[#22D3EE]",
+    title: "text-[#0B1020]",
+    desc: "text-[#0B1020]/85",
+  },
+  coral: {
+    article: "bg-[#FF5D5D] text-[#0B1020] shadow-[6px_6px_0_#050811]",
+    gradient: "from-[#FF5D5D]/45",
+    badge: "bg-[#0B1020] text-[#FFF8E7]",
+    title: "text-[#0B1020]",
+    desc: "text-[#0B1020]/90",
+  },
+  violet: {
+    article: "bg-[#A78BFA] text-[#0B1020] shadow-[6px_6px_0_#050811]",
+    gradient: "from-[#A78BFA]/45",
+    badge: "bg-[#0B1020] text-[#FFF8E7]",
+    title: "text-[#0B1020]",
+    desc: "text-[#0B1020]/90",
   },
 } as const;
 
@@ -111,7 +125,7 @@ export default function Highlights() {
                   />
                   <div
                     className={cn(
-                      "absolute left-4 top-4 flex h-11 w-11 items-center justify-center rounded-xl border-2 border-ink shadow-[3px_3px_0_#0c2b1b] icon-square",
+                      "absolute left-4 top-4 flex h-11 w-11 items-center justify-center rounded-xl border-2 border-ink shadow-[3px_3px_0_#050811] icon-square",
                       s.badge
                     )}
                   >
@@ -119,7 +133,7 @@ export default function Highlights() {
                   </div>
                   <span
                     className={cn(
-                      "absolute bottom-3 right-3 rounded-full border-2 border-ink px-3 py-0.5 text-[10px] font-extrabold uppercase tracking-[0.2em] shadow-[2px_2px_0_#0c2b1b]",
+                      "absolute bottom-3 right-3 rounded-full border-2 border-ink px-3 py-0.5 text-[10px] font-extrabold uppercase tracking-[0.2em] shadow-[2px_2px_0_#050811]",
                       s.badge
                     )}
                   >

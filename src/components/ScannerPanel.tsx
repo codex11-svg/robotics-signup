@@ -299,7 +299,7 @@ export default function ScannerPanel({ onClose }: { onClose: () => void }) {
     cn(
       "rounded-full border-2 px-3 py-1.5 text-[11px] font-extrabold uppercase tracking-wider transition",
       active
-        ? "border-ink bg-leaf text-cream shadow-[2px_2px_0_#0c2b1b]"
+        ? "border-ink bg-leaf text-[#0B1020] shadow-[2px_2px_0_#050811]"
         : "border-ink/30 bg-paper text-ink/75 hover:border-ink hover:text-ink"
     );
 
@@ -311,11 +311,11 @@ export default function ScannerPanel({ onClose }: { onClose: () => void }) {
       aria-labelledby="scanner-panel-title"
     >
       <div className="absolute inset-0 bg-ink/80" onClick={onClose} />
-      <div className="relative flex max-h-[94dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-[1.75rem] border-2 border-ink bg-cream shadow-[8px_8px_0_#0c2b1b] sm:rounded-[1.75rem]">
+      <div className="relative flex max-h-[94dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-[1.75rem] border-2 border-ink bg-cream shadow-[8px_8px_0_#050811] sm:rounded-[1.75rem]">
         {/* Header */}
         <div className="flex shrink-0 items-center justify-between gap-3 border-b-2 border-ink bg-paper px-5 py-4 sm:px-6">
           <div className="flex min-w-0 items-center gap-2.5">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border-2 border-ink bg-leaf text-cream shadow-[2px_2px_0_#0c2b1b]">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border-2 border-ink bg-leaf text-[#0B1020] shadow-[2px_2px_0_#050811]">
               <Barcode className="h-5 w-5" />
             </span>
             <div className="min-w-0">
@@ -344,7 +344,7 @@ export default function ScannerPanel({ onClose }: { onClose: () => void }) {
                   window.location.hash = "#admin";
                 }}
                 aria-label="Back to Admin Console"
-                className="inline-flex h-10 items-center gap-1.5 rounded-full border-2 border-ink bg-paper px-3 text-xs font-extrabold text-ink shadow-[2px_2px_0_#0c2b1b] transition hover:bg-leaf/15"
+                className="inline-flex h-10 items-center gap-1.5 rounded-full border-2 border-ink bg-paper px-3 text-xs font-extrabold text-ink shadow-[2px_2px_0_#050811] transition hover:bg-leaf/15"
               >
                 <ShieldCheck className="h-4 w-4 text-leaf" />
                 <span className="hidden sm:inline">Admin</span>
@@ -354,7 +354,7 @@ export default function ScannerPanel({ onClose }: { onClose: () => void }) {
               type="button"
               onClick={onClose}
               aria-label="Close scanner panel"
-              className="inline-flex h-10 min-w-[40px] shrink-0 items-center justify-center rounded-full border-2 border-ink bg-cream text-ink shadow-[2px_2px_0_#0c2b1b] transition hover:bg-pink"
+              className="inline-flex h-10 min-w-[40px] shrink-0 items-center justify-center rounded-full border-2 border-ink bg-cream text-ink shadow-[2px_2px_0_#050811] transition hover:bg-pink hover:text-[#0B1020]"
             >
               <X className="h-5 w-5" strokeWidth={2.5} />
             </button>
@@ -371,7 +371,7 @@ export default function ScannerPanel({ onClose }: { onClose: () => void }) {
               type="button"
               onClick={() => void refresh(true)}
               disabled={refreshing}
-              className="inline-flex items-center gap-1.5 rounded-full border-2 border-ink bg-paper px-3 py-1.5 text-xs font-extrabold text-ink shadow-[2px_2px_0_#0c2b1b] transition hover:bg-pink disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 rounded-full border-2 border-ink bg-paper px-3 py-1.5 text-xs font-extrabold text-ink shadow-[2px_2px_0_#050811] transition hover:bg-pink hover:text-[#0B1020] disabled:opacity-60"
             >
               <RefreshCw className={cn("h-3.5 w-3.5", refreshing && "animate-spin")} />
               Refresh
@@ -379,8 +379,8 @@ export default function ScannerPanel({ onClose }: { onClose: () => void }) {
           </div>
 
           {loadError && (
-            <div className="mt-4 flex items-start gap-2 rounded-2xl border-2 border-red-600/50 bg-red-600/10 p-3.5 text-sm font-semibold text-red-700">
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+            <div className="mt-4 flex items-start gap-2 rounded-2xl border-2 border-[#FCA5A5]/70 bg-[#7F1D1D]/40 p-3.5 text-sm font-semibold text-[#FCA5A5]">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#FCA5A5]" />
               <span>{loadError}</span>
             </div>
           )}
@@ -394,9 +394,9 @@ export default function ScannerPanel({ onClose }: { onClose: () => void }) {
                 void stopCamera();
               }}
               className={cn(
-                "inline-flex items-center justify-center gap-2 rounded-xl border-2 border-ink px-3 py-3 text-xs font-extrabold shadow-[2px_2px_0_#0c2b1b] transition",
+                "inline-flex items-center justify-center gap-2 rounded-xl border-2 border-ink px-3 py-3 text-xs font-extrabold shadow-[2px_2px_0_#050811] transition",
                 !useCamera
-                  ? "bg-leaf text-cream"
+                  ? "bg-leaf text-[#0B1020]"
                   : "bg-paper text-ink hover:bg-ink/5"
               )}
             >
@@ -412,9 +412,9 @@ export default function ScannerPanel({ onClose }: { onClose: () => void }) {
               }}
               disabled={cameraStarting}
               className={cn(
-                "inline-flex items-center justify-center gap-2 rounded-xl border-2 border-ink px-3 py-3 text-xs font-extrabold shadow-[2px_2px_0_#0c2b1b] transition disabled:cursor-wait disabled:opacity-60",
+                "inline-flex items-center justify-center gap-2 rounded-xl border-2 border-ink px-3 py-3 text-xs font-extrabold shadow-[2px_2px_0_#050811] transition disabled:cursor-wait disabled:opacity-60",
                 useCamera
-                  ? "bg-pink text-ink"
+                  ? "bg-pink text-[#0B1020]"
                   : "bg-paper text-ink hover:bg-pink/30"
               )}
             >
@@ -435,7 +435,7 @@ export default function ScannerPanel({ onClose }: { onClose: () => void }) {
               type="button"
               onClick={() => fileInputRef.current?.click()}
               disabled={uploadingQr}
-              className="inline-flex items-center justify-center gap-2 rounded-xl border-2 border-ink bg-paper px-3 py-3 text-xs font-extrabold text-ink shadow-[2px_2px_0_#0c2b1b] transition hover:bg-sun/40 disabled:opacity-60"
+              className="inline-flex items-center justify-center gap-2 rounded-xl border-2 border-ink bg-paper px-3 py-3 text-xs font-extrabold text-ink shadow-[2px_2px_0_#050811] transition hover:bg-sun/40 disabled:opacity-60"
             >
               <ImageUp className="h-4 w-4 shrink-0" />
               {uploadingQr ? "Reading…" : "Upload QR"}
@@ -454,8 +454,8 @@ export default function ScannerPanel({ onClose }: { onClose: () => void }) {
           <div id="qr-file-reader" className="hidden" />
 
           {cameraError && (
-            <p className="mt-3 flex items-start gap-2 rounded-xl border-2 border-red-600/40 bg-red-600/10 p-3 text-xs font-bold text-red-700">
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+            <p className="mt-3 flex items-start gap-2 rounded-xl border-2 border-[#FCA5A5]/60 bg-[#7F1D1D]/40 p-3 text-xs font-bold text-[#FCA5A5]">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#FCA5A5]" />
               <span>{cameraError}</span>
             </p>
           )}
@@ -463,10 +463,10 @@ export default function ScannerPanel({ onClose }: { onClose: () => void }) {
           {/* Live camera QR scanner view */}
           {useCamera && (
             <div className="mt-5">
-              <div className="relative mx-auto flex max-w-[360px] items-center justify-center overflow-hidden rounded-[1.5rem] border-2 border-ink bg-ink shadow-[4px_4px_0_#0c2b1b]">
+              <div className="relative mx-auto flex max-w-[360px] items-center justify-center overflow-hidden rounded-[1.5rem] border-2 border-ink bg-ink shadow-[4px_4px_0_#050811]">
                 <div id="qr-reader" className="w-full min-h-[260px]" />
                 {!cameraReady && !cameraError && (
-                  <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-ink/90 text-cream">
+                  <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-ink/90 text-[#FFF8E7]">
                     <RotateCcw className="h-7 w-7 animate-spin text-pink" />
                     <p className="text-sm font-bold">Starting camera…</p>
                   </div>
@@ -500,15 +500,15 @@ export default function ScannerPanel({ onClose }: { onClose: () => void }) {
                   type="button"
                   onClick={() => void processScannedId(scanId)}
                   disabled={scanning || !scanId.trim()}
-                  className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full border-2 border-ink bg-pink px-5 py-3 text-sm font-extrabold text-ink shadow-[3px_3px_0_#0c2b1b] transition hover:-translate-y-0.5 hover:bg-pink-soft disabled:opacity-50"
+                  className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full border-2 border-ink bg-pink px-5 py-3 text-sm font-extrabold text-white shadow-[3px_3px_0_#050811] transition hover:-translate-y-0.5 hover:bg-pink-soft disabled:opacity-50"
                 >
                   <Barcode className="h-4 w-4" />
                   {scanning ? "Marking…" : "Check In"}
                 </button>
               </div>
               {scanError && (
-                <p className="mt-2.5 flex items-start gap-2 rounded-xl border-2 border-red-600/40 bg-red-600/10 p-3 text-xs font-bold text-red-700">
-                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+                <p className="mt-2.5 flex items-start gap-2 rounded-xl border-2 border-[#FCA5A5]/60 bg-[#7F1D1D]/40 p-3 text-xs font-bold text-[#FCA5A5]">
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#FCA5A5]" />
                   <span>{scanError}</span>
                 </p>
               )}
@@ -517,9 +517,9 @@ export default function ScannerPanel({ onClose }: { onClose: () => void }) {
 
           {/* Last checked-in verification card */}
           {lastScanned && (
-            <div className="mt-5 rounded-2xl border-2 border-ink bg-leaf/15 p-4 shadow-[3px_3px_0_#0c2b1b]">
+            <div className="mt-5 rounded-2xl border-2 border-ink bg-leaf/15 p-4 shadow-[3px_3px_0_#050811]">
               <div className="flex items-start gap-3">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 border-ink bg-leaf text-cream">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 border-ink bg-leaf text-[#0B1020]">
                   <Check className="h-5 w-5" strokeWidth={3} />
                 </span>
                 <div className="min-w-0 flex-1 text-sm">
@@ -537,8 +537,8 @@ export default function ScannerPanel({ onClose }: { onClose: () => void }) {
                         className={cn(
                           "rounded-full border-2 px-2.5 py-0.5",
                           scannedFull.paymentStatus === "verified"
-                            ? "border-leaf bg-leaf text-cream"
-                            : "border-red-600 bg-red-600/15 text-red-700"
+                            ? "border-leaf bg-leaf text-[#0B1020]"
+                            : "border-red-600 bg-red-600/15 text-[#FCA5A5]"
                         )}
                       >
                         Payment: {scannedFull.paymentStatus}
@@ -571,7 +571,7 @@ export default function ScannerPanel({ onClose }: { onClose: () => void }) {
                 type="button"
                 onClick={exportAttendanceCSV}
                 disabled={teams.length === 0}
-                className="inline-flex items-center gap-1.5 rounded-full border-2 border-ink bg-paper px-3 py-1.5 text-xs font-extrabold text-ink shadow-[2px_2px_0_#0c2b1b] transition hover:bg-sun/40 disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-full border-2 border-ink bg-paper px-3 py-1.5 text-xs font-extrabold text-ink shadow-[2px_2px_0_#050811] transition hover:bg-sun/40 disabled:opacity-50"
               >
                 <Download className="h-3.5 w-3.5" />
                 Export CSV
@@ -613,7 +613,7 @@ export default function ScannerPanel({ onClose }: { onClose: () => void }) {
                   <div
                     key={t.id}
                     className={cn(
-                      "flex items-center justify-between gap-3 rounded-2xl border-2 border-ink px-3.5 py-3 shadow-[2px_2px_0_#0c2b1b]",
+                      "flex items-center justify-between gap-3 rounded-2xl border-2 border-ink px-3.5 py-3 shadow-[2px_2px_0_#050811]",
                       t.attended ? "bg-leaf/15" : "bg-paper"
                     )}
                   >
@@ -626,7 +626,7 @@ export default function ScannerPanel({ onClose }: { onClose: () => void }) {
                       </p>
                     </div>
                     {t.attended ? (
-                      <span className="shrink-0 rounded-full border-2 border-ink bg-leaf px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-cream">
+                      <span className="shrink-0 rounded-full border-2 border-ink bg-leaf px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-[#0B1020]">
                         Checked In
                       </span>
                     ) : (
@@ -634,7 +634,7 @@ export default function ScannerPanel({ onClose }: { onClose: () => void }) {
                         type="button"
                         onClick={() => void processScannedId(t.id, `Checked in ${t.teamName}`)}
                         disabled={scanning}
-                        className="shrink-0 rounded-full border-2 border-ink bg-pink px-3.5 py-1.5 text-[11px] font-extrabold text-ink shadow-[2px_2px_0_#0c2b1b] transition hover:-translate-y-0.5 hover:bg-pink-soft disabled:opacity-50"
+                        className="shrink-0 rounded-full border-2 border-ink bg-pink px-3.5 py-1.5 text-[11px] font-extrabold text-white shadow-[2px_2px_0_#050811] transition hover:-translate-y-0.5 hover:bg-pink-soft disabled:opacity-50"
                       >
                         Check In
                       </button>
@@ -654,7 +654,7 @@ export default function ScannerPanel({ onClose }: { onClose: () => void }) {
                   await signOut();
                   onClose();
                 }}
-                className="inline-flex items-center justify-center gap-2 rounded-full border-2 border-ink bg-paper px-5 py-2.5 text-sm font-extrabold text-ink shadow-[3px_3px_0_#0c2b1b] transition hover:bg-pink"
+                className="inline-flex items-center justify-center gap-2 rounded-full border-2 border-ink bg-paper px-5 py-2.5 text-sm font-extrabold text-ink shadow-[3px_3px_0_#050811] transition hover:bg-pink hover:text-[#0B1020]"
               >
                 <LogOut className="h-4 w-4" />
                 Sign Out
@@ -665,7 +665,7 @@ export default function ScannerPanel({ onClose }: { onClose: () => void }) {
 
         {toast && (
           <div className="pointer-events-none fixed bottom-6 left-1/2 z-[110] -translate-x-1/2">
-            <div className="flex items-center gap-2 rounded-full border-2 border-ink bg-cream px-4 py-2.5 text-sm font-extrabold text-ink shadow-[4px_4px_0_#0c2b1b]">
+            <div className="flex items-center gap-2 rounded-full border-2 border-ink bg-cream px-4 py-2.5 text-sm font-extrabold text-ink shadow-[4px_4px_0_#050811]">
               <Check className="h-4 w-4 text-leaf" strokeWidth={3} />
               {toast}
             </div>

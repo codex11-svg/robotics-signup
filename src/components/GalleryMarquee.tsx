@@ -29,11 +29,11 @@ export default function GalleryMarquee() {
               <img
                 src={img.src}
                 alt={img.label}
-                className="aspect-[4/3] w-full rounded-[1.5rem] border-2 border-ink object-cover shadow-[6px_6px_0_#0C2B1B]"
+                className="aspect-[4/3] w-full rounded-[1.5rem] border-2 border-ink object-cover shadow-[6px_6px_0_#050811]"
                 loading="lazy"
                 decoding="async"
               />
-              <figcaption className="absolute bottom-3 left-3 -rotate-2 rounded-full border-2 border-ink bg-pink px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider text-ink">
+              <figcaption className="absolute bottom-3 left-3 -rotate-2 rounded-full border-2 border-ink bg-pink px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider text-[#0B1020]">
                 {img.label}
               </figcaption>
             </figure>

@@ -23,7 +23,7 @@ const PILLARS = [
   {
     icon: Handshake,
     title: "Elite Club (ECS, AIKTC)",
-    desc: "Organized by Elite Club at the Electronics & Computer Science Engineering Department, Anjuman Islam Kalsekar Technical Campus, for students who want to learn, build and create.",
+    desc: "Organized by Elite Club at the Electronics & Computer Science Engineering Department, Anjuman-I-Islam’s Kalsekar Technical Campus, for students who want to learn, build and create.",
   },
 ];
 
@@ -48,7 +48,7 @@ export default function Organizer() {
           {PILLARS.map((p) => (
             <motion.div key={p.title} {...cardMotionProps()}>
               <div className="group border-t-2 border-t-ink pt-7">
-                <div className="p-1.5 rounded-md bg-leaf border-2 border-ink shadow-[2px_2px_0_#0c2b1b] text-leaf icon-square">
+                <div className="p-1.5 rounded-md bg-leaf border-2 border-ink shadow-[2px_2px_0_#050811] text-leaf icon-square">
                   <p.icon className="h-5 w-5" />
                 </div>
                 <h3 className="mt-4 font-display font-black leading-[1.03] text-ink">{p.title}</h3>
@@ -70,7 +70,7 @@ export default function Organizer() {
             </p>
             <a
               href="#register"
-              className="inline-flex shrink-0 items-center gap-2 border-2 border-ink bg-cream px-5 py-2.5 text-[12px] font-extrabold uppercase tracking-[0.16em] text-ink shadow-[3px_3px_0_#0c2b1b] transition hover:-translate-y-1 hover:shadow-[5px_5px_0_#0c2b1b] hover:bg-pink"
+              className="inline-flex shrink-0 items-center gap-2 border-2 border-ink bg-cream px-5 py-2.5 text-[12px] font-extrabold uppercase tracking-[0.16em] text-ink shadow-[3px_3px_0_#050811] transition hover:-translate-y-1 hover:shadow-[5px_5px_0_#050811] hover:bg-pink hover:text-[#0B1020]"
             >
               Register for Engineer Mode
               <ExternalLink className="h-3.5 w-3.5 fill-ink" />

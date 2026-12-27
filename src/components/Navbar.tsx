@@ -51,14 +51,14 @@ export default function Navbar() {
       className={cn(
         "fixed inset-x-0 top-0 z-50 transition-all duration-300",
         scrolled
-          ? "border-b-2 border-b-ink bg-paper/90 shadow-[0_8px_24px_rgba(4,92,44,0.12)] backdrop-blur-md"
+          ? "border-b-2 border-b-ink bg-paper/90 shadow-[0_8px_24px_rgba(5,8,17,0.45)] backdrop-blur-md"
           : "border-b-2 border-b-transparent bg-transparent"
       )}
     >
       <nav className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5 sm:px-8">
         {/* brand */}
         <a href="#overview" className="group flex items-center gap-2">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl border-2 border-ink bg-cream p-1 shadow-[2px_2px_0_#0c2b1b] transition-transform duration-300 group-hover:rotate-6">
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl border-2 border-[#0B1020] bg-[#FFF8E7] p-1 shadow-[2px_2px_0_#050811] transition-transform duration-300 group-hover:rotate-6">
             <img src={logo} alt="e-Yantra Lab logo" className="h-full w-full object-contain" />
           </span>
           <span className="leading-tight">
@@ -101,7 +101,7 @@ export default function Navbar() {
           {hasTeam ? (
             <a
               href="#register"
-              className="hidden shrink-0 whitespace-nowrap items-center gap-1.5 border-2 border-ink bg-cream px-4 py-2 text-[12px] font-extrabold uppercase tracking-wider text-ink transition hover:-translate-y-1 hover:shadow-[5px_5px_0_#0c2b1b] sm:inline-flex"
+              className="hidden shrink-0 whitespace-nowrap items-center gap-1.5 border-2 border-ink bg-cream px-4 py-2 text-[12px] font-extrabold uppercase tracking-wider text-ink transition hover:-translate-y-1 hover:shadow-[5px_5px_0_#050811] sm:inline-flex"
             >
               <Ticket className="h-3.5 w-3.5 shrink-0" />
               My Pass
@@ -109,7 +109,7 @@ export default function Navbar() {
           ) : (
             <a
               href="#register"
-              className="btn-shine hidden shrink-0 whitespace-nowrap items-center gap-1.5 rounded-full bg-pink border-2 border-ink px-4 py-2 text-[12px] font-extrabold uppercase tracking-wider text-ink shadow-[5px_5px_0_#0c2b1b] transition hover:-translate-y-1 hover:shadow-[8px_8px_0_#0c2b1b] sm:inline-flex"
+              className="btn-shine hidden shrink-0 whitespace-nowrap items-center gap-1.5 rounded-full bg-pink border-2 border-ink px-4 py-2 text-[12px] font-extrabold uppercase tracking-wider text-[#0B1020] shadow-[5px_5px_0_#050811] transition hover:-translate-y-1 hover:shadow-[8px_8px_0_#050811] sm:inline-flex"
             >
               <Zap className="h-3.5 w-3.5 shrink-0 fill-ink" />
               Register Team
@@ -187,7 +187,7 @@ export default function Navbar() {
                 "mt-4 flex items-center justify-center gap-2 rounded-full px-4 py-3.5 text-[13px] font-extrabold uppercase tracking-wider",
                 hasTeam
                   ? "border-2 border-ink bg-cream text-ink"
-                  : "btn-shine bg-pink border-2 border-ink text-ink shadow-[5px_5px_0_#0c2b1b] hover:-translate-y-1 hover:shadow-[8px_8px_0_#0c2b1b]"
+                  : "btn-shine bg-pink border-2 border-ink text-[#0B1020] shadow-[5px_5px_0_#050811] hover:-translate-y-1 hover:shadow-[8px_8px_0_#050811]"
               )}
             >
               {hasTeam ? (

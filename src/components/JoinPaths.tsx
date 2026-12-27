@@ -50,7 +50,7 @@ export default function JoinPaths() {
         <div className="mt-14 grid gap-6 md:grid-cols-3">
           {PATHS.map((p, i) => (
             <Reveal key={p.num} delay={i * 120}>
-              <article className="group flex h-full flex-col overflow-hidden rounded-[1.75rem] border-2 border-ink bg-cream shadow-[6px_6px_0_#0C2B1B] transition-all duration-300 hover:-translate-y-1.5 hover:shadow-[9px_9px_0_#0C2B1B]">
+              <article className="group flex h-full flex-col overflow-hidden rounded-[1.75rem] border-2 border-ink bg-cream shadow-[6px_6px_0_#050811] transition-all duration-300 hover:-translate-y-1.5 hover:shadow-[9px_9px_0_#050811]">
                 <div className="overflow-hidden border-b-2 border-ink">
                   <img
                     src={p.img}

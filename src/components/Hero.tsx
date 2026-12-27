@@ -97,19 +97,24 @@ export default function Hero() {
     <section id="overview" className="relative scroll-mt-24 overflow-hidden pt-32 sm:pt-40">
       <div className="mx-auto max-w-6xl px-5 sm:px-8">
         <div ref={contentRef} className="flex flex-col items-center text-center">
-          {/* organizer line — editorial, playful */}
+          {/* organizer line — compact, balanced, legible */}
           <div style={revealStyle}>
-            <p className="flex items-center gap-4 text-[11px] font-extrabold uppercase tracking-[0.28em] text-ink/50">
-              <span className="hidden h-px w-10 bg-ink/20 sm:block" />
-              Organized by Elite Club • Electronics & Computer Science Engineering • Anjuman Islam Kalsekar Technical Campus
-              <span className="hidden h-px w-10 bg-ink/20 sm:block" />
-            </p>
+            <div className="flex flex-col items-center gap-1.5 text-center">
+              <p className="flex items-center justify-center gap-3 text-[11px] font-extrabold uppercase tracking-[0.14em] text-leaf sm:text-xs">
+                <span className="hidden h-px w-8 bg-leaf/35 sm:block" />
+                <span>Elite Club • Dept. of ECS</span>
+                <span className="hidden h-px w-8 bg-leaf/35 sm:block" />
+              </p>
+              <p className="max-w-md text-balance text-xs font-semibold tracking-[0.04em] text-ink/75 sm:max-w-none sm:text-[13px]">
+                Anjuman-I-Islam’s Kalsekar Technical Campus
+              </p>
+            </div>
           </div>
 
           {/* announcement pill */}
           <div style={revealStyle}>
-            <span className="mt-6 inline-flex items-center gap-2 -rotate-1 sticker px-4 py-2 text-[11px] font-extrabold uppercase tracking-[0.2em] text-ink">
-              <Zap className="h-3.5 w-3.5 fill-ink" />
+            <span className="mt-6 inline-flex items-center gap-2 -rotate-1 sticker px-4 py-2 text-[11px] font-extrabold uppercase tracking-[0.16em] text-[#0B1020]">
+              <Zap className="h-3.5 w-3.5 fill-[#0B1020] text-[#0B1020]" />
               Limited Batch • Engineer Mode 2.0 Certificate Included
             </span>
           </div>
@@ -117,7 +122,7 @@ export default function Hero() {
           {/* headline with serif-italic accent */}
           <div style={revealStyle}>
             <h1 className="balance mt-8 max-w-4xl font-display text-4xl font-black leading-[1.05] tracking-tight text-ink sm:text-6xl lg:text-7xl">
-              <span className="serif-accent bg-gradient-to-r from-leaf to-pink bg-clip-text text-transparent">
+              <span className="serif-accent bg-gradient-to-r from-[#F5C518] via-[#22D3EE] to-[#A78BFA] bg-clip-text text-transparent">
                 Engineer Mode 2.0
               </span>
             </h1>
@@ -142,7 +147,7 @@ export default function Hero() {
               </span>
               <span className="inline-flex items-center gap-2">
                 <MapPin className="h-4 w-4 text-leaf" />
-                Anjuman Islam Kalsekar Technical Campus
+                Anjuman-I-Islam’s Kalsekar Technical Campus
               </span>
             </div>
           </div>
@@ -159,11 +164,11 @@ export default function Hero() {
                 className="pointer-events-none absolute inset-0 -z-10 scale-95 rounded-full"
                 style={{
                   background:
-                    "radial-gradient(closest-side, rgba(4, 92, 44, 0.18), rgba(255, 120, 71, 0.1) 55%, transparent)",
+                    "radial-gradient(closest-side, rgba(34, 211, 238, 0.28), rgba(167, 139, 250, 0.18) 50%, rgba(245, 197, 24, 0.10) 75%, transparent)",
                 }}
               />
               <div
-                className="card-elevate relative overflow-hidden rounded-[1.75rem] border-2 border-ink bg-cream shadow-[5px_5px_0_#0c2b1b] transition-transform duration-200 ease-out will-change-transform"
+                className="card-elevate relative overflow-hidden rounded-[1.75rem] border-2 border-ink bg-cream shadow-[5px_5px_0_#050811] transition-transform duration-200 ease-out will-change-transform"
                 style={{ transform: `rotateX(${tilt.x}deg) rotateY(${tilt.y}deg)` }}
               >
                 <img
@@ -216,7 +221,7 @@ export default function Hero() {
           <div style={revealStyle}>
             <div className="mt-8 text-center">
               <h2 className="font-display text-2xl font-black leading-[1.03] tracking-tight text-ink sm:text-3xl">
-                <span className="serif-accent bg-gradient-to-r from-leaf to-pink bg-clip-text text-transparent">
+                <span className="serif-accent bg-gradient-to-r from-[#F5C518] via-[#22D3EE] to-[#A78BFA] bg-clip-text text-transparent">
                   Theme: Mechatronics
                 </span>
               </h2>
@@ -265,14 +270,14 @@ export default function Hero() {
                   Limited spots
                 </span>
               </div>
-              <div className="mt-3 h-2.5 w-full overflow-hidden rounded-full border-2 border-ink bg-ink/10 shadow-[3px_3px_0_#0c2b1b]">
+              <div className="mt-3 h-2.5 w-full overflow-hidden rounded-full border-2 border-ink bg-ink/10 shadow-[3px_3px_0_#050811]">
                 <div
                   className="bar-stripes h-full rounded-full bg-pink"
                   style={{ width: `${(claimed / TOTAL_TEAMS) * 100}%` }}
                 />
               </div>
               <p className="mt-2.5 text-xs text-ink/50">
-                Only a <span className="font-extrabold text-pink">few team spots left</span> —
+                Only a <span className="font-extrabold text-[#FF5D5D]">few team spots left</span> —
                 kits are allocated first-come, first-served.
               </p>
             </div>
@@ -284,7 +289,7 @@ export default function Hero() {
               {team ? (
                 <a
                   href="#team-pass"
-                  className="inline-flex items-center gap-2 border-2 border-ink bg-cream px-7 py-4 text-[15px] font-extrabold text-ink shadow-[5px_5px_0_#0c2b1b] transition hover:-translate-y-1 hover:shadow-[8px_8px_0_#0c2b1b]"
+                  className="inline-flex items-center gap-2 border-2 border-ink bg-cream px-7 py-4 text-[15px] font-extrabold text-ink shadow-[5px_5px_0_#050811] transition hover:-translate-y-1 hover:shadow-[8px_8px_0_#050811]"
                 >
                   <Ticket className="h-4.5 w-4.5 fill-ink" />
                   View My Team Pass — {team.teamName}
@@ -300,7 +305,7 @@ export default function Hero() {
                     const icon = e.currentTarget.querySelector("svg");
                     if (icon) animate(icon, { translateX: 0, duration: 250 });
                   }}
-                  className="btn-shine group inline-flex items-center gap-2 rounded-full bg-pink border-2 border-ink px-7 py-4 text-[15px] font-extrabold text-ink shadow-[5px_5px_0_#0c2b1b] transition hover:-translate-y-1 hover:shadow-[8px_8px_0_#0c2b1b]"
+                  className="btn-shine group inline-flex items-center gap-2 rounded-full bg-pink border-2 border-ink px-7 py-4 text-[15px] font-extrabold text-[#0B1020] shadow-[5px_5px_0_#050811] transition hover:-translate-y-1 hover:shadow-[8px_8px_0_#050811]"
                 >
                   Register Your Team (₹600 for 4)
                   <ArrowRight className="h-4.5 w-4.5 fill-ink" />
@@ -327,12 +332,43 @@ export default function Hero() {
             </ul>
           </div>
 
+          {/* Highlights: 2-Hour Team Allotment + WhatsApp Group vs Community */}
+          <div style={revealStyle} className="mt-8 w-full max-w-3xl">
+            <div className="grid grid-cols-1 gap-4 text-left sm:grid-cols-2">
+              <div className="rounded-2xl border-2 border-[#22D3EE] bg-[#102436]/95 p-4 shadow-[4px_4px_0_#050811] sm:p-5">
+                <span className="inline-flex items-center rounded-full bg-[#22D3EE] px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#0B1020]">
+                  Solo? We Got You
+                </span>
+                <p className="mt-2.5 text-sm font-extrabold text-[#FFF8E7]">
+                  2-Hour Admin Team Allotment
+                </p>
+                <p className="mt-1 text-xs leading-relaxed text-[#FFF8E7]/85">
+                  Can&apos;t find teammates within <span className="font-bold text-[#22D3EE]">2 hours</span>?
+                  Our admin or working team will contact you to ask if you want to stay solo or join a formed team. Say yes, and your assigned team appears right on your <span className="font-bold text-[#FFF8E7]">Team Pass</span>.
+                </p>
+              </div>
+
+              <div className="rounded-2xl border-2 border-[#F5C518] bg-[#241E0A]/95 p-4 shadow-[4px_4px_0_#050811] sm:p-5">
+                <span className="inline-flex items-center rounded-full bg-[#F5C518] px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#0B1020]">
+                  WhatsApp Groups
+                </span>
+                <p className="mt-2.5 text-sm font-extrabold text-[#FFF8E7]">
+                  Official Group Unlocks on Approval
+                </p>
+                <p className="mt-1 text-xs leading-relaxed text-[#FFF8E7]/85">
+                  Your <span className="font-bold text-[#F5C518]">official workshop group link</span>{" "}
+                  will be available directly with your <span className="font-bold text-[#FFF8E7]">Team Pass</span>{" "}
+                  once admin approves your team. Visitors can join the open community for all updates!
+                </p>
+              </div>
+            </div>
+          </div>
+
           {/* organizer line */}
           <div style={revealStyle}>
-            <div className="mt-8 flex flex-col items-center gap-2 text-sm text-ink/50">
+            <div className="mt-8 flex flex-col items-center gap-2 text-sm font-medium text-ink/70">
               <p>
-                Elite Club • Electronics & Computer Science Engineering • Anjuman
-                Islam Kalsekar Technical Campus
+                Elite Club • Electronics & Computer Science Engineering • Anjuman-I-Islam’s Kalsekar Technical Campus
               </p>
               <div className="flex flex-wrap items-center justify-center gap-4">
                 <a

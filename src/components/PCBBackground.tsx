@@ -14,7 +14,7 @@ export default function PCBBackground() {
         className="absolute inset-0"
         style={{
           background:
-            "radial-gradient(620px 360px at 50% -80px, rgba(4, 92, 44, 0.11), transparent 70%), radial-gradient(420px 380px at 100% 100%, rgba(255, 120, 71, 0.11), transparent 70%), radial-gradient(360px 340px at 0% 0%, rgba(3, 74, 35, 0.08), transparent 70%)",
+            "radial-gradient(620px 360px at 50% -80px, rgba(245, 197, 24, 0.11), transparent 70%), radial-gradient(420px 380px at 100% 100%, rgba(245, 197, 24, 0.11), transparent 70%), radial-gradient(360px 340px at 0% 0%, rgba(3, 74, 35, 0.08), transparent 70%)",
         }}
       />
 
@@ -25,13 +25,13 @@ export default function PCBBackground() {
         preserveAspectRatio="xMidYMid slice"
         fill="none"
       >
-        <g stroke="#045c2c" strokeWidth="1.2" strokeOpacity="0.5">
+        <g stroke="#F5C518" strokeWidth="1.2" strokeOpacity="0.5">
           <path d="M-40 140 H240 L320 220 H640" strokeDasharray="7 12" />
           <path d="M1480 90 H1180 L1100 170 H860" strokeDasharray="7 12" />
           <path d="M-40 640 H300 L380 560 H700" strokeDasharray="7 12" />
           <path d="M1480 760 H1120 L1040 680 H760" strokeDasharray="7 12" />
         </g>
-        <g fill="#045c2c" fillOpacity="0.55">
+        <g fill="#F5C518" fillOpacity="0.55">
           <circle cx="240" cy="140" r="3" />
           <circle cx="640" cy="220" r="3" />
           <circle cx="1180" cy="90" r="3" />

@@ -8,9 +8,9 @@ export default function SnacksBadge({ className = "" }: SnacksBadgeProps) {
   return (
     <div
       role="note"
-      className={`inline-flex flex-wrap items-center justify-center gap-3 rounded-2xl border-2 border-ink bg-sun px-5 py-3 text-left text-ink shadow-[5px_5px_0_#0c2b1b] ${className}`}
+      className={`inline-flex flex-wrap items-center justify-center gap-3 rounded-2xl border-2 border-ink bg-sun px-5 py-3 text-left text-ink shadow-[5px_5px_0_#050811] ${className}`}
     >
-      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border-2 border-ink bg-pink text-ink shadow-[2px_2px_0_#0c2b1b]">
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border-2 border-ink bg-pink text-[#0B1020] shadow-[2px_2px_0_#050811]">
         <Cookie className="h-5 w-5" />
       </span>
       <span className="leading-tight">

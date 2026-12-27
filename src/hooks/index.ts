@@ -52,10 +52,10 @@ export function useLocalStorage<T>(key: string, initial: T) {
       } catch {
         /* storage unavailable — ignore */
       }
+      /* keep every other instance of this key in sync AFTER writing */
+      window.setTimeout(() => window.dispatchEvent(new Event("eyw-sync")), 0);
       return next;
     });
-    /* keep every other instance of this key in sync (same tab) */
-    window.dispatchEvent(new Event("eyw-sync"));
   };
 
   useEffect(() => {

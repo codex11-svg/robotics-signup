@@ -76,7 +76,7 @@ export default function Schedule() {
 
             <button
               onClick={addToCalendar}
-              className="inline-flex items-center gap-2 border-2 border-ink bg-cream px-5 py-2.5 text-[12px] font-extrabold uppercase tracking-[0.18em] text-ink shadow-[3px_3px_0_#0c2b1b] transition hover:-translate-y-1 hover:shadow-[5px_5px_0_#0c2b1b]"
+              className="inline-flex items-center gap-2 border-2 border-ink bg-cream px-5 py-2.5 text-[12px] font-extrabold uppercase tracking-[0.18em] text-ink shadow-[3px_3px_0_#050811] transition hover:-translate-y-1 hover:shadow-[5px_5px_0_#050811]"
             >
               <CalendarPlus className="h-4 w-4 fill-ink" />
               Add to Calendar (.ics)

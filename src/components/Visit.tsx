@@ -65,7 +65,7 @@ export default function Visit() {
         {/* find us */}
         <div className="mt-14 grid gap-8 lg:grid-cols-2">
           <Reveal>
-            <div className="group relative overflow-hidden rounded-[1.75rem] border-2 border-ink shadow-[6px_6px_0_#0C2B1B]">
+            <div className="group relative overflow-hidden rounded-[1.75rem] border-2 border-ink shadow-[6px_6px_0_#050811]">
               <img
                 src={IMG.campus}
                 alt="SOET, AIKTC campus in New Panvel"
@@ -77,7 +77,7 @@ export default function Visit() {
                 href={MAPS_URL}
                 target="_blank"
                 rel="noreferrer"
-                className="absolute bottom-4 right-4 inline-flex items-center gap-2 rounded-full border-2 border-ink bg-pink px-4 py-2.5 text-xs font-extrabold uppercase tracking-[0.14em] text-ink shadow-[3px_3px_0_#0C2B1B] transition hover:-translate-y-0.5"
+                className="absolute bottom-4 right-4 inline-flex items-center gap-2 rounded-full border-2 border-ink bg-pink px-4 py-2.5 text-xs font-extrabold uppercase tracking-[0.14em] text-[#0B1020] shadow-[3px_3px_0_#050811] transition hover:-translate-y-0.5"
               >
                 <Navigation className="h-3.5 w-3.5" />
                 Get directions
@@ -115,7 +115,7 @@ export default function Visit() {
                     rel="noreferrer"
                     className="group flex items-center gap-4 border-b-2 border-ink/10 py-4"
                   >
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 border-ink bg-pink font-display text-sm font-black text-ink">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 border-ink bg-pink font-display text-sm font-black text-[#0B1020]">
                       {i + 1}
                     </span>
                     <span className="min-w-0 flex-1">
@@ -172,9 +172,9 @@ export default function Visit() {
 
         {/* made for everyone */}
         <Reveal delay={160}>
-          <div className="mt-12 rounded-[1.75rem] border-2 border-ink bg-leaf p-7 shadow-[6px_6px_0_#0C2B1B] sm:p-8">
-            <p className="micro-label text-cream/60">▼ Made for everyone</p>
-            <h3 className="mt-3 font-display text-2xl font-black text-cream">
+          <div className="mt-12 rounded-[1.75rem] border-2 border-ink bg-leaf p-7 shadow-[6px_6px_0_#050811] sm:p-8">
+            <p className="micro-label text-[#FFF8E7]/60">▼ Made for everyone</p>
+            <h3 className="mt-3 font-display text-2xl font-black text-[#FFF8E7]">
               Built to welcome every builder.
             </h3>
             <ul className="mt-5 grid gap-3 sm:grid-cols-2">
@@ -184,13 +184,13 @@ export default function Visit() {
                 "Zero prerequisites — bring curiosity, leave with a car.",
                 "Need help in another language? Let us know before Day 1.",
               ].map((t) => (
-                <li key={t} className="flex items-start gap-2.5 text-sm font-semibold text-cream/85">
+                <li key={t} className="flex items-start gap-2.5 text-sm font-semibold text-[#FFF8E7]/85">
                   <span className="mt-[7px] h-1.5 w-1.5 shrink-0 rotate-45 bg-pink" />
                   {t}
                 </li>
               ))}
             </ul>
-            <p className="mt-6 flex flex-wrap items-center gap-2 text-xs font-bold text-cream/60">
+            <p className="mt-6 flex flex-wrap items-center gap-2 text-xs font-bold text-[#FFF8E7]/60">
               <MapPin className="h-3.5 w-3.5 text-pink" />
               {fmtShort(DAY_DATES[0])} – {fmtShort(DAY_DATES[2])} • SOET, AIKTC Campus, New Panvel
             </p>

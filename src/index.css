@@ -1,22 +1,25 @@
 @import "tailwindcss";
 
 @theme {
-  --color-paper: #f6f1e7;
-  --color-cream: #fff9ee;
-  --color-ink: #0c2b1b;
-  --color-leaf: #045c2c;
-  --color-leaf-deep: #034a23;
-  --color-pink: #ff7847;
-  --color-pink-soft: #ff9a73;
-  --color-sun: #ffb800;
+  --color-paper: #0B1020;
+  --color-cream: #141B34;
+  --color-ink: #FFF8E7;
+  --color-leaf: #F5C518;
+  --color-leaf-deep: #080C18;
+  --color-pink: #F5C518;
+  --color-pink-soft: #F9D448;
+  --color-sun: #F5C518;
+  --color-cyan: #22D3EE;
+  --color-coral: #FF5D5D;
+  --color-violet: #A78BFA;
 
   /* semantic aliases (for components from duplicate UI) */
-  --color-obsidian: #f6f1e7;
-  --color-panel: #fff9ee;
-  --color-accent: #045c2c;
-  --color-accent-deep: #034a23;
-  --color-brand: #ff7847;
-  --color-brand-soft: #ff9a73;
+  --color-obsidian: #0B1020;
+  --color-panel: #141B34;
+  --color-accent: #F5C518;
+  --color-accent-deep: #080C18;
+  --color-brand: #F5C518;
+  --color-brand-soft: #F9D448;
 
   --font-display: "Fraunces", Georgia, serif;
   --font-sans: "Archivo", ui-sans-serif, system-ui, sans-serif;
@@ -74,8 +77,8 @@
   to { transform: rotate(360deg); }
 }
 @keyframes pulseSoft {
-  0%, 100% { box-shadow: 5px 5px 0 0 rgba(12, 43, 27, 0.9); }
-  50% { box-shadow: 5px 5px 0 0 rgba(12, 43, 27, 0.9), 0 0 0 8px rgba(255, 120, 71, 0.25); }
+  0%, 100% { box-shadow: 5px 5px 0 0 rgba(5, 8, 17, 0.9); }
+  50% { box-shadow: 5px 5px 0 0 rgba(5, 8, 17, 0.9), 0 0 0 8px rgba(245, 197, 24, 0.25); }
 }
 @keyframes wiggle {
   0%, 100% { transform: rotate(0deg); }
@@ -97,33 +100,91 @@
   to { transform: translateY(0); }
 }
 
-html {
-  scroll-behavior: smooth;
-  overflow-x: clip;
-}
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    overflow-x: clip;
+    max-width: 100%;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
 
-body {
-  background-color: #f6f1e7;
-  color: #0c2b1b;
-  font-family: var(--font-sans);
-  -webkit-font-smoothing: antialiased;
-  text-rendering: optimizeLegibility;
-  overflow-x: clip;
+  :root, html {
+    color-scheme: dark;
+  }
+  input[type="date"]::-webkit-calendar-picker-indicator,
+  input[type="time"]::-webkit-calendar-picker-indicator,
+  input[type="datetime-local"]::-webkit-calendar-picker-indicator {
+    cursor: pointer;
+    opacity: 0.95;
+  }
+  body {
+    background-color: #0B1020;
+    color: #FFF8E7;
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    overflow-x: clip;
+    max-width: 100%;
+    min-height: 100svh;
+    min-height: 100dvh;
+    padding-left: env(safe-area-inset-left, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
+  }
+
+  /* Responsive media defaults (utilities can still override) */
+  img,
+  video,
+  canvas,
+  iframe {
+    max-width: 100%;
+  }
+
+  img,
+  video {
+    height: auto;
+  }
+
+  /* Prevent iOS Safari unwanted auto-zoom on focused form controls */
+  @media (max-width: 768px) {
+    input,
+    select,
+    textarea {
+      font-size: max(16px, 1rem);
+    }
+  }
+
+  /* Ensure comfortable finger tap targets on coarse-pointer (touch) devices */
+  @media (pointer: coarse) {
+    button,
+    [role="button"],
+    input[type="submit"],
+    input[type="button"],
+    a.rounded-full {
+      min-height: 44px;
+    }
+  }
+
+  /* WebKit backdrop-filter fallback for older iOS / macOS Safari */
+  [class*="backdrop-blur"] {
+    -webkit-backdrop-filter: blur(8px);
+  }
 }
 
 ::selection {
-  background: #ff7847;
-  color: #0c2b1b;
+  background: #F5C518;
+  color: #0B1020;
 }
 
 ::-webkit-scrollbar { width: 10px; }
-::-webkit-scrollbar-track { background: #f6f1e7; }
-::-webkit-scrollbar-thumb { background: #045c2c; border-radius: 6px; border: 2px solid #f6f1e7; }
-::-webkit-scrollbar-thumb:hover { background: #034a23; }
+::-webkit-scrollbar-track { background: #0B1020; }
+::-webkit-scrollbar-thumb { background: #F5C518; border-radius: 6px; border: 2px solid #0B1020; }
+::-webkit-scrollbar-thumb:hover { background: #080C18; }
 
 /* ---------- focus states ---------- */
 :focus-visible {
-  outline: 2px solid #045c2c;
+  outline: 2px solid #F5C518;
   outline-offset: 3px;
 }
 
@@ -131,27 +192,86 @@ body {
 input:-webkit-autofill,
 input:-webkit-autofill:hover,
 input:-webkit-autofill:focus {
-  -webkit-text-fill-color: #0c2b1b;
-  -webkit-box-shadow: 0 0 0 1000px #fff9ee inset;
+  -webkit-text-fill-color: #FFF8E7;
+  -webkit-box-shadow: 0 0 0 1000px #141B34 inset;
   transition: background-color 9999s ease-in-out 0s;
-  caret-color: #0c2b1b;
+  caret-color: #FFF8E7;
+}
+
+/* ---------- fluid containers & auto-fit grids ---------- */
+.container-fluid {
+  width: 100%;
+  max-width: 1440px;
+  margin-inline: auto;
+  padding-inline: clamp(0.875rem, 3vw, 2rem);
+}
+
+.grid-fluid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: clamp(0.75rem, 2vw, 1.5rem);
+}
+
+/* ---------- safe-area & foldable hinge helpers ---------- */
+.safe-top {
+  padding-top: max(0.75rem, env(safe-area-inset-top, 0px));
+}
+.safe-bottom {
+  padding-bottom: max(1rem, env(safe-area-inset-bottom, 0px));
+}
+.safe-inline {
+  padding-left: max(0.75rem, env(safe-area-inset-left, 0px));
+  padding-right: max(0.75rem, env(safe-area-inset-right, 0px));
+}
+
+/* Dual-screen / foldable devices (Surface Duo, unfolded Z Fold) */
+@media (horizontal-viewport-segments: 2) {
+  .fold-safe {
+    gap: calc(env(viewport-segment-left 1 0, 0px) - env(viewport-segment-right 0 0, 0px));
+    padding-inline: env(safe-area-inset-left, 1rem) env(safe-area-inset-right, 1rem);
+  }
+  [data-registration-modal] > div,
+  [role="dialog"] > div {
+    max-width: min(100%, env(viewport-segment-width 0 0, 100vw));
+  }
+}
+
+/* Ultra-narrow foldable cover screens (280px–340px, Z Flip / Z Fold cover) */
+@media (max-width: 340px) {
+  .micro-label {
+    font-size: 10px;
+    letter-spacing: 0.16em;
+  }
+  h1 {
+    font-size: clamp(1.75rem, 10vw, 2.25rem);
+  }
+  h2 {
+    font-size: clamp(1.35rem, 8vw, 1.85rem);
+  }
+  .sticker {
+    font-size: 10px;
+    padding-inline: 0.5rem;
+  }
 }
 
 /* ---------- signature surfaces ---------- */
 /* faint green circuit grid on paper */
 .pcb-grid {
   background-image:
-    linear-gradient(rgba(4, 92, 44, 0.055) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(4, 92, 44, 0.055) 1px, transparent 1px);
+    radial-gradient(circle at 12% 10%, rgba(34, 211, 238, 0.14), transparent 38%),
+    radial-gradient(circle at 88% 18%, rgba(167, 139, 250, 0.15), transparent 36%),
+    radial-gradient(circle at 50% 85%, rgba(245, 197, 24, 0.12), transparent 42%),
+    linear-gradient(rgba(255, 248, 231, 0.055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 248, 231, 0.055) 1px, transparent 1px);
   background-size: 46px 46px;
 }
 
 /* sticker chip badge: rotated, tangerine bg, ink border, hard shadow */
 .sticker {
   rotate: -1deg;
-  background: #ff7847;
-  border: 2px solid #0c2b1b;
-  box-shadow: 3px 3px 0 #0c2b1b;
+  background: #F5C518;
+  border: 2px solid #050811;
+  box-shadow: 3px 3px 0 #050811;
 }
 
 /* film grain */
@@ -159,11 +279,11 @@ input:-webkit-autofill:focus {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
-/* uppercase micro-eyebrow: Archivo 800, 11px, tracking 0.28em */
+/* uppercase micro-eyebrow: fluid Archivo 800, tracking 0.28em */
 .micro-label {
-  font-size: 11px;
+  font-size: clamp(10px, 0.65rem + 0.1vw, 11px);
   font-weight: 800;
-  letter-spacing: 0.28em;
+  letter-spacing: 0.24em;
   text-transform: uppercase;
 }
 
@@ -199,13 +319,13 @@ input:-webkit-autofill:focus {
 .barcode {
   background-image: repeating-linear-gradient(
     90deg,
-    #0c2b1b 0 2px,
+    #FFF8E7 0 2px,
     transparent 2px 5px,
-    #0c2b1b 5px 6px,
+    #FFF8E7 5px 6px,
     transparent 6px 10px,
-    #0c2b1b 10px 13px,
+    #FFF8E7 10px 13px,
     transparent 13px 15px,
-    #0c2b1b 15px 16px,
+    #FFF8E7 15px 16px,
     transparent 16px 20px
   );
 }
@@ -242,7 +362,7 @@ input:-webkit-autofill:focus {
   contain-intrinsic-size: auto none auto 38rem;
 }
 
-/* ---------- card lift: hard shadow grows on hover ---------- */
+/* ---------- card lift & icon hover: pointer-fine only (no stuck hover on touch) ---------- */
 .card-elevate {
   transition:
     border-color 0.25s ease,
@@ -250,17 +370,26 @@ input:-webkit-autofill:focus {
     transform 0.25s cubic-bezier(0.22, 1, 0.36, 1),
     box-shadow 0.25s ease;
 }
-.card-elevate:hover {
-  transform: translateY(-6px);
-  box-shadow: 8px 8px 0 #0c2b1b;
-}
 
-/* ---------- icon squares: hover rotate -6deg ---------- */
 .icon-square {
   transition: transform 0.25s ease;
 }
-.icon-square:hover {
-  transform: rotate(-6deg);
+
+@media (hover: hover) and (pointer: fine) {
+  .card-elevate:hover {
+    transform: translateY(-6px);
+    box-shadow: 8px 8px 0 #050811;
+  }
+
+  .icon-square:hover {
+    transform: rotate(-6deg);
+  }
+}
+
+/* ---------- flex min-height safety for Safari scroll containers ---------- */
+.flex-scroll-safe {
+  min-height: 0;
+  -webkit-overflow-scrolling: touch;
 }
 
 /* ---------- reduced motion: respect user preference ---------- */

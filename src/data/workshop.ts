@@ -7,6 +7,11 @@ export const MAX_TEAM_SIZE = 4;
 export const TOTAL_TEAMS = 15;
 export const INITIAL_TEAMS = 11;
 
+/** Optional public WhatsApp Community link for visitors & general updates.
+ *  Set VITE_COMMUNITY_WHATSAPP_URL in .env / Vercel env vars. */
+export const COMMUNITY_WHATSAPP_URL =
+  import.meta.env.VITE_COMMUNITY_WHATSAPP_URL ?? "";
+
 /** Recent registrations shown in the live activity ticker (social proof). */
 export const RECENT_TEAMS: { team: string; action: string; mins: number }[] = [
   { team: "Circuit Breakers", action: "just locked in their kit", mins: 1 },
@@ -19,7 +24,7 @@ export const RECENT_TEAMS: { team: string; action: string; mins: number }[] = [
   { team: "Gear Heads", action: "just registered", mins: 22 },
 ];
 
-/* Kickoff is anchored to Asia/Kolkata (IST, UTC+05:30) — Sun, 10 Jan 2027,
+/* Kickoff is anchored to Asia/Kolkata (IST, UTC+05:30) — Tue, 19 Jan 2027,
  * 9:00 AM IST. Dates never drift based on the viewer's timezone. */
 const IST_OFFSET_MINUTES = 5 * 60 + 30;
 
@@ -35,8 +40,8 @@ function istDate(
   );
 }
 
-export const KICKOFF = istDate(2027, 0, 10, 9, 0);
-export const WORKSHOP_DATES = [0, 1, 2].map((i) => istDate(2027, 0, 10 + i));
+export const KICKOFF = istDate(2027, 0, 19, 9, 0);
+export const WORKSHOP_DATES = [0, 1, 2].map((i) => istDate(2027, 0, 19 + i));
 export const DAY_DATES = WORKSHOP_DATES;
 
 export const fmtDate = (d: Date) =>
@@ -210,7 +215,7 @@ export const FAQS: { q: string; a: string }[] = [
   },
   {
     q: "Are certificates officially recognized?",
-    a: "Yes. Every participant receives an Engineer Mode 2.0 workshop certificate under the IITB e-Yantra Lab Initiative, co-signed by Elite Club (ECS, AIKTC) at Anjuman Islam Kalsekar Technical Campus.",
+    a: "Yes. Every participant receives an Engineer Mode 2.0 workshop certificate under the IITB e-Yantra Lab Initiative, co-signed by Elite Club (ECS, AIKTC) at Anjuman-I-Islam’s Kalsekar Technical Campus.",
   },
   {
     q: "Is food / refreshments covered?",
@@ -238,8 +243,8 @@ const icsStamp = () =>
 
 export function buildICS(): string {
   const events = WORKSHOP_DATES.map((_, i) => {
-    const start = istDate(2027, 0, 10 + i, 9, 0);
-    const end = istDate(2027, 0, 10 + i, 17, 0);
+    const start = istDate(2027, 0, 19 + i, 9, 0);
+    const end = istDate(2027, 0, 19 + i, 17, 0);
     return [
       "BEGIN:VEVENT",
       `UID:engineer-mode-2-day${i + 1}@aiktc.ac.in`,
@@ -248,7 +253,7 @@ export function buildICS(): string {
       `DTEND;TZID=Asia/Kolkata:${istWallDate(end)}`,
       `SUMMARY:Engineer Mode 2.0 — Day ${i + 1}: ${SCHEDULE[i].title}`,
       `DESCRIPTION:${SCHEDULE[i].tagline}. Bring your laptop, charger and Registration ID.`,
-      "LOCATION:Anjuman Islam Kalsekar Technical Campus",
+      "LOCATION:Anjuman-I-Islam’s Kalsekar Technical Campus",
       "END:VEVENT",
     ].join("\r\n");
   }).join("\r\n");
