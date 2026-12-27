@@ -310,7 +310,7 @@ export default function ScannerPanel({ onClose }: { onClose: () => void }) {
       aria-modal="true"
       aria-labelledby="scanner-panel-title"
     >
-      <div className="absolute inset-0 bg-ink/80" onClick={onClose} />
+      <div className="absolute inset-0 bg-[#050811]/80 backdrop-blur-sm" onClick={onClose} />
       <div className="relative flex max-h-[94dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-[1.75rem] border-2 border-ink bg-cream shadow-[8px_8px_0_#050811] sm:rounded-[1.75rem]">
         {/* Header */}
         <div className="flex shrink-0 items-center justify-between gap-3 border-b-2 border-ink bg-paper px-5 py-4 sm:px-6">
@@ -361,8 +361,12 @@ export default function ScannerPanel({ onClose }: { onClose: () => void }) {
           </div>
         </div>
 
-        {/* Scrollable body */}
-        <div className="flex-1 overflow-y-auto px-5 py-5 sm:px-6">
+        {/* Scrollable body — Lenis-isolated so mouse wheel & touch scroll smoothly */}
+        <div
+          data-lenis-prevent
+          className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6"
+          style={{ WebkitOverflowScrolling: "touch" }}
+        >
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-bold uppercase tracking-wider text-ink/65">
               Choose Check-In Mode

@@ -25,7 +25,7 @@ import {
   X,
 } from "lucide-react";
 import { COMMUNITY_WHATSAPP_URL, DAY_DATES, MAX_TEAM_SIZE, PRICE_PER_HEAD, fmtDate } from "../data/workshop";
-import { compressPaymentScreenshot, savePaymentProof, scanPaymentScreenshotForUtr } from "../lib/paymentProof";
+import { compressPaymentScreenshot, savePaymentProofForTeam, scanPaymentScreenshotForUtr } from "../lib/paymentProof";
 import {
   adminWindowTimeLeft,
   applyReceiptToPass,
@@ -738,8 +738,7 @@ const showToast = (msg: string) => {
         verified: Boolean(proofDetectedUtr && cleanUtr && proofDetectedUtr === cleanUtr),
         checkedAt: Date.now(),
       };
-      savePaymentProof(newPass.id, proofObj);
-      if (cleanUtr) savePaymentProof(`utr:${cleanUtr}`, proofObj);
+      savePaymentProofForTeam(newPass.id, cleanUtr, newPass.teamName, proofObj);
     }
     setPass(newPass);
     notifyPassChanged();

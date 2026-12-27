@@ -138,10 +138,29 @@ export function savePaymentProof(key: string, proof: PaymentProof): void {
   }
 }
 
-export function getPaymentProof(teamId?: string | null, utr?: string | null): PaymentProof | null {
+export function savePaymentProofForTeam(
+  teamId: string | null | undefined,
+  utr: string | null | undefined,
+  teamName: string | null | undefined,
+  proof: PaymentProof
+): void {
+  if (teamId) savePaymentProof(teamId, proof);
+  const cleanUtr = (utr ?? "").replace(/\D/g, "");
+  if (cleanUtr) savePaymentProof(`utr:${cleanUtr}`, proof);
+  const cleanName = (teamName ?? "").trim().toLowerCase();
+  if (cleanName) savePaymentProof(`team:${cleanName}`, proof);
+}
+
+export function getPaymentProof(
+  teamId?: string | null,
+  utr?: string | null,
+  teamName?: string | null
+): PaymentProof | null {
   const all = readAll();
   if (teamId && all[teamId]) return all[teamId];
   const cleanUtr = (utr ?? "").replace(/\D/g, "");
   if (cleanUtr && all[`utr:${cleanUtr}`]) return all[`utr:${cleanUtr}`];
+  const cleanName = (teamName ?? "").trim().toLowerCase();
+  if (cleanName && all[`team:${cleanName}`]) return all[`team:${cleanName}`];
   return null;
 }

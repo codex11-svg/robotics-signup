@@ -1,9 +1,11 @@
 import { type AllotPref, buildOutreachWhatsAppUrl, getAllotPrefs, getRegistrationWindow, setAllotPref, setRegistrationWindow } from "../lib/registrationWindow";
-import { getPaymentProof, savePaymentProof, scanPaymentScreenshotForUtr } from "../lib/paymentProof";
+import { compressPaymentScreenshot, getPaymentProof, savePaymentProofForTeam, scanPaymentScreenshotForUtr } from "../lib/paymentProof";
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   AlertCircle,
+  Upload,
+  FileText,
   CheckCircle2,
   ScanLine,
   Image,
@@ -83,13 +85,52 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
   const [allotPrefs, setAllotPrefsState] = useState<Record<string, AllotPref>>(() => getAllotPrefs());
   const [proofLightbox, setProofLightbox] = useState<{ src: string; teamName: string; utr?: string | null } | null>(null);
   const [rescanningProof, setRescanningProof] = useState<Record<string, boolean>>({});
+  const [, setProofTick] = useState(0);
+  const handleAdminAttachProof = async (team: TeamPass, file: File) => {
+    setRescanningProof((s) => ({ ...s, [team.id]: true }));
+    try {
+      const dataUrl = await compressPaymentScreenshot(file);
+      const cleanUtr = digits(team.paymentUTR ?? "");
+      let detectedUtr: string | null = null;
+      let candidates: string[] = [];
+      try {
+        const res = await scanPaymentScreenshotForUtr(dataUrl);
+        detectedUtr = res.best;
+        candidates = res.candidates;
+      } catch {
+        /* OCR optional offline */
+      }
+      const verified = Boolean(detectedUtr && cleanUtr && detectedUtr === cleanUtr);
+      savePaymentProofForTeam(team.id, team.paymentUTR, team.teamName, {
+        dataUrl,
+        detectedUtr,
+        candidates,
+        enteredUtr: cleanUtr,
+        verified,
+        checkedAt: Date.now(),
+      });
+      setProofTick((n) => n + 1);
+      showToast(
+        verified
+          ? `Screenshot saved • OCR Match ✓ (${detectedUtr})`
+          : detectedUtr
+          ? `Screenshot saved • Detected ${detectedUtr}`
+          : "Screenshot attached — click to view"
+      );
+    } catch {
+      showToast("Could not read image file", true);
+    } finally {
+      setRescanningProof((s) => ({ ...s, [team.id]: false }));
+    }
+  };
   const handleRescanProof = async (teamId: string, utr: string | null | undefined, dataUrl: string) => {
     setRescanningProof((s) => ({ ...s, [teamId]: true }));
     try {
       const result = await scanPaymentScreenshotForUtr(dataUrl);
       const cleanUtr = digits(utr ?? "");
       const verified = Boolean(result.best && cleanUtr && result.best === cleanUtr);
-      savePaymentProof(teamId, {
+      const targetTeam = teams.find((x) => x.id === teamId);
+      savePaymentProofForTeam(teamId, utr, targetTeam?.teamName, {
         dataUrl,
         detectedUtr: result.best,
         candidates: result.candidates,
@@ -97,6 +138,7 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
         verified,
         checkedAt: Date.now(),
       });
+      setProofTick((n) => n + 1);
       showToast(
         verified
           ? `OCR Match ✓ (${result.best})`
@@ -563,6 +605,10 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
       "WhatsApp Group Link",
       "Attended",
       "Checked In At (IST)",
+      "Screenshot Attached",
+      "OCR Detected UTR",
+      "OCR Match",
+      "2h Follow-up Status",
     ];
     const rows: CsvCell[][] = [];
     teams.forEach((t) => {
@@ -576,6 +622,19 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
         t.whatsappGroupLink ?? "",
         t.attended ? "Yes" : "No",
         fmtCsvDateIST(t.attendedAt),
+        (() => (getPaymentProof(t.id, t.paymentUTR, t.teamName) ? "Yes" : "No"))(),
+        (() => getPaymentProof(t.id, t.paymentUTR, t.teamName)?.detectedUtr ?? "")(),
+        (() => {
+          const p = getPaymentProof(t.id, t.paymentUTR, t.teamName);
+          if (!p) return "";
+          const clean = digits(t.paymentUTR ?? "");
+          if (!p.detectedUtr) return "Manual";
+          return clean && p.detectedUtr === clean ? "Match" : "Mismatch";
+        })(),
+        (() => {
+          const pref = allotPrefs[t.id] ?? "pending";
+          return pref === "wants_team" ? "Wants Team" : pref === "stay_solo" ? "Staying Solo" : "Pending Contact";
+        })(),
       ];
       rows.push([
         t.id,
@@ -607,6 +666,125 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
     const csv = buildCsv(headers, rows);
     downloadText("engineer-mode-registrations.csv", csv, "text/csv;charset=utf-8");
     showToast("Registrations exported as CSV");
+  };
+
+  const exportPDF = () => {
+    const esc = (v: unknown) =>
+      String(v ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    const generatedAt = new Date().toLocaleString("en-IN", {
+      dateStyle: "medium",
+      timeStyle: "short",
+      timeZone: "Asia/Kolkata",
+    });
+    const rowsHtml = teams
+      .map((t) => {
+        const proof = getPaymentProof(t.id, t.paymentUTR, t.teamName);
+        const cleanUtr = digits(t.paymentUTR ?? "");
+        const ocrStatus = !proof
+          ? "—"
+          : !proof.detectedUtr
+            ? "Manual"
+            : cleanUtr && proof.detectedUtr === cleanUtr
+              ? `Match (${proof.detectedUtr})`
+              : `Mismatch (${proof.detectedUtr})`;
+        const pref = allotPrefs[t.id] ?? "pending";
+        const prefLabel =
+          pref === "wants_team" ? "Wants Team" : pref === "stay_solo" ? "Staying Solo" : "Pending";
+        const membersList = [
+          `<strong>${esc(t.leader.name)}</strong> (Leader) · ${esc(t.leader.phone)} · ${esc(t.leader.email)}`,
+          ...t.members.map(
+            (m, i) => `${esc(m.name)} (M${i + 2}) · ${esc(m.phone)} · ${esc(m.email)}`
+          ),
+        ].join("<br/>");
+        return `<tr>
+          <td class="mono">${esc(t.id)}</td>
+          <td><strong>${esc(t.teamName)}</strong><br/><span class="muted">${esc(t.leader.college)} · ${esc(t.leader.dept)}</span></td>
+          <td>${membersList}</td>
+          <td>${t.size}/${MAX_TEAM_SIZE}</td>
+          <td>₹${t.total}<br/><span class="muted">${esc((t.paymentMethod ?? "upi").toUpperCase())}</span></td>
+          <td class="mono">${esc(t.paymentUTR ?? "—")}<br/><span class="muted">${esc(t.paymentStatus.toUpperCase())}</span></td>
+          <td>${proof ? "Yes" : "No"}<br/><span class="muted">${esc(ocrStatus)}</span></td>
+          <td>${t.approved ? "Approved" : "Pending"}<br/><span class="muted">${esc(prefLabel)}</span></td>
+          <td>${t.attended ? "Yes" : "No"}<br/><span class="muted">${esc(t.attendedAt ? fmtIST(t.attendedAt) : "")}</span></td>
+        </tr>`;
+      })
+      .join("");
+
+    const html = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Engineer Mode 2.0 — Registrations Report</title>
+<style>
+  @page { size: A4 landscape; margin: 12mm; }
+  * { box-sizing: border-box; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #0B1020; margin: 0; font-size: 10px; line-height: 1.35; }
+  header { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid #0B1020; padding-bottom: 8px; margin-bottom: 12px; }
+  h1 { margin: 0; font-size: 18px; letter-spacing: -0.02em; }
+  .sub { margin: 2px 0 0; font-size: 11px; color: #475569; }
+  .meta { text-align: right; font-size: 10px; color: #475569; }
+  .kpis { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-bottom: 12px; }
+  .kpi { border: 1.5px solid #0B1020; border-radius: 6px; padding: 6px 8px; background: #F8FAFC; }
+  .kpi .lbl { font-size: 8.5px; text-transform: uppercase; letter-spacing: 0.08em; color: #475569; font-weight: 700; }
+  .kpi .val { font-size: 15px; font-weight: 800; margin-top: 2px; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { border: 1px solid #CBD5E1; padding: 5px 6px; text-align: left; vertical-align: top; }
+  th { background: #0B1020; color: #FFF8E7; font-size: 8.5px; text-transform: uppercase; letter-spacing: 0.06em; }
+  tr:nth-child(even) td { background: #F8FAFC; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 9px; }
+  .muted { color: #64748B; font-size: 8.5px; }
+  @media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+</style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Engineer Mode 2.0 — Registration Records</h1>
+      <p class="sub">Elite Club • Dept. of ECS, Anjuman-I-Islam’s Kalsekar Technical Campus</p>
+    </div>
+    <div class="meta">Generated: ${esc(generatedAt)} IST<br/>Event: 19–21 Jan 2027</div>
+  </header>
+  <div class="kpis">
+    <div class="kpi"><div class="lbl">Total Teams</div><div class="val">${teams.length}</div></div>
+    <div class="kpi"><div class="lbl">Participants</div><div class="val">${stats.totalMembers}</div></div>
+    <div class="kpi"><div class="lbl">Approved Teams</div><div class="val">${stats.approvedCount}</div></div>
+    <div class="kpi"><div class="lbl">Verified Fees</div><div class="val">₹${stats.verifiedFees} / ₹${stats.totalFees}</div></div>
+    <div class="kpi"><div class="lbl">Checked In</div><div class="val">${stats.attendedCount}</div></div>
+  </div>
+  <table>
+    <thead>
+      <tr>
+        <th>Team ID</th>
+        <th>Team &amp; College</th>
+        <th>Participants (Leader &amp; Members)</th>
+        <th>Size</th>
+        <th>Fee / Mode</th>
+        <th>UTR / Payment</th>
+        <th>Proof / OCR</th>
+        <th>Approval / 2h Status</th>
+        <th>Attendance</th>
+      </tr>
+    </thead>
+    <tbody>${rowsHtml}</tbody>
+  </table>
+</body>
+</html>`;
+
+    const win = window.open("", "_blank", "width=1100,height=750");
+    if (!win) {
+      showToast("Popup blocked — allow popups to export PDF", true);
+      return;
+    }
+    win.document.open();
+    win.document.write(html);
+    win.document.close();
+    win.focus();
+    window.setTimeout(() => win.print(), 250);
+    showToast("Print dialog opened — choose Save as PDF");
   };
 
   const handleClearAll = async () => {
@@ -1333,8 +1511,31 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
                                     ? `UTR ${t.paymentUTR}`
                                     : "No UTR submitted"}
                                 {t.paymentMethod !== "cash" && (() => {
-                                  const proof = getPaymentProof(t.id, t.paymentUTR);
-                                  if (!proof) return null;
+                                  const proof = getPaymentProof(t.id, t.paymentUTR, t.teamName);
+                                  if (!proof) {
+                                    return (
+                                      <span className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-[#FFF8E7]/25 bg-[#0B1020]/40 px-2.5 py-2 text-[11px] text-[#FFF8E7]/65">
+                                        <span className="inline-flex items-center gap-1.5">
+                                          <Image className="h-3.5 w-3.5 text-[#F5C518]" />
+                                          No screenshot on this device
+                                        </span>
+                                        <label className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-[#22D3EE]/50 bg-[#102436] px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-[#22D3EE] transition hover:bg-[#22D3EE] hover:text-[#0B1020]">
+                                          <Upload className="h-3 w-3" />
+                                          Attach Proof
+                                          <input
+                                            type="file"
+                                            accept="image/*"
+                                            className="sr-only"
+                                            onChange={(e) => {
+                                              const f = e.target.files?.[0];
+                                              if (f) void handleAdminAttachProof(t, f);
+                                              e.target.value = "";
+                                            }}
+                                          />
+                                        </label>
+                                      </span>
+                                    );
+                                  }
                                   const cleanEntered = digits(t.paymentUTR ?? "");
                                   const isMatch = Boolean(proof.detectedUtr && cleanEntered && proof.detectedUtr === cleanEntered);
                                   return (
@@ -1628,6 +1829,15 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
                 </button>
                 <button
                   type="button"
+                  onClick={exportPDF}
+                  disabled={teams.length === 0}
+                  className="inline-flex flex-1 items-center justify-center gap-2 rounded-full border-2 border-ink bg-[#22D3EE] px-4 py-3 text-sm font-extrabold text-[#0B1020] shadow-[3px_3px_0_#050811] transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <FileText className="h-4 w-4" />
+                  Export PDF
+                </button>
+                <button
+                  type="button"
                   onClick={() => void handleClearAll()}
                   disabled={teams.length === 0}
                   className="inline-flex items-center justify-center gap-2 rounded-full border-2 border-[#FCA5A5] bg-[#7F1D1D]/50 px-4 py-3 text-sm font-extrabold text-[#FFF8E7] shadow-[3px_3px_0_#050811] transition hover:-translate-y-0.5 hover:bg-[#991B1B] disabled:opacity-45"
@@ -1653,6 +1863,32 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
           )}
         </div>
 
+        {toast && (
+          <div className="pointer-events-none fixed bottom-6 left-1/2 z-[110] -translate-x-1/2">
+            <div
+              className={cn(
+                "flex items-center gap-2 rounded-full border-2 px-4 py-2.5 text-sm font-extrabold shadow-[4px_4px_0_#050811]",
+                toastError
+                  ? "border-red-700 bg-red-50 text-red-800"
+                  : "border-ink bg-leaf text-[#0B1020]"
+              )}
+            >
+              {toastError ? (
+                <AlertCircle className="h-4 w-4" />
+              ) : (
+                <Check className="h-4 w-4" />
+              )}
+              {toast}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+
+  return createPortal(
+    <>
+      {modal}
         {proofLightbox && (
           <div
             className="fixed inset-0 z-[130] flex items-center justify-center bg-[#050811]/90 p-4 backdrop-blur-sm"
@@ -1692,28 +1928,7 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
           </div>
         )}
 
-        {toast && (
-          <div className="pointer-events-none fixed bottom-6 left-1/2 z-[110] -translate-x-1/2">
-            <div
-              className={cn(
-                "flex items-center gap-2 rounded-full border-2 px-4 py-2.5 text-sm font-extrabold shadow-[4px_4px_0_#050811]",
-                toastError
-                  ? "border-red-700 bg-red-50 text-red-800"
-                  : "border-ink bg-leaf text-[#0B1020]"
-              )}
-            >
-              {toastError ? (
-                <AlertCircle className="h-4 w-4" />
-              ) : (
-                <Check className="h-4 w-4" />
-              )}
-              {toast}
-            </div>
-          </div>
-        )}
-      </div>
-    </div>
+    </>,
+    document.body
   );
-
-  return createPortal(modal, document.body);
 }
