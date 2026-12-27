@@ -1,0 +1,390 @@
+/* ------------------------------------------------------------------ */
+/*  3-Day Workshop Attendance (2 sessions/day) + Daily Rotating QR     */
+/*                                                                     */
+/*  • 6 attendance slots: D1 AM/PM, D2 AM/PM, D3 AM/PM.                */
+/*  • Daily QR payload: EYW-QR|<REG_ID>|D<1|2|3>|<TOKEN>               */
+/*  • Tokens change every workshop day and whenever admin rotates      */
+/*    a day's QR key, preventing screenshot sharing / cheating.        */
+/* ------------------------------------------------------------------ */
+
+import { DAY_DATES, fmtShort } from "../data/workshop";
+
+export type WorkshopDay = 1 | 2 | 3;
+export type WorkshopSession = 1 | 2;
+export type AttendanceSlotKey =
+  | "d1_s1"
+  | "d1_s2"
+  | "d2_s1"
+  | "d2_s2"
+  | "d3_s1"
+  | "d3_s2";
+
+export type AttendanceLog = Partial<Record<AttendanceSlotKey, string>>;
+
+export interface AttendanceSlotMeta {
+  key: AttendanceSlotKey;
+  day: WorkshopDay;
+  session: WorkshopSession;
+  shortLabel: string;
+  label: string;
+  sessionName: string;
+  timeRange: string;
+  dateLabel: string;
+}
+
+export const ATTENDANCE_SLOTS: AttendanceSlotMeta[] = [
+  {
+    key: "d1_s1",
+    day: 1,
+    session: 1,
+    shortLabel: "AM",
+    label: "D1 • AM",
+    sessionName: "Session 1 (Morning)",
+    timeRange: "9:00 AM – 12:30 PM",
+    dateLabel: fmtShort(DAY_DATES[0]),
+  },
+  {
+    key: "d1_s2",
+    day: 1,
+    session: 2,
+    shortLabel: "PM",
+    label: "D1 • PM",
+    sessionName: "Session 2 (Afternoon)",
+    timeRange: "1:30 PM – 5:00 PM",
+    dateLabel: fmtShort(DAY_DATES[0]),
+  },
+  {
+    key: "d2_s1",
+    day: 2,
+    session: 1,
+    shortLabel: "AM",
+    label: "D2 • AM",
+    sessionName: "Session 1 (Morning)",
+    timeRange: "9:00 AM – 12:30 PM",
+    dateLabel: fmtShort(DAY_DATES[1]),
+  },
+  {
+    key: "d2_s2",
+    day: 2,
+    session: 2,
+    shortLabel: "PM",
+    label: "D2 • PM",
+    sessionName: "Session 2 (Afternoon)",
+    timeRange: "1:30 PM – 5:00 PM",
+    dateLabel: fmtShort(DAY_DATES[1]),
+  },
+  {
+    key: "d3_s1",
+    day: 3,
+    session: 1,
+    shortLabel: "AM",
+    label: "D3 • AM",
+    sessionName: "Session 1 (Morning)",
+    timeRange: "9:00 AM – 12:30 PM",
+    dateLabel: fmtShort(DAY_DATES[2]),
+  },
+  {
+    key: "d3_s2",
+    day: 3,
+    session: 2,
+    shortLabel: "PM",
+    label: "D3 • PM",
+    sessionName: "Session 2 (Afternoon)",
+    timeRange: "1:30 PM – 5:00 PM",
+    dateLabel: fmtShort(DAY_DATES[2]),
+  },
+];
+
+export const VALID_SLOT_KEYS = new Set<string>(ATTENDANCE_SLOTS.map((s) => s.key));
+
+export function getSlotKey(day: WorkshopDay, session: WorkshopSession): AttendanceSlotKey {
+  return `d${day}_s${session}` as AttendanceSlotKey;
+}
+
+export function getSlotMeta(key: AttendanceSlotKey): AttendanceSlotMeta {
+  return ATTENDANCE_SLOTS.find((s) => s.key === key) ?? ATTENDANCE_SLOTS[0];
+}
+
+export function getSlotsForDay(day: WorkshopDay): AttendanceSlotMeta[] {
+  return ATTENDANCE_SLOTS.filter((s) => s.day === day);
+}
+
+/* --------------------- Approval / Scanner Eligibility --------------------- */
+
+/**
+ * Only teams that are fully approved by Admin AND have verified payment
+ * are visible at Scanner login and eligible for attendance check-in.
+ */
+export function isTeamFullyApproved(team: {
+  approved?: boolean;
+  paymentStatus?: string;
+}): boolean {
+  return team.approved === true && team.paymentStatus === "verified";
+}
+
+/* -------------------------- Attendance Helpers -------------------------- */
+
+export function normalizeAttendanceLog(raw: unknown): AttendanceLog {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  const out: AttendanceLog = {};
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (VALID_SLOT_KEYS.has(k) && typeof v === "string" && v.trim()) {
+      out[k as AttendanceSlotKey] = v;
+    }
+  }
+  return out;
+}
+
+export function isSlotPresent(log: AttendanceLog | null | undefined, slot: AttendanceSlotKey): boolean {
+  return Boolean(log && log[slot]);
+}
+
+export function getAttendanceCount(log: AttendanceLog | null | undefined): number {
+  if (!log) return 0;
+  return ATTENDANCE_SLOTS.reduce((acc, s) => acc + (log[s.key] ? 1 : 0), 0);
+}
+
+export function getAttendancePercent(log: AttendanceLog | null | undefined): number {
+  return Math.round((getAttendanceCount(log) / ATTENDANCE_SLOTS.length) * 100);
+}
+
+export function getLatestAttendanceAt(log: AttendanceLog | null | undefined): string | null {
+  if (!log) return null;
+  const times = Object.values(log).filter((v): v is string => typeof v === "string" && v.length > 0);
+  if (times.length === 0) return null;
+  return times.sort().at(-1) ?? null;
+}
+
+/* ------------------------ Daily Rotating QR System ------------------------ */
+
+const QR_CONFIG_KEY = "eyw-qr-config-v1";
+const WORKSHOP_SALT = "EM2-AIKTC-ELITE-2027";
+
+export interface QrRotationConfig {
+  /** Optional admin override for active workshop day (null = auto by IST date). */
+  activeDayOverride: WorkshopDay | null;
+  /** Per-day rotation nonce incremented whenever admin clicks "Rotate QR Key". */
+  dayNonces: Record<WorkshopDay, number>;
+  updatedAt: string | null;
+}
+
+const DEFAULT_QR_CONFIG: QrRotationConfig = {
+  activeDayOverride: null,
+  dayNonces: { 1: 1, 2: 1, 3: 1 },
+  updatedAt: null,
+};
+
+export function getQrRotationConfig(): QrRotationConfig {
+  if (typeof window === "undefined") return { ...DEFAULT_QR_CONFIG };
+  try {
+    const raw = window.localStorage.getItem(QR_CONFIG_KEY);
+    if (!raw) return { ...DEFAULT_QR_CONFIG };
+    const parsed = JSON.parse(raw) as Partial<QrRotationConfig>;
+    const override =
+      parsed.activeDayOverride === 1 || parsed.activeDayOverride === 2 || parsed.activeDayOverride === 3
+        ? parsed.activeDayOverride
+        : null;
+    return {
+      activeDayOverride: override,
+      dayNonces: {
+        1: Number(parsed.dayNonces?.[1]) > 0 ? Math.floor(Number(parsed.dayNonces?.[1])) : 1,
+        2: Number(parsed.dayNonces?.[2]) > 0 ? Math.floor(Number(parsed.dayNonces?.[2])) : 1,
+        3: Number(parsed.dayNonces?.[3]) > 0 ? Math.floor(Number(parsed.dayNonces?.[3])) : 1,
+      },
+      updatedAt: typeof parsed.updatedAt === "string" ? parsed.updatedAt : null,
+    };
+  } catch {
+    return { ...DEFAULT_QR_CONFIG };
+  }
+}
+
+export function saveQrRotationConfig(next: QrRotationConfig): QrRotationConfig {
+  const clean: QrRotationConfig = {
+    activeDayOverride: next.activeDayOverride,
+    dayNonces: {
+      1: Math.max(1, Math.floor(next.dayNonces[1] || 1)),
+      2: Math.max(1, Math.floor(next.dayNonces[2] || 1)),
+      3: Math.max(1, Math.floor(next.dayNonces[3] || 1)),
+    },
+    updatedAt: new Date().toISOString(),
+  };
+  try {
+    window.localStorage.setItem(QR_CONFIG_KEY, JSON.stringify(clean));
+    window.dispatchEvent(new Event("eyw-sync"));
+  } catch {
+    /* ignore storage errors */
+  }
+  return clean;
+}
+
+export function rotateDayQrNonce(day: WorkshopDay): QrRotationConfig {
+  const current = getQrRotationConfig();
+  return saveQrRotationConfig({
+    ...current,
+    dayNonces: {
+      ...current.dayNonces,
+      [day]: current.dayNonces[day] + 1,
+    },
+  });
+}
+
+export function setActiveDayOverride(day: WorkshopDay | null): QrRotationConfig {
+  const current = getQrRotationConfig();
+  return saveQrRotationConfig({
+    ...current,
+    activeDayOverride: day,
+  });
+}
+
+function getISTDateString(d: Date = new Date()): string {
+  return d.toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }); // YYYY-MM-DD
+}
+
+/** Auto-detects the workshop day from today's IST date (1 before/on Day 1, 2 on Day 2, 3 on/after Day 3). */
+export function getWorkshopDayForNow(now: Date = new Date()): WorkshopDay {
+  const today = getISTDateString(now);
+  const d1 = getISTDateString(DAY_DATES[0]);
+  const d2 = getISTDateString(DAY_DATES[1]);
+  if (today <= d1) return 1;
+  if (today === d2) return 2;
+  return 3;
+}
+
+export function getEffectiveWorkshopDay(config?: QrRotationConfig): WorkshopDay {
+  const cfg = config ?? getQrRotationConfig();
+  return cfg.activeDayOverride ?? getWorkshopDayForNow();
+}
+
+/** Synchronous, deterministic multi-round hash returning an 8-char uppercase hex token. */
+function hashTokenHex(input: string): string {
+  let h1 = 0x811c9dc5;
+  let h2 = 0x9e3779b9;
+  for (let i = 0; i < input.length; i++) {
+    const ch = input.charCodeAt(i);
+    h1 ^= ch;
+    h1 = Math.imul(h1, 0x01000193);
+    h2 ^= ch + (h1 >>> 1);
+    h2 = Math.imul(h2, 0x85ebca6b);
+  }
+  h1 ^= h2 >>> 16;
+  h1 = Math.imul(h1, 0xc2b2ae35);
+  h2 ^= h1 >>> 13;
+  h2 = Math.imul(h2, 0x27d4eb2f);
+  const part1 = (h1 >>> 0).toString(16).padStart(8, "0").slice(0, 4);
+  const part2 = (h2 >>> 0).toString(16).padStart(8, "0").slice(0, 4);
+  return `${part1}${part2}`.toUpperCase();
+}
+
+export function computeDailyQrToken(
+  registrationId: string,
+  day: WorkshopDay,
+  nonce?: number
+): string {
+  const cfg = getQrRotationConfig();
+  const n = nonce ?? cfg.dayNonces[day] ?? 1;
+  const dateKey = getISTDateString(DAY_DATES[day - 1]);
+  const material = `${WORKSHOP_SALT}|${registrationId.trim().toUpperCase()}|D${day}|${dateKey}|V${n}`;
+  return hashTokenHex(material);
+}
+
+/** Encodes the daily anti-cheating QR payload shown on the Team Pass. */
+export function buildDailyQrPayload(
+  registrationId: string,
+  day?: WorkshopDay,
+  config?: QrRotationConfig
+): string {
+  const cfg = config ?? getQrRotationConfig();
+  const activeDay = day ?? getEffectiveWorkshopDay(cfg);
+  const id = registrationId.trim().toUpperCase();
+  const token = computeDailyQrToken(id, activeDay, cfg.dayNonces[activeDay]);
+  return `EYW-QR|${id}|D${activeDay}|${token}`;
+}
+
+export type QrVerifyResult =
+  | {
+      ok: true;
+      registrationId: string;
+      day: WorkshopDay;
+      token: string;
+      isDailyQr: true;
+    }
+  | {
+      ok: false;
+      error: string;
+      reason: "format" | "legacy" | "wrong_day" | "rotated_or_invalid";
+      registrationId?: string;
+      qrDay?: WorkshopDay;
+    };
+
+/** Strictly verifies a scanned QR payload against the expected active day and nonce. */
+export function parseAndVerifyQrPayload(
+  rawText: string,
+  expectedDay: WorkshopDay,
+  config?: QrRotationConfig
+): QrVerifyResult {
+  const raw = rawText.trim().toUpperCase();
+  if (!raw) {
+    return { ok: false, reason: "format", error: "Empty QR code scanned." };
+  }
+
+  // Reject old static registration ID QR codes (anti-screenshot enforcement)
+  if (/^EYW-\d{4}-[A-Z0-9]+$/.test(raw)) {
+    return {
+      ok: false,
+      reason: "legacy",
+      registrationId: raw,
+      error:
+        "Old static QR detected. Ask the team to refresh their Team Pass to show today's daily QR code.",
+    };
+  }
+
+  const parts = raw.split("|");
+  if (parts.length !== 4 || parts[0] !== "EYW-QR") {
+    return {
+      ok: false,
+      reason: "format",
+      error: "Unrecognized QR format. Scan the official Engineer Mode 2.0 Team Pass QR.",
+    };
+  }
+
+  const [, regId, dayTag, scannedToken] = parts;
+  const dayMatch = /^D([123])$/.exec(dayTag);
+  if (!regId || !dayMatch || !scannedToken) {
+    return {
+      ok: false,
+      reason: "format",
+      error: "Corrupted QR code payload.",
+    };
+  }
+
+  const qrDay = Number(dayMatch[1]) as WorkshopDay;
+  if (qrDay !== expectedDay) {
+    return {
+      ok: false,
+      reason: "wrong_day",
+      registrationId: regId,
+      qrDay,
+      error: `Wrong-Day QR! This QR is for Day ${qrDay}, not Day ${expectedDay}. Screenshots from another day are blocked — ask the team to refresh their pass.`,
+    };
+  }
+
+  const cfg = config ?? getQrRotationConfig();
+  const expectedToken = computeDailyQrToken(regId, expectedDay, cfg.dayNonces[expectedDay]);
+  if (scannedToken !== expectedToken) {
+    return {
+      ok: false,
+      reason: "rotated_or_invalid",
+      registrationId: regId,
+      qrDay,
+      error: `Invalid or rotated Day ${expectedDay} QR! This code has expired or been replaced. Ask the team to reload their live Team Pass.`,
+    };
+  }
+
+  return {
+    ok: true,
+    registrationId: regId,
+    day: qrDay,
+    token: scannedToken,
+    isDailyQr: true,
+  };
+}

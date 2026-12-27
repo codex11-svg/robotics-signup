@@ -48,6 +48,14 @@ import {
   type TeamPass,
 } from "../lib/db";
 import {
+  ATTENDANCE_SLOTS,
+  buildDailyQrPayload,
+  getAttendanceCount,
+  getEffectiveWorkshopDay,
+  getQrRotationConfig,
+  isSlotPresent,
+} from "../lib/attendance";
+import {
   downloadText,
   notifyPassChanged,
   useJoinedTeam,
@@ -284,10 +292,24 @@ const inputCls = (err?: string) =>
 
 function TeamQR({ value }: { value: string }) {
   const [dataUrl, setDataUrl] = useState<string | null>(null);
+  const [qrConfig, setQrConfig] = useState(() => getQrRotationConfig());
+
+  useEffect(() => {
+    const onSync = () => setQrConfig(getQrRotationConfig());
+    window.addEventListener("eyw-sync", onSync);
+    window.addEventListener("storage", onSync);
+    return () => {
+      window.removeEventListener("eyw-sync", onSync);
+      window.removeEventListener("storage", onSync);
+    };
+  }, []);
+
+  const activeDay = getEffectiveWorkshopDay(qrConfig);
+  const dailyPayload = buildDailyQrPayload(value, activeDay, qrConfig);
 
   useEffect(() => {
     let active = true;
-    QRCode.toDataURL(value, {
+    QRCode.toDataURL(dailyPayload, {
       errorCorrectionLevel: "M",
       margin: 1,
       width: 288,
@@ -302,13 +324,13 @@ function TeamQR({ value }: { value: string }) {
     return () => {
       active = false;
     };
-  }, [value]);
+  }, [dailyPayload]);
 
-    if (!dataUrl) {
+  if (!dataUrl) {
     return (
       <div
         className="flex h-full w-full items-center justify-center bg-cream text-[10px] font-mono font-bold text-ink/60"
-        aria-label={`QR code for ${value}`}
+        aria-label={`Daily QR code for ${value}`}
       >
         Loading QR…
       </div>
@@ -318,7 +340,7 @@ function TeamQR({ value }: { value: string }) {
   return (
     <img
       src={dataUrl}
-      alt={`QR code for Registration ID ${value}`}
+      alt={`Day ${activeDay} rotating QR code for Registration ID ${value}`}
       className="h-full w-full object-contain"
     />
   );
@@ -1118,7 +1140,10 @@ const showToast = (msg: string) => {
                     <div className="h-32 w-32 rounded-xl bg-cream p-2.5 sm:h-36 sm:w-36 border-2 border-ink shadow-[3px_3px_0_#050811]">
                       <TeamQR value={joinedPassId} />
                     </div>
-                    <p className="micro-label text-ink/65">Show at check-in</p>
+                    <span className="inline-flex items-center gap-1 rounded-full border border-leaf/50 bg-leaf/15 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-ink">
+                      Day {getEffectiveWorkshopDay()} QR • Live
+                    </span>
+                    <p className="micro-label text-center text-[10px] text-ink/60">Changes daily • No screenshots</p>
                   </div>
                 </div>
 
@@ -1284,7 +1309,42 @@ const showToast = (msg: string) => {
                     <div className="h-32 w-32 rounded-xl bg-cream p-2.5 sm:h-36 sm:w-36 border-2 border-ink shadow-[3px_3px_0_#050811]">
                       <TeamQR value={viewRecord?.registrationId ?? pass.id} />
                     </div>
-                    <p className="micro-label text-ink/65">Show at check-in</p>
+                    <span className="inline-flex items-center gap-1 rounded-full border border-leaf/50 bg-leaf/15 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-ink">
+                      Day {getEffectiveWorkshopDay()} QR • Live
+                    </span>
+                    <p className="micro-label text-center text-[10px] text-ink/60">Changes daily • No screenshots</p>
+                  </div>
+                </div>
+
+                <div className="mx-6 mb-5 rounded-2xl border-2 border-ink/20 bg-paper/70 px-4 py-3 sm:mx-8">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-ink/70">
+                      3-Day Attendance (2×/Day)
+                    </p>
+                    <span className="font-mono text-[11px] font-bold text-leaf">
+                      {getAttendanceCount(pass.attendanceLog)}/6
+                    </span>
+                  </div>
+                  <div className="mt-2 grid grid-cols-3 gap-1.5 sm:grid-cols-6">
+                    {ATTENDANCE_SLOTS.map((s) => {
+                      const done = isSlotPresent(pass.attendanceLog, s.key);
+                      return (
+                        <div
+                          key={s.key}
+                          className={cn(
+                            "flex flex-col items-center rounded-lg border px-1.5 py-1.5 text-[10px] font-extrabold",
+                            done
+                              ? "border-ink bg-leaf text-[#0B1020]"
+                              : "border-ink/20 bg-cream text-ink/55"
+                          )}
+                        >
+                          <span>D{s.day} {s.shortLabel}</span>
+                          <span className="text-[9px] font-bold opacity-80">
+                            {done ? "Present" : "—"}
+                          </span>
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
 

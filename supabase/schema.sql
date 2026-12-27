@@ -31,6 +31,7 @@ create table public.teams (
   payment_status      text not null default 'pending',
   attended            boolean not null default false,
   attended_at         timestamptz,
+  attendance_log      jsonb not null default '{}'::jsonb,
   created_at          timestamptz default now()
 );
 
@@ -261,7 +262,8 @@ begin
     'paymentMethod',     v_team.payment_method,
     'paymentStatus',     v_team.payment_status,
     'attended',          v_team.attended,
-    'attendedAt',        v_team.attended_at
+    'attendedAt',        v_team.attended_at,
+    'attendanceLog',     coalesce(v_team.attendance_log, '{}'::jsonb)
   );
 end;
 $$;
@@ -319,6 +321,70 @@ $$;
 revoke all on function public.set_payment_utr(text, text, text) from public;
 grant execute on function public.set_payment_utr(text, text, text) to anon, authenticated;
 
+create or replace function public.mark_session_attendance(
+  p_registration_id text,
+  p_slot text,
+  p_present boolean default true
+)
+returns json
+language plpgsql
+security definer
+volatile
+set search_path = pg_catalog, public, pg_temp
+as $$
+declare
+  v_team public.teams%rowtype;
+  v_log jsonb;
+  v_slot text := lower(btrim(coalesce(p_slot, '')));
+  v_latest timestamptz;
+begin
+  if not (public.am_i_scanner() or public.am_i_admin()) then
+    return json_build_object('ok', false, 'error', 'Not authorized.');
+  end if;
+
+  if v_slot not in ('d1_s1', 'd1_s2', 'd2_s1', 'd2_s2', 'd3_s1', 'd3_s2') then
+    return json_build_object('ok', false, 'error', 'Invalid attendance session slot.');
+  end if;
+
+  select * into v_team
+  from public.teams
+  where registration_id = p_registration_id
+  for update;
+
+  if not found then
+    return json_build_object('ok', false, 'error', 'Team not found.');
+  end if;
+
+  if not (v_team.approved = true and v_team.payment_status = 'verified') then
+    return json_build_object(
+      'ok', false,
+      'error', 'Team is not fully approved yet. Admin must verify payment and approve the team first.'
+    );
+  end if;
+
+  v_log := coalesce(v_team.attendance_log, '{}'::jsonb);
+  if p_present then
+    v_log := jsonb_set(v_log, array[v_slot], to_jsonb(now()::text), true);
+  else
+    v_log := v_log - v_slot;
+  end if;
+
+  select max((val #>> '{}')::timestamptz) into v_latest
+  from jsonb_each(v_log) as t(k, val);
+
+  update public.teams
+  set attendance_log = v_log,
+      attended       = (jsonb_object_length(v_log) > 0),
+      attended_at    = v_latest
+  where id = v_team.id;
+
+  return json_build_object('ok', true, 'attendanceLog', v_log);
+end;
+$$;
+
+revoke all on function public.mark_session_attendance(text, text, boolean) from public, anon;
+grant execute on function public.mark_session_attendance(text, text, boolean) to authenticated;
+
 create or replace function public.mark_attendance(p_registration_id text)
 returns json
 language plpgsql
@@ -326,19 +392,33 @@ security definer
 volatile
 set search_path = pg_catalog, public, pg_temp
 as $$
+declare
+  v_team public.teams%rowtype;
 begin
   if not (public.am_i_scanner() or public.am_i_admin()) then
     return json_build_object('ok', false, 'error', 'Not authorized.');
   end if;
 
-  update public.teams
-  set attended    = true,
-      attended_at = coalesce(attended_at, now())
-  where registration_id = p_registration_id;
+  select * into v_team
+  from public.teams
+  where registration_id = p_registration_id
+  for update;
 
   if not found then
     return json_build_object('ok', false, 'error', 'Team not found.');
   end if;
+
+  if not (v_team.approved = true and v_team.payment_status = 'verified') then
+    return json_build_object(
+      'ok', false,
+      'error', 'Team is not fully approved yet. Admin must verify payment and approve the team first.'
+    );
+  end if;
+
+  update public.teams
+  set attended    = true,
+      attended_at = coalesce(attended_at, now())
+  where id = v_team.id;
 
   return json_build_object('ok', true);
 end;

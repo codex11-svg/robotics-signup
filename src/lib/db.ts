@@ -8,6 +8,15 @@
 import { isSupabaseConfigured, supabase } from "./supabase";
 import type { RegistryEntry } from "./teamJoin";
 import { PRICE_PER_HEAD, MAX_TEAM_SIZE } from "../data/workshop";
+import {
+  getEffectiveWorkshopDay,
+  getLatestAttendanceAt,
+  getSlotKey,
+  isTeamFullyApproved,
+  normalizeAttendanceLog,
+  type AttendanceLog,
+  type AttendanceSlotKey,
+} from "./attendance";
 
 /* ------------------------------ types ------------------------------- */
 
@@ -32,6 +41,7 @@ export interface TeamPass {
   paymentStatus: "pending" | "paid" | "verified";
   attended: boolean;
   attendedAt: string | null;
+  attendanceLog?: AttendanceLog;
   invite?: {
     code: string;
     exp: number;
@@ -211,6 +221,7 @@ export async function createTeam(
     paymentStatus: "pending",
     attended: false,
     attendedAt: null,
+    attendanceLog: {},
   };
   writeJSON("eyw-admin-teams", [...readAdminTeams(), record]);
   const entries: RegistryEntry[] = [
@@ -265,6 +276,7 @@ export async function fetchTeam(registrationId: string): Promise<TeamPass | null
           : "pending",
       attended: data.attended === true,
       attendedAt: typeof data.attendedAt === "string" ? data.attendedAt : null,
+      attendanceLog: normalizeAttendanceLog(data.attendanceLog),
     };
   }
   const pass = readPass();
@@ -283,6 +295,7 @@ export async function fetchTeam(registrationId: string): Promise<TeamPass | null
         paymentStatus: match.paymentStatus ?? "pending",
         attended: match.attended === true,
         attendedAt: match.attendedAt ?? null,
+        attendanceLog: normalizeAttendanceLog(match.attendanceLog),
       }
     : null;
 }
@@ -398,6 +411,7 @@ export async function fetchTeamsResult(): Promise<{ teams: TeamPass[]; error?: s
           : "pending",
       attended: t.attended === true,
       attendedAt: typeof t.attended_at === "string" ? t.attended_at : null,
+      attendanceLog: normalizeAttendanceLog(t.attendance_log),
     }));
 
     return { teams };
@@ -414,10 +428,16 @@ export async function fetchTeamsResult(): Promise<{ teams: TeamPass[]; error?: s
       paymentStatus: t.paymentStatus ?? "pending",
       attended: t.attended === true,
       attendedAt: t.attendedAt ?? null,
+      attendanceLog: normalizeAttendanceLog(t.attendanceLog),
     })
   );
   const pass = readPass();
-  if (pass) map.set(pass.id, pass);
+  if (pass) {
+    map.set(pass.id, {
+      ...pass,
+      attendanceLog: normalizeAttendanceLog(pass.attendanceLog),
+    });
+  }
   return {
     teams: Array.from(map.values()).sort((a, b) =>
       (b.createdAt ?? "").localeCompare(a.createdAt ?? "")
@@ -534,36 +554,96 @@ export async function setPaymentUTR(
   return { ok: true };
 }
 
-/* --------------------------------- mark attendance -------------------------------- */
+/* --------------------------- mark session attendance --------------------------- */
 
-export async function markAttendance(registrationId: string): Promise<DbResult> {
+export async function markSessionAttendance(
+  registrationId: string,
+  slot: AttendanceSlotKey,
+  present = true
+): Promise<DbResult> {
   const cleanId = registrationId.trim().toUpperCase();
   if (!cleanId) return { ok: false, error: "Registration ID is required." };
 
   if (isSupabaseConfigured && supabase) {
-    const { data, error } = await supabase.rpc("mark_attendance", {
+    const { data, error } = await supabase.rpc("mark_session_attendance", {
       p_registration_id: cleanId,
+      p_slot: slot,
+      p_present: present,
     });
-    if (error) return { ok: false, error: error.message };
-    if (data && data.ok === false) {
-      return { ok: false, error: data.error ?? "Could not mark attendance." };
+    if (!error) {
+      if (data && data.ok === false) {
+        return { ok: false, error: data.error ?? "Could not update attendance." };
+      }
+      return { ok: true };
     }
+    const { data: teamRow, error: fetchErr } = await supabase
+      .from("teams")
+      .select("id, approved, payment_status, attendance_log")
+      .eq("registration_id", cleanId)
+      .maybeSingle();
+    if (fetchErr || !teamRow) {
+      return { ok: false, error: error.message || "Could not update attendance." };
+    }
+    if (!isTeamFullyApproved({ approved: teamRow.approved, paymentStatus: teamRow.payment_status })) {
+      return {
+        ok: false,
+        error: "Team is not fully approved yet. Admin must verify payment and approve the team first.",
+      };
+    }
+    const nextLog: AttendanceLog = { ...normalizeAttendanceLog(teamRow.attendance_log) };
+    if (present) nextLog[slot] = new Date().toISOString();
+    else delete nextLog[slot];
+    const latest = getLatestAttendanceAt(nextLog);
+    const { error: updErr } = await supabase
+      .from("teams")
+      .update({
+        attendance_log: nextLog,
+        attended: Boolean(latest),
+        attended_at: latest,
+      })
+      .eq("id", teamRow.id);
+    if (updErr) return { ok: false, error: updErr.message };
     return { ok: true };
   }
 
   const adminTeams = readAdminTeams();
   const pass = readPass();
-  const exists = adminTeams.some((t) => t.id.toUpperCase() === cleanId) || pass?.id.toUpperCase() === cleanId;
-  if (!exists) return { ok: false, error: "Team not found." };
+  const target =
+    adminTeams.find((t) => t.id.toUpperCase() === cleanId) ??
+    (pass?.id.toUpperCase() === cleanId ? pass : null);
+  if (!target) return { ok: false, error: "Team not found." };
+  if (!isTeamFullyApproved(target)) {
+    return {
+      ok: false,
+      error: "Team is not fully approved yet. Admin must verify payment and approve the team first.",
+    };
+  }
 
-  const update = (team: TeamPass): TeamPass =>
-    team.id.toUpperCase() === cleanId
-      ? { ...team, attended: true, attendedAt: team.attendedAt ?? new Date().toISOString() }
-      : team;
+  const stamp = new Date().toISOString();
+  const update = (team: TeamPass): TeamPass => {
+    if (team.id.toUpperCase() !== cleanId) return team;
+    const nextLog: AttendanceLog = { ...normalizeAttendanceLog(team.attendanceLog) };
+    if (present) nextLog[slot] = stamp;
+    else delete nextLog[slot];
+    const latest = getLatestAttendanceAt(nextLog);
+    return {
+      ...team,
+      attendanceLog: nextLog,
+      attended: Boolean(latest),
+      attendedAt: latest,
+    };
+  };
 
   writeJSON("eyw-admin-teams", adminTeams.map(update));
   if (pass?.id.toUpperCase() === cleanId) writeJSON("eyw-team-pass", update(pass));
   return { ok: true };
+}
+
+/* --------------------------------- mark attendance -------------------------------- */
+
+export async function markAttendance(registrationId: string): Promise<DbResult> {
+  const defaultSlot = getSlotKey(getEffectiveWorkshopDay(), 1);
+  return markSessionAttendance(registrationId, defaultSlot, true);
 }
 
 /* ---------------------------- delete team ---------------------------- */
